@@ -445,13 +445,13 @@ pub const CASE_DAMAGE: f32 = 1.3
 
 /// Health factor of enemies after `minutes`.
 pub fn toughness(minutes: f32) -> f32 {
-    let early = 1.0 + 0.35 * minutes + 0.04 * minutes * minutes + 0.032 * minutes * minutes * minutes
+    let early = 1.0 + 0.2 * minutes + 0.045 * minutes * minutes * minutes
     if minutes > RUN_MINUTES { early * std.f32.pow(1.16, minutes - RUN_MINUTES) } else { early }
 }
 
 /// Damage factor of enemies after `minutes`.
 pub fn menace(minutes: f32) -> f32 {
-    let early = 1.0 + 0.2 * minutes + 0.006 * minutes * minutes
+    let early = 1.0 + 0.2 * minutes + 0.012 * minutes * minutes
     if minutes > RUN_MINUTES { early * std.f32.pow(1.10, minutes - RUN_MINUTES) } else { early }
 }
 
