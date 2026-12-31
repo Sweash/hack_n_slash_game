@@ -116,7 +116,7 @@ function testBuild(game, { minute = 12, tool = 0, orders = [], seconds = 90, lev
 }
 
 // ---- Career: what somebody does with the fees between two shifts.
-const PRICES = [120, 100, 140, 160, 180, 300]
+const PRICES = [180, 150, 210, 240, 270, 450]
 const APPEAL = [1.25, 1.1, 1.0, 0.8, 0.9, 0.6]
 const WEIGHTS = [1, 1.1, 0.9, 1.2, 0.6, 1.1, 0.025, 0.3, 0.5, 0.007, 0.07, 0.22, 0.8, 0.35, 0.9, 0, 0.4]
 function spend(progress, prices) {

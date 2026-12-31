@@ -35,7 +35,7 @@ pub const GUIDE_FORMS: [GuideEntry; 7] = [
 ]
 
 pub const GUIDE_LOBBY: [GuideEntry; 10] = [
-    GuideEntry { title: "Dungeons", text: "Four departments with their own rules, rivals and bosses. Long shifts and wins open new ones. Case levels raise danger and pay. There is no highest one.", icon: 155, figure: 90, chips: "9 +40%|37 +25%|120 +40%" },
+    GuideEntry { title: "Dungeons", text: "Four departments with their own rules, rivals and bosses. Long shifts and wins open new ones. Case levels raise danger and pay. There is no highest one.", icon: 155, figure: 90, chips: "9 +40%|37 +30%|120 +40%" },
     GuideEntry { title: "Arena", text: "A closed ring where time runs twice as fast. Sign 6 forms first. Every 30 seconds is a wave.", icon: 149, figure: 91, chips: "134 6|149 0:30|145 2:30" },
     GuideEntry { title: "Boss Hunt", text: "Sign 18 forms, carve 2 runes, face one boss. Every victory opens the next tier. The winner sends equipment home.", icon: 145, figure: 92, chips: "134 18|100 2|136 1" },
     GuideEntry { title: "Altar", text: "Permanent upgrades for fees. Each step costs 22% more than the last. There is no maximum.", icon: 146, figure: 93, chips: "120 +22%" },
@@ -87,7 +87,7 @@ pub const GUIDE_VALUES: [str; 17] = [
 pub const GUIDE_GEAR: [GuideEntry; 6] = [
     GuideEntry { title: "Finds", text: "Elites, bosses, chests and circles leave equipment. Five slots: hat, coat, gloves, trousers, shoes. Later finds are stronger.", icon: 70, figure: 46 },
     GuideEntry { title: "Rarity", text: "Plain has 2 values, certified 3, notarized 4. Cursed values are 2.2 times as strong. They cost health.", icon: 57, chips: "70 2|71 3|72 4|73 x2.2" },
-    GuideEntry { title: "Merging", text: "Merge a find into the piece you wear. Its good values grow by 8% per rank. There is no limit.", icon: 137, chips: "137 +8%" },
+    GuideEntry { title: "Merging", text: "Merge a find into the piece you wear. Its good values grow by 8% per rank, a little less after every merge. There is no limit.", icon: 137, chips: "137 +8%" },
     GuideEntry { title: "Parcels", text: "You start with one parcel. Every boss brings another. A mailed find stays in your wardrobe forever.", icon: 136, figure: 46, chips: "136 1|145 +1" },
     GuideEntry { title: "Leaving", text: "Leave a find behind and get 3 fees. For the paperwork.", icon: 138, chips: "120 +3" },
     GuideEntry { title: "Losing", text: "If you lose, finds of the shift are gone. Those you mailed home are safe. Wardrobe pieces always come back.", icon: 122, chips: "136 safe|139 safe" },
@@ -123,11 +123,11 @@ pub const RIVAL_TEXTS: [str; 12] = [
 
 /// One text per row of `RUNES`, and what each combines well with.
 pub const RUNE_TEXTS: [str; 10] = [
-    "Every hit jumps to a debtor nearby for 55% of the damage. Best on fast tools in thick crowds.",
+    "Every hit jumps to a debtor nearby for 75% of the damage. Best on fast tools in thick crowds.",
     "Slowed debtors can freeze. Frozen ones shatter and hurt their neighbors. Burning ones burst into steam.",
     "Every hit heals a little. Fast tools and large areas heal most. Blood Money doubles it.",
     "90% more area and 70% more damage, but 35% slower. A giant bell empties the screen.",
-    "Half again as many plus two, each with 65% damage. Every single hit can still burn, slow or crit.",
+    "Half again as many plus two, each with 80% damage. Every single hit can still burn, slow or crit.",
     "Every third attack comes three times. Attack speed makes it rattle.",
     "Settled debtors drop coins. Coins are fees for the altar.",
     "Hits pull debtors to one point and do 30% more damage. Prepares the ground for bells, fires and lightning.",

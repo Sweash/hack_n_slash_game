@@ -245,11 +245,11 @@ test "the same seed gives the same run" (seed: u64) {
 
 test "office upgrades cost fees and get more expensive" {
     let world = World.new(1)
-    world.progress.fees = 200
+    world.progress.fees = 300
     world.buy_office(0)
     assert world.progress.office_level(0) == 1
-    assert world.progress.fees == 80
-    assert world.progress.office_price(0) == 146
+    assert world.progress.fees == 120
+    assert world.progress.office_price(0) == 219
     world.buy_office(0)
     assert world.progress.office_level(0) == 1
 }
