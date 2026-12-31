@@ -1,6 +1,6 @@
 // Plays the built page like a person: real keys, mouse, a pretended gamepad, windows of all sizes.
 // Usage: node tools/usage.mjs [parts, comma separated, or all]
-// Parts: first, walk, buttons, keys, pad, quit, storage, sizes, sound, settings, picture, soak
+// Parts: first, early, walk, buttons, keys, pad, quit, storage, sizes, sound, settings, picture, soak
 // `SCREENS=pause,guide node tools/usage.mjs buttons` looks at some screens only.
 // Pictures land in dist/usage. Reads the state of the game, but only ever changes it through input,
 // apart from `buttons`, which opens screens with example data like tools/menus.mjs.
@@ -170,13 +170,20 @@ const PARTS = {
     await page.waitForTimeout(500)
     await picture(page, 'first-shift')
     check('first hint', await hasText(page, 'WASD'))
-    await page.keyboard.down('KeyD')
-    await until(page, 'forms', 60000)
-    await page.keyboard.up('KeyD')
-    check('first form within a minute', await phase(page) === 'forms', `${Math.round(await stat(page, 1))} s`)
-    await page.waitForTimeout(500)
-    await picture(page, 'first-form')
     troubles(page, 'first')
+    await closePage(page)
+  },
+
+  // The first minute of a first shift: how soon there is something to sign
+  async early() {
+    const page = await openPage({ width: 640, height: 360 })
+    await press(page, 'Enter', 'Digit1', 'Enter', 'KeyE')
+    await until(page, 'forms', 200000)
+    check('first form within a minute', await phase(page) === 'forms' && await stat(page, 1) < 60, `${Math.round(await stat(page, 1))} s`)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.waitForTimeout(900)
+    await picture(page, 'first-form')
+    troubles(page, 'early')
     await closePage(page)
   },
 
@@ -293,14 +300,16 @@ const PARTS = {
     for (const [name, keys] of Object.entries(actions)) {
       for (const [key, meaning] of Object.entries(keys)) {
         await page.evaluate((number) => window.probe.open(number), name === 'forms' ? 18 : PHASES.indexOf(name))
-        await page.waitForTimeout(450)
+        await page.waitForTimeout(400)
+        // A choice ignores input for its first 0.3 seconds of game time, and pictures can be slow.
+        await settle(page, 20)
         const read = () => page.evaluate(() => JSON.stringify([window.probe.stat(0), window.probe.stat(25), window.probe.texts]))
         const before = await read()
         await press(page, key)
         check(`${name}: ${key} to ${meaning}`, before !== await read())
       }
       await page.evaluate((number) => window.probe.open(number), PHASES.indexOf(name))
-      await page.waitForTimeout(450)
+      await page.waitForTimeout(800)
       await press(page, 'Escape')
       const paused = await phase(page)
       await press(page, 'Escape')
