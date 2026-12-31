@@ -79,7 +79,7 @@ fn World.draw_form(mut world: World, form: Form, area: Area, number: u64, chosen
     world.drawing.heading(line.name, area.x, top + 119.0, 20.0, ALIGN_CENTER, area.width - 28.0, INK, 1.0)
     let single = line.stat_b == STAT_NONE
     let start = top + (if single { 164.0 } else { 151.0 })
-    world.draw_value(line.stat_a, world.form_value(form, line.value_a), area.left() + 18.0, start, if single { 27.0 } else { 23.0 }, area.width - 36.0, true)
+    world.draw_value(line.stat_a, world.form_value(form, line.value_a), area.left() + 18.0, start, if single { 25.0 } else { 23.0 }, area.width - 36.0, true)
     if !single { world.draw_value(line.stat_b, world.form_value(form, line.value_b), area.left() + 18.0, start + 34.0, 23.0, area.width - 36.0, true) }
     if payday {
         world.drawing.panel(area.x + 66.0, top + 84.0, 54.0, 30.0, PANEL_BANNER, 0xd59a1c, 1.0)
