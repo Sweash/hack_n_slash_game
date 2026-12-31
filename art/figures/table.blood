@@ -84,6 +84,11 @@ pub fn table() -> Vec<Model> {
         Model { number: 85, name: "frost", build: frost_decal, width: 90.0, elevation: 90.0, contour: false, unit: 0.6 },
         Model { number: 86, name: "wax stain", build: wax_decal, width: 46.0, elevation: 90.0, contour: false, unit: 0.6 },
         Model { number: 87, name: "grate", build: grate_decal, width: 46.0, elevation: 90.0, contour: false, unit: 0.6 },
+        Model { number: 90, name: "dungeon gate", build: dungeon_gate, width: 170.0, unit: 0.65, reach: 16.0 },
+        Model { number: 91, name: "arena", build: arena, width: 180.0, unit: 0.65, reach: 16.0 },
+        Model { number: 92, name: "boss tower", build: boss_tower, width: 124.0, unit: 0.65, reach: 16.0 },
+        Model { number: 93, name: "altar shrine", build: altar_shrine, width: 160.0, unit: 0.65, reach: 16.0 },
+        Model { number: 94, name: "pylon court", build: pylon_court, width: 165.0, unit: 0.65, reach: 16.0 },
     ]
 }
 

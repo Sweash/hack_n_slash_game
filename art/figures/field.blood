@@ -65,7 +65,7 @@ fn paper_pile(mut scene: Scene, root: Joint, pose: Pose) {
 
 fn desk(mut scene: Scene, root: Joint, pose: Pose) {
     let wood = scene.paint(wood_paint(0x74503a, 0x3c241c))
-    let top = scene.paint(wood_paint(0x8a6244, 0x4c3024))
+    let top = scene.paint(Paint { color: 0x84603f, other: 0x5a3a28, relief: 0.15, gloss: 0.35 })
     let felt = scene.paint(Paint { color: 0x3e5a4a, relief: 0.3 })
     let paper = scene.paint(Paint { color: 0xd0c6ae, other: 0x5c5468, pattern: .Writing, size: 3.4, relief: 0.0 })
     let brass = scene.paint(Paint { color: 0xb08a48, other: 0x6a4a1c, gloss: 0.6, metal: 0.5 })
@@ -105,7 +105,7 @@ fn desk(mut scene: Scene, root: Joint, pose: Pose) {
 fn broken_pillar(mut scene: Scene, root: Joint, pose: Pose) {
     let stone = scene.paint(stone_paint(0x8a8494, 0x57526a, 13.0))
     let light = scene.paint(stone_paint(0x9c96a4, 0x67627a, 11.0))
-    let moss = scene.paint(Paint { color: 0x5c7048, other: 0x38482e, pattern: .Fur, size: 3.0, relief: 0.6 })
+    let moss = scene.paint(Paint { color: 0x5c7048, other: 0x38482e, pattern: .Coins, size: 1.6, relief: 0.8 })
     scene.body(0.0)
     scene.crate(root.go(0.0, 4.0, 0.0).yaw(0.2), 19.0, 4.0, 19.0, 1.6, light)
     scene.body(1.0)
@@ -139,7 +139,7 @@ fn gravestone(mut scene: Scene, root: Joint, pose: Pose) {
     let stone = scene.paint(stone_paint(0x7c8290, 0x4e5264, 11.0))
     let dark = scene.paint(Paint { color: 0x3a3c4c })
     let earth = scene.paint(Paint { color: 0x5a4a44, other: 0x382c2e, relief: 0.7 })
-    let moss = scene.paint(Paint { color: 0x5c7048, other: 0x38482e, pattern: .Fur, size: 3.0, relief: 0.6 })
+    let moss = scene.paint(Paint { color: 0x5c7048, other: 0x38482e, pattern: .Coins, size: 1.6, relief: 0.8 })
     let paper = scene.paint(Paint { color: 0xd0c6ae, other: 0x5c5468, pattern: .Writing, size: 3.0, relief: 0.0 })
     let red = scene.paint(Paint { color: 0xa83440, gloss: 0.6 })
     let slab = root.go(0.0, 0.0, -2.0).roll(-0.09).pitch(-0.1).yaw(0.12)
@@ -235,8 +235,8 @@ fn valve_pipe(mut scene: Scene, root: Joint, pose: Pose) {
 }
 
 fn ice_crystal(mut scene: Scene, root: Joint, pose: Pose) {
-    let ice = scene.paint(Paint { color: 0x5c9cc0, other: 0xb4dcec, pattern: .Marble, size: 13.0, relief: 0.0, gloss: 0.9, glow: 0.18 })
-    let deep = scene.paint(Paint { color: 0x3c6c9c, other: 0x8cc0dc, pattern: .Marble, size: 10.0, relief: 0.0, gloss: 0.9, glow: 0.12 })
+    let ice = scene.paint(Paint { color: 0x5c9cc0, other: 0x9cd0e4, relief: 0.0, gloss: 0.9, glow: 0.18 })
+    let deep = scene.paint(Paint { color: 0x3c6c9c, other: 0x70a8cc, relief: 0.0, gloss: 0.9, glow: 0.12 })
     let snow = scene.paint(Paint { color: 0xb8ccd8, other: 0x8ca4bc, relief: 0.4 })
     let leans = [0.05f32, -0.5, 0.5, -0.85, 0.85, -0.2, 0.28]
     let sizes = [1.0f32, 0.7, 0.62, 0.42, 0.46, 0.5, 0.56]
@@ -346,7 +346,7 @@ fn street_lamp(mut scene: Scene, root: Joint, pose: Pose) {
     let glass = scene.paint(Paint { color: 0xffb040, other: 0xffe08a, glow: 0.95, relief: 0.0 })
     let core = scene.paint(glow_paint(0xfff4c4))
     let stone = scene.paint(stone_paint(0x6a6478, 0x46425a, 8.0))
-    let moss = scene.paint(Paint { color: 0x4c5c40, other: 0x303c2a, pattern: .Fur, size: 3.0 })
+    let moss = scene.paint(Paint { color: 0x4c5c40, other: 0x303c2a, pattern: .Coins, size: 1.6, relief: 0.8 })
     let post = root.roll(0.035)
     scene.body(1.0)
     scene.crate(root.go(0.0, 3.0, 0.0).yaw(0.3), 11.0, 3.4, 11.0, 1.6, stone)
@@ -401,7 +401,7 @@ fn clerk_statue(mut scene: Scene, root: Joint, pose: Pose) {
     let stone = scene.paint(stone_paint(0x8c8a98, 0x5a586c, 12.0))
     let robe = scene.paint(Paint { color: 0x848292, other: 0x545268, pattern: .Folds, size: 8.0, relief: 0.5 })
     let base = scene.paint(stone_paint(0x6c687c, 0x46425a, 10.0))
-    let moss = scene.paint(Paint { color: 0x566a48, other: 0x34442e, pattern: .Fur, size: 3.0, relief: 0.6 })
+    let moss = scene.paint(Paint { color: 0x566a48, other: 0x34442e, pattern: .Coins, size: 1.6, relief: 0.8 })
     let dark = scene.paint(Paint { color: 0x34324a })
     let brass = scene.paint(Paint { color: 0xa08048, other: 0x5a4020, gloss: 0.5, metal: 0.5 })
     scene.body(0.0)
@@ -464,7 +464,7 @@ fn Scene.crackle(mut scene: Scene, start: Vec3, turn: f32, length: f32, thick: f
 
 fn crack_decal(mut scene: Scene, root: Joint, pose: Pose) {
     let dark = scene.paint(Paint { color: 0x1c1724, opacity: 0.72 })
-    let haze = scene.paint(Paint { color: 0x1a1622, opacity: 0.3, fade: 0.9, size: 9.0 })
+    let haze = scene.paint(Paint { color: 0x1a1622, opacity: 0.3, fade: 0.9, size: 9.0, relief: 0.0 })
     scene.body(0.4)
     for step in 0..5u64 { scene.crackle(vec(jitter(step, 1) * 2.0, 0.0, jitter(step, 2) * 2.0), step.to_f32() * 1.257 + 0.5, 30.0 + chance(step, 3) * 16.0, 2.1, step + 200, dark) }
     scene.body(0.0)
@@ -506,7 +506,7 @@ fn papers_decal(mut scene: Scene, root: Joint, pose: Pose) {
 fn rune_circle(mut scene: Scene, root: Joint, pose: Pose) {
     let line = scene.paint(Paint { color: 0xff3d8f, other: 0xff8ac0, glow: 0.8, opacity: 0.82 })
     let thin = scene.paint(Paint { color: 0xe02a78, other: 0xff6ab0, glow: 0.7, opacity: 0.6 })
-    let haze = scene.paint(Paint { color: 0x4a1238, glow: 0.12, opacity: 0.3, fade: 0.55, size: 40.0 })
+    let haze = scene.paint(Paint { color: 0x4a1238, glow: 0.12, opacity: 0.3, fade: 0.55, size: 40.0, relief: 0.0 })
     scene.body(0.0)
     scene.egg(root.go(0.0, -8.0, 0.0), 134.0, 1.0, 134.0, haze)
     scene.body(0.0)
@@ -547,7 +547,7 @@ fn rune_circle(mut scene: Scene, root: Joint, pose: Pose) {
 }
 
 fn scorch_decal(mut scene: Scene, root: Joint, pose: Pose) {
-    let soot = scene.paint(Paint { color: 0x18141a, other: 0x100d12, opacity: 0.66, fade: 0.75, size: 11.0 })
+    let soot = scene.paint(Paint { color: 0x18141a, other: 0x100d12, opacity: 0.66, fade: 0.75, size: 11.0, relief: 0.1 })
     let ember = scene.paint(Paint { color: 0xc84a1c, glow: 0.6, opacity: 0.6 })
     scene.body(0.0)
     scene.egg(root, 36.0, 1.0, 32.0, soot)
