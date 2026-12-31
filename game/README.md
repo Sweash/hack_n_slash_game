@@ -47,6 +47,7 @@ Needs Blood 0.0.28, Clang 16 or newer, wasm-ld and Node.js 18 or newer.
 blood check && blood lint && blood test
 node tools/build.mjs
 node tools/smoke.mjs
+node tools/fuzz.mjs 60 15000
 node tools/menus.mjs forms,gear heavy
 node tools/sounds.mjs
 node tools/balance.mjs 6
@@ -54,7 +55,7 @@ node tools/balance.mjs 6 auto 12 '' arena
 node tools/balance.mjs 6 veteran
 ```
 
-`menus.mjs` takes pictures of menus into `dist/menus`, all of them without a name. `heavy` shows extreme numbers, `empty` a new player. `balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. For late parts of a run in the browser, add `#tempo=20` to the address.
+`menus.mjs` takes pictures of menus into `dist/menus`, all of them without a name. `heavy` shows extreme numbers, `empty` a new player. `fuzz.mjs` plays with random input and damaged saves until something breaks. `balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. For late parts of a run in the browser, add `#tempo=20` to the address.
 
 ## Structure
 
