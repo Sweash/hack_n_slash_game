@@ -91,7 +91,7 @@ fn World.draw_person(mut world: World) {
     let gear = world.gear_sum[stat]
     world.drawing.panel(640.0, 432.0, 568.0, 104.0, PANEL_TOOLTIP, 0, 1.0)
     world.drawing.icon(stat_icon(stat).to_u32(), 390.0, 410.0, 38.0, 1.0)
-    world.drawing.heading(STATS[stat].name, 416.0, 410.0, 21.0, ALIGN_LEFT, 170.0, 0xffd98a, 1.0)
+    world.drawing.heading(capital(STATS[stat].name), 416.0, 410.0, 21.0, ALIGN_LEFT, 170.0, 0xffd98a, 1.0)
     let parts: [(u32, str); 2] = [(70, value_text(stat, gear)), (134, value_text(stat, total - gear))]
     for index in 0..2 {
         let (icon, label) = parts[index]

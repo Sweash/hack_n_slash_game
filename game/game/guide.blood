@@ -159,7 +159,7 @@ pub fn guide_title(tab: u64, index: u64) -> str {
         1 => GUIDE_FORMS[index].title.clone()
         2 => GUIDE_LOBBY[index].title.clone()
         3 => GUIDE_FIELD[index].title.clone()
-        4 => STATS[value_row(index)].name.clone()
+        4 => capital(STATS[value_row(index)].name)
         5 => TOOLS[index].name.clone()
         6 => if index == 0 { "Clauses" } else { SEALS[index - 1].name.clone() }
         7 => if index < GUIDE_GEAR.len() { GUIDE_GEAR[index].title.clone() } else { "Set: ${SETS[index - GUIDE_GEAR.len()].name}" }
@@ -329,3 +329,6 @@ pub fn guide_icon(tab: u64, index: u64) -> u64 {
         _ => rune_icon(index)
     }
 }
+
+/// First letter large, for headlines.
+pub fn capital(word: str) -> str { if word.len() == 0 { "" } else { "${word[0..1].upper()}${word[1..word.len()]}" } }
