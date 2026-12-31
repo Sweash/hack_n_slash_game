@@ -166,6 +166,12 @@ fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bo
             if boss { return }
             let away_x = world.impact_x - x
             let away_y = world.impact_y - y
+            // Attacks around the hero gather their victims in a ring and not in its arms.
+            if std.f32.hypot(world.impact_x - world.hero_x, world.impact_y - world.hero_y) < 30.0 {
+                let distance = std.f32.max(std.f32.hypot(away_x, away_y), 1.0)
+                away_x = away_x * (1.0 - 95.0 / distance)
+                away_y = away_y * (1.0 - 95.0 / distance)
+            }
             let strength = std.f32.min(5.0 + 1.5 * level, 9.0)
             world.enemies[index].push_x = away_x * strength
             world.enemies[index].push_y = away_y * strength

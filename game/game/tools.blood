@@ -27,7 +27,7 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
     }
     let slowed = world.enemies[index].slow_left > 0.0 || world.enemies[index].frozen_left > 0.0
     if slowed { damage = damage * (if sheet.clause == CLAUSE_FROZEN { 2.4 } else { 1.2 }) }
-    if sheet.clause == CLAUSE_FEE { damage = damage * (1.0 + 0.001 * world.tool_kills[tool]) }
+    if sheet.clause == CLAUSE_FEE { damage = damage * (1.0 + 0.0002 * world.tool_kills[tool]) }
     if world.rng.unit_f32() < sheet.slow { world.enemies[index].slow_left = 1.6 * std.f32.max(sheet.slow, 1.0) }
     let crit = world.rng.unit_f32() < sheet.crit
     if crit { damage = damage * sheet.crit_damage }
@@ -134,10 +134,10 @@ pub fn World.use_tools(mut world: World) {
     for tool in ready { world.cast(tool) }
 }
 
-/// Counts an attack. True on every fourth one with an echo rune.
+/// Counts an attack. True on every third one with an echo rune.
 fn World.echoes(mut world: World, tool: u64) -> bool {
     world.casts[tool] += 1
-    world.runes[tool].level > 0 && world.runes[tool].rune == RUNE_ECHO && world.casts[tool] % 4 == 0
+    world.runes[tool].level > 0 && world.runes[tool].rune == RUNE_ECHO && world.casts[tool] % 3 == 0
 }
 
 pub fn World.cast(mut world: World, tool: u64) {

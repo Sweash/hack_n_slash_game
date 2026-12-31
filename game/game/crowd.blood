@@ -80,8 +80,8 @@ pub fn World.add_enemy(mut world: World, kind: u64, elite: bool) {
     let (x, y) = world.edge_place()
     let minutes = world.minutes()
     let factor: f32 = if elite { 9.0 } else { 1.0 }
-    let health = ENEMIES[kind].health * toughness(minutes) * factor * std.f32.pow(1.4, world.case_level.to_f32()) * world.health_factor
-    let damage = ENEMIES[kind].damage * menace(minutes) * std.f32.pow(1.12, world.case_level.to_f32()) * world.damage_factor * (if elite { 1.4 } else { 1.0 })
+    let health = ENEMIES[kind].health * toughness(minutes) * factor * std.f32.pow(CASE_HEALTH, world.case_level.to_f32()) * world.health_factor
+    let damage = ENEMIES[kind].damage * menace(minutes) * std.f32.pow(CASE_DAMAGE, world.case_level.to_f32()) * world.damage_factor * (if elite { 1.4 } else { 1.0 })
     world.serial += 1
     let wait = world.rng.range_f32(1.0, 4.0)
     world.enemies.push(Enemy { serial: world.serial, kind, x, y, health, health_full: health, damage, elite, wait })
@@ -96,9 +96,18 @@ fn World.pick_kind(mut world: World) -> u64 {
     for index in 0..KIND_BOSS {
         if ENEMIES[index].from_minute > minutes { continue }
         roll -= ENEMIES[index].weight * mix[index]
-        if roll <= 0.0 { return index }
+        if roll > 0.0 { continue }
+        // Lawyers keep out of reach. Without a limit they would outlive everybody else and fill the hall.
+        if index == KIND_CLERK && world.count_kind(KIND_CLERK).to_f32() > LAWYERS + minutes { return KIND_DEBTOR }
+        return index
     }
     KIND_DEBTOR
+}
+
+fn World.count_kind(world: World, kind: u64) -> u64 {
+    let count: u64 = 0
+    for enemy in world.enemies { if enemy.kind == kind { count += 1 } }
+    count
 }
 
 fn World.boss_alive(world: World) -> bool {
@@ -167,7 +176,7 @@ pub fn World.move_crowd(mut world: World) {
         }
         let radius = enemy.radius()
         let speed = ENEMIES[kind].speed * world.speed_factor
-        if kind == KIND_CLERK && distance < 230.0 { speed = 0.0 }
+        if kind == KIND_CLERK && distance < 190.0 { speed = 0.0 }
         if kind >= KIND_BOSS {
             let share = enemy.health / enemy.health_full
             let rage: u64 = if share < 0.33 { 2 } else if share < 0.66 { 1 } else { 0 }
@@ -298,7 +307,7 @@ pub fn World.bury_dead(mut world: World) {
         if enemy.kind == KIND_MONK { world.warn(Warning { shape: SHAPE_WARN_CIRCLE, effect: EFFECT_CANDLE, x: enemy.x, y: enemy.y, size: 52.0, left: 0.85, total: 0.85, damage: enemy.damage * 1.3 }) }
         world.feed_trials(enemy.x, enemy.y)
         let kind = ENEMIES[enemy.kind]
-        world.fees += if enemy.kind >= KIND_BOSS { 60.0 } else if enemy.elite { 8.0 } else { 0.08 }
+        world.fees += if enemy.kind >= KIND_BOSS { FEE_BOSS } else if enemy.elite { FEE_ELITE } else { FEE_DEBTOR }
         let value = kind.xp * (1.0 + world.minutes() * 0.05) * world.xp_factor * (if enemy.elite { 8.0 } else { 1.0 })
         world.leave_drop(Drop { x: enemy.x, y: enemy.y, value })
         if enemy.elite { world.leave_prize(enemy.x + 12.0, enemy.y) }

@@ -473,3 +473,16 @@ test "short texts stay short and have icons" {
     for line in 0..LINES.len() { assert Form { line, tier: 1 }.icon() < 17 }
     for tab in 0..GUIDE_TABS.len() { for index in 0..guide_count(tab) { assert guide_icon(tab, index) < 156 } }
 }
+
+test "lawyers never fill the hall" {
+    let world = World.new(4)
+    world.start_run()
+    world.seconds = 600.0
+    world.bosses = 2
+    for _ in 0..4000 {
+        let kind = world.pick_kind()
+        world.add_enemy(kind, false)
+    }
+    assert world.count_kind(KIND_CLERK) > 5
+    assert world.count_kind(KIND_CLERK) < 20
+}

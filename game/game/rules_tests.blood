@@ -134,7 +134,7 @@ test "flat, increased and more are separate layers" {
     world.bonus[OWNER_HERO * STAT_WIDTH + STAT_DAMAGE] = 0.2
     world.writs[WRIT_NIGHT] = 2
     world.refresh_sheets()
-    assert near(world.sheets[TOOL_GAVEL].damage, 30.0 * 1.5 * 1.25 * 1.25)
+    assert near(world.sheets[TOOL_GAVEL].damage, 36.0 * 1.5 * 1.25 * 1.25)
 }
 
 test "critical chance above 100 percent becomes critical damage" {
@@ -245,11 +245,11 @@ test "the same seed gives the same run" (seed: u64) {
 
 test "office upgrades cost fees and get more expensive" {
     let world = World.new(1)
-    world.progress.fees = 100
+    world.progress.fees = 200
     world.buy_office(0)
     assert world.progress.office_level(0) == 1
-    assert world.progress.fees == 40
-    assert world.progress.office_price(0) == 73
+    assert world.progress.fees == 80
+    assert world.progress.office_price(0) == 146
     world.buy_office(0)
     assert world.progress.office_level(0) == 1
 }

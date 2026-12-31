@@ -106,6 +106,7 @@ pub fn World.plan_walk(mut world: World) {
     let share = world.health / world.health_full
     // A weak hero is more careful.
     let fear: f32 = if world.veteran { 1.1 + 1.6 * (1.0 - share) } else if share < 0.4 { 1.4 } else { 1.0 }
+    let stages: u64 = if world.veteran { 6 } else { 4 }
     let reaction: f32 = if world.veteran { 0.1 } else { 0.3 }
     let goal_far = std.f32.max(world.goal_distance(), 1.0)
     let goal_x = (world.walk_goal_x - world.hero_x) / goal_far
@@ -127,7 +128,7 @@ pub fn World.plan_walk(mut world: World) {
         let turn_x = std.f32.cos(angle) * length
         let turn_y = std.f32.sin(angle) * length
         let score = 0.15 * (turn_x * world.walk_x + turn_y * world.walk_y)
-        for stage in 1..4 {
+        for stage in 1..stages {
             let weight = fear / stage.to_f32()
             let reach = stage.to_f32() * 34.0
             let x = world.hero_x + turn_x * reach
@@ -136,7 +137,7 @@ pub fn World.plan_walk(mut world: World) {
                 let away_x = world.enemies[rival].x - x
                 let away_y = world.enemies[rival].y - y
                 let square = away_x * away_x + away_y * away_y
-                let wide: f32 = if world.enemies[rival].kind >= KIND_BOSS { 19600.0 } else if world.veteran && world.enemies[rival].kind == KIND_BRUTE { 16900.0 } else { 8100.0 }
+                let wide: f32 = if world.enemies[rival].kind >= KIND_BOSS { if world.veteran { 9000.0 } else { 19600.0 } } else if world.veteran && world.enemies[rival].kind == KIND_BRUTE { 16900.0 } else if world.veteran { 10000.0 } else { 8100.0 }
                 if square < wide { score -= (1.0 - square / wide) * (if world.enemies[rival].kind >= KIND_BOSS { 6.0 } else { 1.6 }) * weight }
             }
             for shot in world.shots {
@@ -150,7 +151,7 @@ pub fn World.plan_walk(mut world: World) {
                 if warning.total - warning.left < reaction { continue }
                 if warning.holds(x, y, 14.0) { score -= 5.0 * weight }
             }
-            for zone in ahead_zones { if zone.holds(x, y, 16.0) { score -= (if zone.kind == ZONE_WEB { 1.5 } else { 5.0 }) * weight } }
+            for zone in ahead_zones { if zone.holds(x, y, 16.0) { score -= (if zone.kind == ZONE_WEB { 1.5 } else if world.veteran { 9.0 } else { 5.0 }) * weight } }
         }
         for vent in world.vents { if std.f32.hypot(vent.x - world.hero_x - turn_x * 50.0, vent.y - world.hero_y - turn_y * 50.0) < VENT_RADIUS + 8.0 { score -= 2.5 } }
         for drop in world.drops {
@@ -162,6 +163,8 @@ pub fn World.plan_walk(mut world: World) {
         }
         if world.walk_goal != GOAL_NONE {
             let pull: f32 = if world.walk_goal == GOAL_SITE { std.f32.min(goal_far / 60.0, 1.0) } else { 1.0 }
+            // A veteran forgets the errand while things are tight.
+            if world.veteran { pull = pull * std.f32.min(0.3 + share, 1.0) }
             score += 1.25 * pull * (goal_x * turn_x + goal_y * turn_y)
         }
         // In the arena the wall is no way out.
