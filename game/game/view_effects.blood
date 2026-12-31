@@ -1,15 +1,17 @@
-/// Attacks, hits, particles and numbers above the lit world. Own effects are gold and blue,
-/// everything that hurts the hero is red.
+/// Attacks, hits, particles and numbers above the lit world. Own effects are gold, blue and green,
+/// everything that hurts the hero is crimson on a dark ground. Areas lie on the floor below the
+/// figures, only thin lines and short sparks go above them.
 namespace game
 
 /// Plain damage numbers per picture. Critical ones have a limit of their own.
-const NUMBER_LIMIT: u64 = 16
+const NUMBER_LIMIT: u64 = 14
+const CRIT_LIMIT: u64 = 7
 
 fn World.draw_effects_over(mut world: World, shift_x: f32, shift_y: f32) {
     let hero_x = world.hero_x + shift_x
     let hero_y = world.hero_y + shift_y
-    world.stage.calm = std.f32.clamp(10.0 / (world.marks.len() + 1).to_f32(), 0.16, 1.0)
     let sparkle = std.f32.clamp(70.0 / (world.particles.len() + 1).to_f32(), 0.3, 1.0)
+    world.draw_bosses_through(shift_x, shift_y)
     world.draw_dangers_over(shift_x, shift_y)
     for index in 0..world.particles.len() {
         let particle = world.particles[index]
@@ -21,6 +23,7 @@ fn World.draw_effects_over(mut world: World, shift_x: f32, shift_y: f32) {
         let alpha = if particle.kind == PARTICLE_SMOKE { 0.3 * share } else { std.f32.min(share * 2.0, 1.0) * (if particle.kind == PARTICLE_SPARK { sparkle * (0.3 + 0.7 * world.stage.calm) } else if particle.kind == PARTICLE_MAGIC || particle.kind == PARTICLE_EMBER { sparkle } else { 1.0 }) }
         world.drawing.particle(particle.kind, x, y, size, particle.turn, particle.color, alpha)
     }
+    world.draw_finishes(shift_x, shift_y)
     world.draw_flying(shift_x, shift_y)
     for index in 0..world.marks.len() { world.draw_mark(world.marks[index], shift_x, shift_y, hero_x, hero_y) }
     // In a storm of tools the hero stands above them, so that nobody loses sight of him.
@@ -30,22 +33,23 @@ fn World.draw_effects_over(mut world: World, shift_x: f32, shift_y: f32) {
         let share = std.f32.max(world.health / world.health_full, 0.0)
         world.drawing.bar(hero_x, hero_y + 27.0, 46.0, 6.0, share, if share < 0.35 { 0xff4a3c } else { 0x7fe08e }, 1.0)
     }
+    world.draw_boss_signs(shift_x, shift_y)
     world.draw_goal(shift_x, shift_y)
     world.draw_figures(shift_x, shift_y)
 }
 
 /// The edges of a danger once more above the crowd, and beams that cut through it.
 fn World.draw_dangers_over(mut world: World, shift_x: f32, shift_y: f32) {
-    for index in 0..world.warnings.len() { world.draw_warning(world.warnings[index], shift_x, shift_y, 0.34) }
+    for index in 0..world.warnings.len() { world.draw_warning(world.warnings[index], shift_x, shift_y, DANGER_BARE, 0.6) }
     for index in 0..world.zones.len() {
         let zone = world.zones[index]
         if zone.kind != ZONE_BEAM { continue }
         let alpha = std.f32.min(zone.left * 3.0, 1.0)
         let x = zone.x + shift_x
         let y = zone.y + shift_y
-        world.drawing.beam(x, y, zone.size, zone.width * 1.5, zone.angle, 0xff3420, alpha)
-        world.drawing.beam(x, y, zone.size, zone.width * 0.7, zone.angle, 0xffa060, 0.8 * alpha)
-        world.drawing.glow(x, y, 46.0, 0xff4020, 0.8 * alpha)
+        world.drawing.beam(x, y, zone.size, zone.width * 1.5, zone.angle, 0xff1c38, alpha)
+        world.drawing.beam(x, y, zone.size, zone.width * 0.7, zone.angle, 0xffb4b0, 0.8 * alpha)
+        world.drawing.glow(x, y, 46.0, 0xff2040, 0.8 * alpha)
     }
     for index in 0..world.shots.len() {
         let shot = world.shots[index]
@@ -53,10 +57,10 @@ fn World.draw_dangers_over(mut world: World, shift_x: f32, shift_y: f32) {
         let y = shot.y + shift_y
         if x < -20.0 || y < -20.0 || x > 980.0 || y > 560.0 { continue }
         let angle = std.f32.atan2(shot.speed_y, shot.speed_x)
-        // Red halo and tail: this one hurts.
-        world.drawing.glow(x, y, 24.0, 0xff2a1c, 0.85)
-        world.drawing.beam(x, y, 30.0, 4.0, angle + std.f32.PI, 0xff4a30, 0.6)
-        world.drawing.ring(x, y, 9.0, 1.6, 0xff5038, 0.9)
+        // Crimson ring around a dark disc with a short tail: this one hurts.
+        world.drawing.beam(x, y, 30.0, 6.0, angle + std.f32.PI, 0xff1c3c, 0.75)
+        world.drawing.circle(x, y, 13.0, 0x30030e, 0.85)
+        world.drawing.ring(x, y, 12.0, 2.4, 0xff2444, 1.0)
         let spin = world.blink * 7.0 + index.to_f32()
         match shot.look {
             1 => world.drawing.icon_tinted(120, x, y, 15.0, spin, 0, 1.0)
@@ -75,8 +79,8 @@ fn World.draw_flying(mut world: World, shift_x: f32, shift_y: f32) {
         let x = letter.x + shift_x
         let y = letter.y + shift_y
         let angle = std.f32.atan2(letter.speed_y, letter.speed_x)
-        world.drawing.beam(x, y, 62.0 * scale, 5.0 * scale, angle + std.f32.PI, 0xff6448, 0.62)
-        world.drawing.glow(x, y, 17.0 * scale, 0xffa070, 0.4)
+        world.drawing.beam(x, y, 62.0 * scale, 4.0 * scale, angle + std.f32.PI, 0xffe6b0, 0.5)
+        world.drawing.glow(x, y, 17.0 * scale, 0xffeac0, 0.3)
         world.drawing.icon_tinted(21, x, y, 24.0 * scale, std.f32.sin(world.blink * 14.0 + index.to_f32()) * 0.35, 0, 1.0)
     }
     let clip_scale = world.sheets[TOOL_CLIP].area
@@ -103,6 +107,51 @@ fn World.draw_flying(mut world: World, shift_x: f32, shift_y: f32) {
     }
 }
 
+/// The part of an effect that lies on the floor, below everything that stands.
+fn World.draw_mark_low(mut world: World, mark: Mark, shift_x: f32, shift_y: f32) {
+    let age = mark.left / mark.life
+    let x = mark.x + shift_x
+    let y = mark.y + shift_y
+    let calm = world.stage.calm
+    if mark.kind == MARK_SWING || mark.kind == MARK_TAPE || x < -200.0 || y < -200.0 || x > 1160.0 || y > 740.0 { return }
+    match mark.kind {
+        MARK_ZAP => {
+            world.drawing.glow(x, y, mark.size * 1.7, 0x5fb8ff, 0.9 * age * (0.3 + 0.7 * calm))
+            world.drawing.shockwave(x, y, mark.size * (1.2 - age * 0.7), 12.0, 0.3 * age * calm, 0x9fdcff, 0.9 * age)
+        }
+        MARK_BELL => world.drawing.shockwave(x, y, mark.size * (1.0 - age * age), 34.0, 0.9 * age, 0xb48cff, std.f32.min(age * 1.8, 1.0))
+        MARK_SPIKES => world.drawing.patch(PATCH_SPIKES, x, y, mark.size * 1.04, 1.0 - age * age, mark.angle, 0xa8f068, std.f32.min(age * 1.8, 0.95))
+        MARK_BLAST => {
+            world.drawing.glow(x, y, mark.size * (1.7 - age * 0.6), 0xffa030, age * (0.35 + 0.65 * calm))
+            world.drawing.shockwave(x, y, mark.size * (1.15 - age * 0.8), 14.0, 0.45 * age * calm, 0xffc060, age)
+        }
+        MARK_BOMB => {
+            world.drawing.glow(x, y, mark.size * 1.2, 0xffb050, 0.9 * age)
+            world.drawing.shockwave(x, y, mark.size * (1.0 - age * age), 60.0, 1.4 * age, 0xffc070, age)
+        }
+        MARK_LEVEL => {
+            world.drawing.shockwave(x, y, mark.size * (1.9 - age * 1.7), 26.0, 0.8 * age, 0xffdf90, age)
+            world.drawing.patch(PATCH_RING, x, y + 10.0, mark.size * (1.1 - age * 0.6), 1.0 - age, 0.0, 0xffd76a, age)
+        }
+        MARK_FREEZE => world.drawing.patch(PATCH_FROST, x, y + 4.0, mark.size * (1.7 - age * 0.4), 0.0, 0.2, 0x7cc4ff, 0.9 * age)
+        MARK_SHATTER => {
+            world.drawing.patch(PATCH_FROST, x, y, mark.size, 0.0, 0.4, 0x7cc4ff, 0.9 * age)
+            world.drawing.shockwave(x, y, mark.size * (1.15 - age * 0.9), 10.0, 0.4 * age, 0xa8dcff, age)
+        }
+        MARK_SLAM => {
+            world.drawing.glow(x, y, mark.size * 1.1, 0xff1c30, 0.9 * age)
+            if mark.info != EFFECT_BITE { world.drawing.shockwave(x, y, mark.size * (1.2 - age * 0.6), 24.0, 0.9 * age, 0xff3048, age) }
+        }
+        MARK_DEATH => if mark.info >= 20 {
+            world.drawing.shockwave(x, y, 330.0 * (1.0 - age * age), 46.0, 1.3 * age, rival_color(mark.info), age)
+            world.drawing.glow(x, y, 200.0, rival_color(mark.info), age)
+        } else if mark.elite { world.drawing.shockwave(x, y, 80.0 * (1.1 - age), 12.0, 0.4 * age, rival_color(mark.info), age) }
+        MARK_REVEAL => world.drawing.shockwave(x, y, mark.size * (1.6 - age), 16.0, 0.6 * age, 0xd890ff, age)
+        _ => {}
+    }
+}
+
+/// The part above the figures: lines, bolts and short flashes.
 fn World.draw_mark(mut world: World, mark: Mark, shift_x: f32, shift_y: f32, hero_x: f32, hero_y: f32) {
     let age = mark.left / mark.life
     let x = mark.x + shift_x
@@ -112,82 +161,78 @@ fn World.draw_mark(mut world: World, mark: Mark, shift_x: f32, shift_y: f32, her
     match mark.kind {
         MARK_SWING => {
             let sweep = mark.angle + (0.5 - age) * mark.x * 0.7
-            world.drawing.arc(hero_x, hero_y, mark.size, mark.x * 2.0, sweep, 0xffc65a, 0.95 * age)
-            world.drawing.arc(hero_x, hero_y, mark.size * 0.86, mark.x * 1.5, sweep - 0.12, 0xff9a3a, 0.5 * age)
+            world.drawing.arc(hero_x, hero_y, mark.size, mark.x * 2.0, sweep, 0xffc65a, 0.8 * age)
             // The gavel itself flies along the edge as a ghost.
             let hand = mark.angle + (0.5 - age) * mark.x * 1.7
             world.drawing.icon_tinted(20, hero_x + std.f32.cos(hand) * mark.size * 0.72, hero_y + std.f32.sin(hand) * mark.size * 0.72, 46.0, hand + 0.8, 0xffe2a8, 0.85 * std.f32.min(age * 2.0, 1.0))
         }
         MARK_ZAP => {
+            // Shorter and thinner when many strike at once.
             let lean = mark.angle * 0.012
-            let length: f32 = 330.0
-            world.drawing.bolt(x + std.f32.sin(lean) * length, y - std.f32.cos(lean) * length, length, 2.3, std.f32.PI * 0.5 + lean, 0x5cb0ff, 0.75 * age * (0.5 + 0.5 * calm))
-            world.drawing.glow(x, y, mark.size * 1.6, 0x5fb8ff, 0.5 * age * calm)
-            world.drawing.shockwave(x, y, mark.size * (1.2 - age * 0.7), 12.0, 0.3 * age * calm, 0x9fdcff, 0.7 * age * calm)
+            let length = 130.0 + 200.0 * calm
+            world.drawing.bolt(x + std.f32.sin(lean) * length, y - std.f32.cos(lean) * length, length, 1.5 + 0.8 * calm, std.f32.PI * 0.5 + lean, 0x5cb0ff, 0.75 * age * (0.5 + 0.5 * calm))
         }
         MARK_BELL => {
-            world.drawing.shockwave(x, y, mark.size * (1.0 - age * age), 30.0, 0.9 * age, 0xc9a7ff, 1.0 * std.f32.min(age * 1.6, 1.0))
-            world.drawing.ring(x, y, mark.size * (1.0 - age * age), 2.0, 0xefe0ff, 0.8 * age)
-            world.drawing.ring(x, y, mark.size * (1.0 - age * age) * 0.72, 1.5, 0xc9a7ff, 0.45 * age)
+            let radius = mark.size * (1.0 - age * age)
+            world.drawing.ring(x, y, radius, 2.0, 0xefe0ff, 0.7 * age)
+            world.drawing.ring(x, y, radius * 0.72, 1.5, 0xc9a7ff, 0.4 * age)
         }
-        MARK_TAPE => world.drawing.ribbon(hero_x, hero_y, mark.size, std.f32.min(mark.x * 0.55, 17.0), mark.angle, std.f32.min((1.0 - age) * 3.4 + 0.2, 1.0), 0xe8283c, std.f32.min(age * 1.8, 0.82))
-        MARK_SPIKES => {
-            world.drawing.patch(PATCH_SPIKES, x, y, mark.size * 1.04, 1.0 - age * age, mark.angle, 0xa8f068, std.f32.min(age * 1.8, 0.95))
-        }
-        MARK_BLAST => {
-            world.drawing.glow(x, y, mark.size * (1.7 - age * 0.6), 0xff7a28, 0.75 * age * calm)
-            world.drawing.glow(x, y, mark.size * 0.6, 0xffe0a0, 0.7 * age * age * calm)
-            world.drawing.shockwave(x, y, mark.size * (1.15 - age * 0.8), 14.0, 0.45 * age * calm, 0xffa050, 0.8 * age * calm)
-        }
-        MARK_BOMB => {
-            world.drawing.glow(x, y, mark.size * 1.2, 0xffb050, 0.8 * age)
-            world.drawing.glow(x, y, mark.size * 0.5 * age + 40.0, 0xfff0c8, age * age)
-            world.drawing.shockwave(x, y, mark.size * (1.0 - age * age), 60.0, 1.4 * age, 0xffc070, age)
-        }
+        MARK_TAPE => world.drawing.ribbon(hero_x, hero_y, mark.size, std.f32.min(mark.x * 0.5, 13.0), mark.angle, std.f32.min((1.0 - age) * 3.4 + 0.2, 1.0), 0xf2e2c0, std.f32.min(age * 1.8, 0.9))
+        MARK_BLAST => world.drawing.glow(x, y, mark.size * 0.55, 0xffe0a0, 0.8 * age * age * calm)
+        MARK_BOMB => world.drawing.glow(x, y, mark.size * 0.5 * age + 40.0, 0xfff0c8, age * age)
         MARK_HIT => {
             if calm < 0.45 && (mark.x * 7.0).to_i64() % 3 != 0 { return }
             let warm: u32 = TOOLS[mark.info].color
             let turn = (mark.x * 0.31 + mark.y * 0.17)
-            world.drawing.beam(x - std.f32.cos(turn) * mark.size, y - std.f32.sin(turn) * mark.size, mark.size * 2.0, 2.0, turn, warm, 0.8 * age * calm)
-            world.drawing.beam(x - std.f32.cos(turn + 1.4) * mark.size, y - std.f32.sin(turn + 1.4) * mark.size, mark.size * 2.0, 2.0, turn + 1.4, warm, 0.6 * age * calm)
-            if mark.size > 12.0 { world.drawing.glow(x, y, mark.size * 1.8, 0xffd080, 0.5 * age * calm) }
+            // Starts short and shoots outwards.
+            let reach = mark.size * (1.5 - age * 0.7)
+            world.drawing.beam(x - std.f32.cos(turn) * reach, y - std.f32.sin(turn) * reach, reach * 2.0, 2.4 * age, turn, warm, 0.9 * age * (0.3 + 0.7 * calm))
+            world.drawing.beam(x - std.f32.cos(turn + 1.4) * reach, y - std.f32.sin(turn + 1.4) * reach, reach * 2.0, 2.4 * age, turn + 1.4, warm, 0.7 * age * (0.3 + 0.7 * calm))
         }
         MARK_PICKUP => {
             world.drawing.ring(x, y - 6.0, mark.size * (1.4 - age), 1.6, 0xfff0c0, 0.7 * age)
             if mark.info > 42 && mark.info != 33 { world.drawing.glow(x, y - 6.0, 46.0, 0xffe0a0, age) }
         }
-        MARK_LEVEL => {
-            world.drawing.shockwave(x, y, mark.size * (1.25 - age * 1.1), 20.0, 0.7 * age, 0xffdf90, age)
-            world.drawing.patch(PATCH_RING, x, y + 10.0, mark.size * (1.1 - age * 0.6), 1.0 - age, 0.0, 0xffd76a, age)
-        }
-        MARK_JUMP => world.drawing.beam(x, y, mark.size, 3.4, mark.angle, 0xffb14a, 0.85 * age)
-        MARK_FREEZE => {
-            world.drawing.patch(PATCH_FROST, x, y + 4.0, mark.size * (1.5 - age * 0.4), 0.0, 0.2, 0x9fe4ff, 0.8 * age)
-            world.drawing.ring(x, y, mark.size * (1.4 - age * 0.5), 1.6, 0xd8f6ff, 0.7 * age)
-        }
-        MARK_SHATTER => {
-            world.drawing.patch(PATCH_FROST, x, y, mark.size, 0.0, 0.4, 0x8fdcff, 0.9 * age)
-            world.drawing.shockwave(x, y, mark.size * (1.15 - age * 0.9), 10.0, 0.4 * age, 0xbfeaff, age)
-        }
+        MARK_JUMP => world.drawing.beam(x, y, mark.size, 3.4, mark.angle, 0xffcf70, 0.8 * age * (0.4 + 0.6 * calm))
+        MARK_FREEZE => world.drawing.ring(x, y, mark.size * (1.4 - age * 0.5), 1.4, 0xa8dcff, 0.6 * age * calm)
         MARK_PULL => {
             world.drawing.ring(x, y, mark.size * age, 2.0, 0x8fc4ff, 0.7 * (1.0 - age) + 0.1)
-            world.drawing.ring(x, y, mark.size * age * 0.7, 1.6, 0xff7f98, 0.6 * (1.0 - age))
+            world.drawing.ring(x, y, mark.size * age * 0.7, 1.6, 0xb8a4ff, 0.6 * (1.0 - age))
             if mark.size > 200.0 { for ray in 0..12 {
                 let angle = ray.to_f32() * std.f32.TAU / 12.0
                 world.drawing.beam(x + std.f32.cos(angle) * mark.size * age, y + std.f32.sin(angle) * mark.size * age, 90.0, 3.0, angle, 0x7fb8ff, 0.7 * age)
             } }
         }
         MARK_BREAK => world.drawing.shockwave(x, y, mark.size * (1.6 - age), 8.0, 0.15 * age, 0xd8b080, 0.5 * age)
-        MARK_SLAM => {
-            if mark.info == EFFECT_BITE { world.drawing.arc(x, y, mark.size, 1.6, mark.angle, 0xff4a30, age) }
-            else { world.drawing.shockwave(x, y, mark.size * (1.2 - age * 0.6), 24.0, 0.9 * age, 0xff5a38, age) }
-            world.drawing.glow(x, y, mark.size * 0.9, 0xff3a1c, 0.6 * age)
-        }
-        MARK_REVEAL => {
-            world.drawing.glow(x, y, mark.size * 1.5, 0xc060ff, 0.8 * age)
-            world.drawing.shockwave(x, y, mark.size * (1.6 - age), 16.0, 0.6 * age, 0xd890ff, age)
-        }
+        MARK_SLAM => if mark.info == EFFECT_BITE { world.drawing.arc(x, y, mark.size, 1.6, mark.angle, 0xff2a40, age) }
+        MARK_REVEAL => world.drawing.glow(x, y, mark.size * 1.2, 0xc060ff, 0.6 * age)
         _ => {}
+    }
+}
+
+/// A boss that is buried in the crowd shimmers through it.
+fn World.draw_bosses_through(mut world: World, shift_x: f32, shift_y: f32) {
+    for index in world.stage.bosses {
+        let boss = world.enemies[index]
+        let before: u64 = 0
+        for enemy in world.enemies { if enemy.y > boss.y + 14.0 && enemy.y < boss.y + 75.0 && std.f32.abs(enemy.x - boss.x) < 55.0 { before += 1 } }
+        if before > 2 { world.draw_rival(index, shift_x, shift_y, std.f32.min(0.3 + 0.06 * before.to_f32(), 0.75)) }
+    }
+}
+
+/// Skull above every boss, so that it is found at a glance in any crowd.
+fn World.draw_boss_signs(mut world: World, shift_x: f32, shift_y: f32) {
+    for index in world.stage.bosses {
+        let boss = world.enemies[index]
+        let x = boss.x + shift_x
+        let tall: f32 = match boss.kind { KIND_AUDITOR => 122.0, KIND_NOTARY => 100.0, KIND_LANDLORD => 134.0, _ => 116.0 }
+        let y = boss.y + shift_y - tall + std.f32.sin(world.blink * 4.0) * 3.0
+        if x < 20.0 || x > 940.0 || y < 100.0 || y > 540.0 { continue }
+        let color = boss_color(boss.kind)
+        world.drawing.circle(x, y, 15.0, 0x140810, 0.85)
+        world.drawing.ring(x, y, 15.0, 2.2, color, 1.0)
+        for side in 0..2 { world.drawing.rect(x + (side.to_f32() * 2.0 - 1.0) * 3.4, y + 20.0, 10.0, 3.0, (side.to_f32() * 2.0 - 1.0) * -0.8, color, 1.0) }
+        world.drawing.icon(145, x, y, 24.0, 1.0)
     }
 }
 
@@ -215,19 +260,33 @@ fn World.draw_goal(mut world: World, shift_x: f32, shift_y: f32) {
     world.drawing.icon(goal_icon(world.walk_goal).to_u32(), x, y, 17.0, 0.95)
 }
 
+/// Damage numbers. Each small field of the picture shows one plain number until it is gone, so a
+/// crowd stays readable and nothing flickers. Critical ones are large and have fields of their own.
 fn World.draw_figures(mut world: World, shift_x: f32, shift_y: f32) {
     let plain: u64 = 0
     let golden: u64 = 0
+    let taken: Vec<u64> = []
+    let crowded = world.figures.len() > 12
     for index in 0..world.figures.len() {
-        let figure = world.figures[world.figures.len() - 1 - index]
+        let figure = world.figures[index]
+        let x = figure.x + shift_x
+        let y = figure.y + shift_y
+        if x < -20.0 || y < 0.0 || x > 980.0 || y > 560.0 { continue }
+        let wide: f32 = if figure.crit { 72.0 } else { 58.0 }
+        let high: f32 = if figure.crit { 34.0 } else { 40.0 }
+        // The place of the hit without the rise of the number, so that it stays in its field.
+        let field = ((figure.x + 100000.0) / wide).to_u64() * 100000 + ((figure.y - figure.left * 26.0 + 100000.0) / high).to_u64() * 2 + (if figure.crit { 1 } else { 0 })
+        if crowded && taken.contains(field) { continue }
         let fade = std.f32.min(figure.left * 3.4, 1.0)
-        let fresh = std.f32.max(figure.left - 0.48, 0.0) * 8.0
-        if figure.crit && golden < 9 {
+        let fresh = std.f32.max(figure.left - 0.46, 0.0) * 7.0
+        let label = short_number(std.f32.max(figure.value, 1.0))
+        if figure.crit && golden < CRIT_LIMIT {
             golden += 1
-            world.drawing.text(short_number(std.f32.max(figure.value, 1.0)), figure.x + shift_x, figure.y + shift_y, 15.0 + 5.0 * fresh, ALIGN_CENTER + FONT_HEADING, 0xffcf4a, fade)
+            world.drawing.text(label, x, y - 4.0, 18.0 + 9.0 * fresh, ALIGN_CENTER + FONT_HEADING, 0xffcf4a, fade)
         } else if !figure.crit && plain < NUMBER_LIMIT {
             plain += 1
-            world.drawing.text(short_number(std.f32.max(figure.value, 1.0)), figure.x + shift_x, figure.y + shift_y, 11.0 + 2.0 * fresh, ALIGN_CENTER, 0xefe6da, 0.72 * fade)
-        }
+            world.drawing.text(label, x, y, 11.5 + 2.0 * fresh, ALIGN_CENTER, 0xefe6da, (if crowded { 0.6 } else { 0.78 }) * fade)
+        } else { continue }
+        if crowded { taken.push(field) }
     }
 }

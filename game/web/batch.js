@@ -10,6 +10,8 @@ const MOST_LIGHTS = 256
 const FLAG_PORTRAIT = 16
 const FLAG_ELITE = 8
 const FLAG_MIRRORED = 64
+// Taller figures get a thicker outline, must match `textured` in web/shaders.js
+const LARGE_FIGURE = 100
 const PARTICLE_COLORS = [0xffc36b, 0x4a4450, 0x15121f, 0xe9dfc6, 0xff8a3c, 0xffc94a, 0xb98cff]
 
 export function createBatch(atlas, text) {
@@ -74,12 +76,16 @@ export function createBatch(atlas, text) {
     const rects = figure.rects
     const start = (direction * figure.steps + step) * 7
     const zoom = figure.unit * scale
-    const width = rects[start + 3] * zoom
-    const height = rects[start + 4] * zoom
+    // Squash and stretch around the foot, 64 is the usual shape: taller figures get narrower.
+    const shape = Math.floor(packed / 65536)
+    const tall = shape ? shape / 64 : 1
+    const wide = shape ? 1 / Math.sqrt(tall) : 1
+    const width = rects[start + 3] * zoom * wide
+    const height = rects[start + 4] * zoom * tall
     const size = atlas.size
     const mirrored = (flags & FLAG_MIRRORED) !== 0
-    const left = mirrored ? posX - width + rects[start + 5] * zoom : posX - rects[start + 5] * zoom
-    const top = posY - rects[start + 6] * zoom
+    const left = mirrored ? posX - width + rects[start + 5] * zoom * wide : posX - rects[start + 5] * zoom * wide
+    const top = posY - rects[start + 6] * zoom * tall
     const reach = Math.max(width, height)
     if (left > 960 + reach || top > 540 + reach || left + width < -reach || top + height < -reach) return
     const u0 = rects[start + 1] / size
@@ -87,7 +93,7 @@ export function createBatch(atlas, text) {
     const v0 = rects[start + 2] / size
     const v1 = (rects[start + 2] + rects[start + 4]) / size
     if (layerNumber === 3) flags |= FLAG_PORTRAIT
-    const border = flags & FLAG_ELITE ? 3.5 : 0
+    const border = flags & FLAG_ELITE ? (height > LARGE_FIGURE ? 7 : 3.5) : 0
     const seed = (number * 0.37 + (figure.rects.length % 7) * 0.13) % 1
     put(left + width / 2, top + height / 2, width / 2 + border, height / 2 + border, 0, 7, flags, rects[start], mirrored ? u1 : u0, v0, mirrored ? u0 : u1, v1, width / 2, height / 2, posY, seed)
   }
@@ -146,20 +152,8 @@ export function createBatch(atlas, text) {
         case 3:
           put(posX, posY, sizeA + sizeB / 2 + 1, sizeA + sizeB / 2 + 1, 0, 3, 0, 0, 0, 0, 0, 0, sizeA, sizeB, 0, 0)
           break
-        case 4: {
-          const rect = atlas.sprites[sizeB % 100]
-          const mirrored = sizeB % 200 >= 100
-          red = sizeB >= 200 ? 2 : -1
-          green = red
-          blue = red
-          if (rect) putRect(8, posX, posY, sizeA, sizeA, extra, mirrored ? [rect[0], rect[1] + rect[3], rect[2], -rect[3], rect[4]] : rect)
-          break
-        }
         case 5:
           put(posX, posY, sizeA, sizeA, 0, 5, 0, 0, 0, 0, 0, 0, sizeA, 0, 0, 0)
-          break
-        case 6:
-          put(posX, posY, sizeA, sizeA, extra, 6, 0, 0, 0, 0, 0, 0, sizeA, sizeB, 0, 0)
           break
         case 7:
           if (color === 0 || color === 0xffffff) red = -1
@@ -256,7 +250,8 @@ export function createBatch(atlas, text) {
           put(posX, posY, sizeA + sizeB, sizeA + sizeB, 0, 18, 0, 0, 0, 0, 0, 0, sizeA, sizeB, extra, 0)
           if (scene.waveCount < 8) {
             waves.set([posX, posY, sizeA, sizeB], scene.waveCount * 4)
-            waveStrength[scene.waveCount] = extra * alpha
+            // A ring that just starts must not tear the figure in its middle apart.
+            waveStrength[scene.waveCount] = extra * alpha * Math.min((sizeA / 90) ** 2, 1)
             scene.waveCount += 1
           }
           break
@@ -268,7 +263,7 @@ export function createBatch(atlas, text) {
           const form = color >> 10
           const share = (color & 1023) / 1000
           red = green = blue = 1
-          if (form === 1) put(posX + Math.cos(extra) * sizeA * 0.5, posY + Math.sin(extra) * sizeA * 0.5, sizeA / 2 + 6, sizeB + 6, extra, 20, form, 0, 0, 0, 0, 0, sizeA, sizeB, share, 0)
+          if ((form & 3) === 1) put(posX + Math.cos(extra) * sizeA * 0.5, posY + Math.sin(extra) * sizeA * 0.5, sizeA / 2 + 6, sizeB + 6, extra, 20, form, 0, 0, 0, 0, 0, sizeA, sizeB, share, 0)
           else put(posX, posY, sizeA + 6, sizeA + 6, extra, 20, form, 0, 0, 0, 0, 0, sizeA, sizeB, share, 0)
           break
         }

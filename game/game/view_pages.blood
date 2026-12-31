@@ -255,21 +255,32 @@ fn World.draw_cases(mut world: World) {
     world.draw_hints(180.0, 519.0, [("Arrows", "choose")])
 }
 
+const PICTURE_WIDTH: f32 = 232.0
+const PICTURE_HEIGHT: f32 = 356.0
+
 /// Picture of a page: a figure from the atlas, or the icon of the page.
 fn World.draw_guide_picture(mut world: World, tab: u64, index: u64, x: f32, y: f32) {
     let color = guide_color(tab, index)
-    world.drawing.panel(x, y, 220.0, 210.0, PANEL_SLOT, 0x7a5a38, 1.0)
-    world.drawing.glow(x, y, 110.0, color, 0.42 + 0.08 * world.pulse(2.0))
+    world.drawing.panel(x, y, PICTURE_WIDTH, PICTURE_HEIGHT, PANEL_SLOT, 0x7a5a38, 1.0)
+    // A small stage: light from behind, a pool of light on the floor and dust in the air.
+    world.drawing.glow(x, y - 20.0, 116.0, color, 0.42 + 0.08 * world.pulse(2.0))
+    world.drawing.glow(x, y - 20.0, 60.0, color, 0.25)
+    for ring in 0..3 { world.draw_shadow(x, y + 118.0, 104.0 - ring.to_f32() * 22.0, 27.0 - ring.to_f32() * 6.0, shaded(color, 0.2 + 0.09 * ring.to_f32()), 0.8) }
+    for speck in 0..9 {
+        let rise = std.f32.fract(world.blink * 0.07 + speck.to_f32() * 0.37)
+        world.drawing.particle(PARTICLE_MAGIC, x - 96.0 + (speck * 53 % 192).to_f32(), y + 130.0 - rise * 270.0, 5.0, 0.0, shaded(color, 1.2), 0.5 * std.f32.min(rise * 5.0, (1.0 - rise) * 4.0))
+    }
     let figure = guide_figure(tab, index)
     if figure >= 900 {
-        world.drawing.icon(guide_icon(tab, index).to_u32(), x, y, 124.0 + 4.0 * world.pulse(2.0), 1.0)
+        world.drawing.icon(guide_icon(tab, index).to_u32(), x, y - 10.0, 158.0 + 5.0 * world.pulse(2.0), 1.0)
         return
     }
     let tall = figure_height(figure)
-    let scale = std.f32.min(150.0 / tall, 2.8)
-    world.draw_shadow(x, y + tall * scale * 0.5 - 4.0, std.f32.min(tall * scale * 0.36, 70.0), std.f32.min(tall * scale * 0.1, 18.0), 0x000000, 0.45)
+    let scale = std.f32.min(std.f32.min(236.0 / tall, 214.0 / figure_width(figure)), 3.5)
+    let foot = y + 122.0
+    world.draw_shadow(x, foot - 4.0, std.f32.min(tall * scale * 0.36, 70.0), std.f32.min(tall * scale * 0.1, 18.0), 0x000000, 0.45)
     let walks = figure < 30
-    world.drawing.model(figure.to_u32(), x, y + tall * scale * 0.5, scale, if walks && figure < 20 { (world.blink * 0.45).to_u32() % 8 } else { 0 }, if walks { (world.blink * 7.0).to_u32() % 8 } else { 0 }, MODEL_UNLIT, 1.0)
+    world.drawing.model(figure.to_u32(), x, foot, scale, if walks && figure < 20 { (world.blink * 0.45).to_u32() % 8 } else { 0 }, if walks { (world.blink * 7.0).to_u32() % 8 } else { 0 }, MODEL_UNLIT, 1.0)
 }
 
 /// Height of a figure at scale 1, from docs/figures.md.
@@ -294,6 +305,22 @@ fn figure_height(figure: u64) -> f32 {
     }
 }
 
+/// Width of a figure at scale 1.
+fn figure_width(figure: u64) -> f32 {
+    match figure {
+        12 => 60.0
+        16 => 88.0
+        20 => 104.0
+        21 => 158.0
+        22 => 130.0
+        23 => 108.0
+        50 => 60.0
+        62 => 66.0
+        83 => 270.0
+        _ => if figure >= 90 { 172.0 } else { 50.0 }
+    }
+}
+
 /// Splits a text into its sentences.
 pub fn sentences(text: str) -> Vec<str> {
     let parts: Vec<str> = []
@@ -302,23 +329,27 @@ pub fn sentences(text: str) -> Vec<str> {
     parts
 }
 
-/// Formula with chips for the numbers. Pieces are divided by `|`, signs stay plain.
-fn World.draw_formula(mut world: World, formula: str, x: f32, y: f32) {
+/// Formula with chips for the numbers. Pieces are divided by `|`, signs stay plain. Long ones get
+/// narrower chips until they fit into `room`.
+fn World.draw_formula(mut world: World, formula: str, x: f32, y: f32, room: f32) {
+    let wanted: f32 = 0.0
+    for piece in formula.split("|") { wanted += if piece.len() <= 1 { 24.0 } else { piece.len().to_f32() * 11.0 + 38.0 } }
+    let tight = std.f32.min(room / wanted, 1.0)
     let place = x
     for piece in formula.split("|") {
         if piece.len() <= 1 {
-            world.drawing.heading(piece, place + 9.0, y, 22.0, ALIGN_CENTER, 0.0, INK, 1.0)
-            place += 24.0
+            world.drawing.heading(piece, place + 9.0 * tight, y, 22.0 * tight, ALIGN_CENTER, 0.0, INK, 1.0)
+            place += 24.0 * tight
             continue
         }
         let result = piece.starts_with("=")
         if result { world.drawing.heading("=", place + 5.0, y, 22.0, ALIGN_CENTER, 0.0, INK, 1.0) }
         if result { place += 18.0 }
         let label = if result { piece.replace("=", "") } else { piece.clone() }
-        let width = label.len().to_f32() * 11.0 + 24.0
+        let width = (label.len().to_f32() * 11.0 + 24.0) * tight
         world.drawing.panel(place + width * 0.5, y, width, 36.0, if result { PANEL_BUTTON_CHOSEN } else { PANEL_SLOT }, 0, 1.0)
         world.drawing.heading(label, place + width * 0.5, y, 20.0, ALIGN_CENTER, width - 12.0, if result { 0xfff0d6 } else { GOLD }, 1.0)
-        place += width + 8.0
+        place += width + 8.0 * tight
     }
 }
 
@@ -356,7 +387,7 @@ fn World.draw_guide(mut world: World) {
     world.drawing.heading(guide_title(tab, entry), 340.0, 114.0, 27.0, ALIGN_LEFT, 380.0, INK, 1.0)
     world.drawing.rect(486.0, 138.0, 382.0, 1.5, 0.0, STAMP_RED, 0.8)
     if tab == 6 && entry == 0 { world.draw_clause_page() } else {
-        world.draw_guide_picture(tab, entry, 804.0, 200.0)
+        world.draw_guide_picture(tab, entry, 804.0, 279.0)
         let y: f32 = 166.0
         for paragraph in world.guide_text(tab, entry) {
             for sentence in sentences(paragraph) {
@@ -368,13 +399,17 @@ fn World.draw_guide(mut world: World) {
                 y += 8.0
             }
         }
+        // Numbers and formula follow directly below the text.
         let chips = guide_chips(tab, entry)
+        let formula = guide_formula(tab, entry)
+        if chips.len() + formula.len() > 0 { world.drawing.rect(486.0, y + 2.0, 376.0, 1.2, 0.0, INK_SOFT, 0.3) }
+        y += 31.0
         for index in 0..chips.len() {
             let chip = chips[index]
-            world.draw_chip(chip.icon, chip.label, 364.0 + (index % 4).to_f32() * 146.0, 396.0 + (index / 4).to_f32() * 42.0, 138.0, if chip.good { GOOD_ON_DARK } else { 0xffe2b8 })
+            world.draw_chip(chip.icon, chip.label, 390.0 + (index % 2).to_f32() * 192.0, y + (index / 2).to_f32() * 42.0, 184.0, if chip.good { GOOD_ON_DARK } else { 0xffe2b8 })
         }
-        let formula = guide_formula(tab, entry)
-        if formula.len() > 0 { world.draw_formula(formula, 296.0, 446.0) }
+        y += ((chips.len() + 1) / 2).to_f32() * 42.0 + 4.0
+        if formula.len() > 0 { world.draw_formula(formula, 296.0, y, 382.0) }
     }
     world.draw_back()
     world.draw_hints(180.0, 519.0, [("Left Right", "topic"), ("Up Down", "page")])

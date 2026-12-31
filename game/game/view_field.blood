@@ -15,16 +15,25 @@ const ITEM_FIRE: u64 = 5
 const ITEM_SITE: u64 = 6
 const ITEM_HERO: u64 = 7
 const ITEM_WALL: u64 = 8
-const ITEM_BEAM: u64 = 9
 
 /// Lamps per picture. The most important ones are asked for first.
 const LAMP_LIMIT: u64 = 60
 const STAIN_LIMIT: u64 = 110
 const STAIN_SECONDS: f32 = 13.0
 const SERIAL_STEPS: u64 = 6
+/// White flashes per field of the picture, so that a storm of hits does not bleach the crowd.
+const FLASH_LIMIT: u64 = 2
+const FLASH_CELL: f32 = 64.0
+const FLASH_COLUMNS: u64 = 16
+const FLASH_CELLS: u64 = 160
+const ARRIVAL_SECONDS: f32 = 0.9
+const FINISH_SECONDS: f32 = 1.5
 
 /// What a fight leaves on the floor for a while. `figure` is the number of the decal.
 @derive(Copy) pub struct Stain { pub x: f32, pub y: f32, pub figure: u32, pub scale: f32, pub angle: f32, pub born: f32, pub color: u32, pub alpha: f32 }
+
+/// A place in the field that just gave its reward.
+@derive(Copy) pub struct Finish { pub kind: u64, pub x: f32, pub y: f32, pub born: f32 }
 
 /// Memory of the drawing between two pictures. No rule ever reads it.
 pub struct Stage {
@@ -45,6 +54,16 @@ pub struct Stage {
     pub serial_time: f32 = 0.0
     /// Place in `enemies` of the strongest boss, or `NOBODY`.
     pub boss: u64 = NOBODY
+    /// All bosses in `enemies`.
+    pub bosses: Vec<u64> = []
+    /// Newest boss and the time of `World.blink` when it was seen first.
+    pub boss_serial: u64 = 0
+    pub boss_time: f32 = -9.0
+    /// Flashes per field in this picture.
+    pub flashes: Vec<u64> = []
+    /// Places of the last picture and those that were finished since.
+    pub sites: Vec<Site> = []
+    pub finishes: Vec<Finish> = []
 }
 
 /// Ambient light, its color and the color of the lantern of a place.
@@ -70,7 +89,9 @@ fn World.lamp(mut world: World, x: f32, y: f32, radius: f32, strength: f32, flic
 fn World.draw_ground(mut world: World) {
     let place = world.place()
     let mood = MOODS[place]
-    let tremble = world.shake * world.shake * 4.0
+    // The steps of a new boss are felt before it is seen.
+    let arrival = std.f32.clamp(1.0 - std.f32.abs(world.blink - world.stage.boss_time - 0.4) * 3.0, 0.0, 1.0)
+    let tremble = world.shake * world.shake * 4.0 + arrival * 2.6
     world.stage.camera_x = world.hero_x + std.f32.sin(world.blink * 61.0) * tremble
     world.stage.camera_y = world.hero_y + std.f32.sin(world.blink * 47.0 + 1.3) * tremble
     world.stage.lamps = 0
@@ -79,6 +100,7 @@ fn World.draw_ground(mut world: World) {
 
 /// The whole running shift without the interface. Leaves the layer of the interface open.
 fn World.draw_field(mut world: World) {
+    world.stage.calm = std.f32.clamp(10.0 / (world.marks.len() + 1).to_f32(), 0.16, 1.0)
     world.draw_ground()
     let shift_x = VIEW_WIDTH * 0.5 - world.stage.camera_x
     let shift_y = VIEW_HEIGHT * 0.5 - world.stage.camera_y
@@ -87,6 +109,7 @@ fn World.draw_field(mut world: World) {
     world.light_field(shift_x, shift_y, props)
     world.drawing.layer(LAYER_GROUND)
     world.draw_decals(shift_x, shift_y)
+    for index in 0..world.marks.len() { world.draw_mark_low(world.marks[index], shift_x, shift_y) }
     world.draw_dangers(shift_x, shift_y)
     world.drawing.layer(LAYER_WORLD)
     world.collect_items(shift_x, shift_y, props)
@@ -111,7 +134,11 @@ fn World.keep_traces(mut world: World) {
         world.stage.stains.clear()
         world.stage.stain_next = 0
         world.stage.serials.clear()
+        world.stage.sites.clear()
+        world.stage.finishes.clear()
+        world.stage.boss_serial = 0
     }
+    world.keep_finishes()
     if world.stage.serials.len() == 0 { world.stage.serials = Vec.filled(SERIAL_STEPS, world.serial) }
     if std.f32.abs(world.seconds - world.stage.serial_time) > 0.07 {
         world.stage.serial_time = world.seconds
@@ -126,6 +153,7 @@ fn World.keep_traces(mut world: World) {
         let angle = (mixed % 628).to_f32() * 0.01
         match mark.kind {
             MARK_DEATH => {
+                world.burst_of_rival(mark)
                 if mixed % 3 != 0 && !mark.elite { continue }
                 let red = mark.info == 11 || mark.info == 16
                 world.leave_stain(Stain { x: mark.x, y: mark.y + 6.0, figure: if red { 86 } else { 81 }, scale: 0.3 + mark.size * 0.022, angle, born: world.seconds, color: 0, alpha: 0.5 })
@@ -137,6 +165,51 @@ fn World.keep_traces(mut world: World) {
             _ => {}
         }
     }
+}
+
+/// The rival bursts in its own color: scraps, dust and for the large ones a lot of it.
+fn World.burst_of_rival(mut world: World, mark: Mark) {
+    if world.particles.len() > 1000 { return }
+    let color = rival_color(mark.info)
+    let count: u64 = if mark.info >= 20 { 46 } else if mark.elite || mark.info == 16 { 12 } else if world.particles.len() > 500 { 2 } else { 5 }
+    world.burst(if mark.info == 14 { PARTICLE_MAGIC } else { PARTICLE_INK }, mark.x, mark.y - 14.0, count, color)
+    world.spray(PARTICLE_SMOKE, mark.x, mark.y + 4.0, 1 + count / 8, -1.57, 1.5, shaded(color, 0.6))
+    if mark.info == 12 || mark.info == 15 || mark.info >= 20 { world.burst(PARTICLE_SPARK, mark.x, mark.y - 10.0, count, 0xffd890) }
+}
+
+fn rival_color(figure: u64) -> u32 {
+    match figure {
+        11 => 0xc8402c
+        12 => 0x64789a
+        13 => 0xd8d0c0
+        14 => 0x5fc0e0
+        15 => 0xa8794a
+        16 => 0xa07a70
+        17 => 0xe0a050
+        20 => 0x6f9ad8
+        21 => 0xa878e8
+        22 => 0xd84a50
+        23 => 0xe0603a
+        _ => 0x9a7f96
+    }
+}
+
+/// A place that vanished while it was full gave its reward: that deserves a moment.
+fn World.keep_finishes(mut world: World) {
+    for index in 0..world.stage.sites.len() {
+        let old = world.stage.sites[index]
+        if old.share() < 0.85 { continue }
+        let open = false
+        for site in world.sites { if site.x == old.x && site.y == old.y { open = true } }
+        if open { continue }
+        world.stage.finishes.push(Finish { kind: old.kind, x: old.x, y: old.y, born: world.seconds })
+        world.burst(PARTICLE_MAGIC, old.x, old.y - 14.0, 16, world.site_color(old.kind))
+        if old.kind == SITE_CHEST { world.spray(PARTICLE_COIN, old.x, old.y - 12.0, 22, -1.57, 0.9, 0) }
+    }
+    let now = world.seconds
+    world.stage.finishes.retain { finish => now - finish.born < FINISH_SECONDS && now >= finish.born }
+    world.stage.sites.clear()
+    for index in 0..world.sites.len() { world.stage.sites.push(world.sites[index]) }
 }
 
 fn World.leave_stain(mut world: World, stain: Stain) {
@@ -157,11 +230,17 @@ fn World.light_field(mut world: World, shift_x: f32, shift_y: f32, props: Vec<Pr
     world.lamp(hero_x + 4.0, hero_y - 6.0, 390.0, 1.6 + world.level_glow * 1.2, true, if hurt { 0xff6a50 } else { mood.lantern })
     world.lamp(hero_x, hero_y, 120.0, 0.8, false, 0xfff0d8)
     world.stage.boss = NOBODY
+    world.stage.bosses.clear()
     for index in 0..world.enemies.len() {
         let kind = world.enemies[index].kind
         if kind < KIND_BOSS { continue }
+        world.stage.bosses.push(index)
+        if world.enemies[index].serial > world.stage.boss_serial {
+            world.stage.boss_serial = world.enemies[index].serial
+            world.stage.boss_time = world.blink
+        }
         if world.stage.boss == NOBODY || world.enemies[index].health_full > world.enemies[world.stage.boss].health_full { world.stage.boss = index }
-        world.lamp(world.enemies[index].x + shift_x, world.enemies[index].y + shift_y + 30.0, 230.0, 1.5, false, boss_color(kind))
+        world.lamp(world.enemies[index].x + shift_x, world.enemies[index].y + shift_y + 30.0, 250.0, 1.4, false, 0xfff0dc)
     }
     for index in 0..world.marks.len() {
         let mark = world.marks[index]
@@ -170,12 +249,12 @@ fn World.light_field(mut world: World, shift_x: f32, shift_y: f32, props: Vec<Pr
         let y = mark.y + shift_y
         match mark.kind {
             MARK_BOMB => world.lamp(x, y, 640.0, 5.0 * age, false, 0xffb060)
-            MARK_BLAST => world.lamp(x, y, mark.size * 2.6, 2.6 * age * (0.3 + 0.7 * world.stage.calm), false, 0xff9040)
+            MARK_BLAST => world.lamp(x, y, mark.size * 2.6, 2.6 * age * (0.3 + 0.7 * world.stage.calm), false, 0xffb050)
             MARK_ZAP => world.lamp(x, y, 150.0, 2.2 * age * world.stage.calm, false, 0x7fc4ff)
             MARK_LEVEL => world.lamp(x, y, 260.0, 3.0 * age, false, 0xffe0a0)
-            MARK_BELL => world.lamp(x, y, mark.size * 1.4, 1.1 * age, false, 0xc9a7ff)
+            MARK_BELL => world.lamp(x, y, mark.size * 1.3, 0.7 * age, false, 0xc9a7ff)
             MARK_SHATTER => world.lamp(x, y, 130.0, 1.6 * age, false, 0x9fe4ff)
-            MARK_SLAM => world.lamp(x, y, mark.size * 2.0, 2.2 * age, false, 0xff5a30)
+            MARK_SLAM => world.lamp(x, y, mark.size * 2.0, 2.0 * age, false, 0xff3040)
             MARK_SWING => world.lamp(hero_x + std.f32.cos(mark.angle) * mark.size * 0.6, hero_y + std.f32.sin(mark.angle) * mark.size * 0.6, 130.0, 1.6 * age, false, 0xffcf80)
             _ => {}
         }
@@ -184,19 +263,19 @@ fn World.light_field(mut world: World, shift_x: f32, shift_y: f32, props: Vec<Pr
         let zone = world.zones[index]
         let power = std.f32.min(zone.left * 2.0, 1.0)
         match zone.kind {
-            ZONE_FIRE => world.lamp(zone.x + shift_x, zone.y + shift_y, zone.size * 2.6, 1.8 * power, true, 0xff5a28)
-            ZONE_WALL => for part in 0..3 { world.lamp(zone.x + shift_x + std.f32.cos(zone.angle) * zone.size * (part.to_f32() - 1.0) * 0.66, zone.y + shift_y + std.f32.sin(zone.angle) * zone.size * (part.to_f32() - 1.0) * 0.66, 130.0, 1.6 * power, true, 0xff5a28) }
-            ZONE_BEAM => for part in 1..5 { world.lamp(zone.x + shift_x + std.f32.cos(zone.angle) * zone.size * part.to_f32() * 0.2, zone.y + shift_y + std.f32.sin(zone.angle) * zone.size * part.to_f32() * 0.2, 120.0, 1.7 * power, false, 0xff4a38) }
+            ZONE_FIRE => world.lamp(zone.x + shift_x, zone.y + shift_y, zone.size * 2.6, 1.8 * power, true, 0xff3038)
+            ZONE_WALL => for part in 0..3 { world.lamp(zone.x + shift_x + std.f32.cos(zone.angle) * zone.size * (part.to_f32() - 1.0) * 0.66, zone.y + shift_y + std.f32.sin(zone.angle) * zone.size * (part.to_f32() - 1.0) * 0.66, 130.0, 1.6 * power, true, 0xff3038) }
+            ZONE_BEAM => for part in 1..5 { world.lamp(zone.x + shift_x + std.f32.cos(zone.angle) * zone.size * part.to_f32() * 0.2, zone.y + shift_y + std.f32.sin(zone.angle) * zone.size * part.to_f32() * 0.2, 120.0, 1.7 * power, false, 0xff3044) }
             _ => {}
         }
     }
     for index in 0..world.warnings.len() {
         let warning = world.warnings[index]
-        if warning.shape == SHAPE_WARN_CIRCLE { world.lamp(warning.x + shift_x, warning.y + shift_y, warning.size * 1.8, 1.2 * (1.0 - warning.left / warning.total), false, 0xff5030) }
+        if warning.shape == SHAPE_WARN_CIRCLE { world.lamp(warning.x + shift_x, warning.y + shift_y, warning.size * 1.8, 1.2 * (1.0 - warning.left / warning.total), false, 0xff2a40) }
     }
     for index in 0..world.fires.len() {
         let fire = world.fires[index]
-        world.lamp(fire.x + shift_x, fire.y + shift_y, fire.radius * 2.8, 1.5 * std.f32.min(fire.left, 1.0), true, 0xff8a38)
+        world.lamp(fire.x + shift_x, fire.y + shift_y, fire.radius * 2.4, std.f32.clamp(4.0 / (world.fires.len() + 1).to_f32(), 0.3, 1.1) * std.f32.min(fire.left, 1.0), true, 0xffb050)
     }
     for index in 0..world.sites.len() {
         let site = world.sites[index]
@@ -215,10 +294,10 @@ fn World.light_field(mut world: World, shift_x: f32, shift_y: f32, props: Vec<Pr
         let kind = world.enemies[index].kind
         let elite = world.enemies[index].elite
         if !elite && kind != KIND_MONK && kind != KIND_GHOST || world.enemies[index].hidden { continue }
-        if kind == KIND_GHOST && !elite && world.enemies[index].serial % 4 != 0 { continue }
+        if kind == KIND_GHOST && !elite && world.enemies[index].serial % 9 != 0 { continue }
         world.lamp(world.enemies[index].x + shift_x, world.enemies[index].y + shift_y, if elite { 120.0 } else { 80.0 }, if elite { 1.2 } else { 0.8 }, kind == KIND_MONK, if kind == KIND_GHOST { 0x6fc4ff } else if kind == KIND_MONK { 0xffa040 } else { 0xffcf60 })
     }
-    for index in 0..world.letters.len() { if index % 3 == 0 { world.lamp(world.letters[index].x + shift_x, world.letters[index].y + shift_y, 70.0, 0.9, false, 0xff6a58) } }
+    for index in 0..world.letters.len() { if index % 3 == 0 { world.lamp(world.letters[index].x + shift_x, world.letters[index].y + shift_y, 70.0, 0.8, false, 0xffd9a0) } }
     for index in 0..world.drops.len() {
         if world.stage.lamps >= LAMP_LIMIT { return }
         let drop = world.drops[index]
@@ -226,15 +305,16 @@ fn World.light_field(mut world: World, shift_x: f32, shift_y: f32, props: Vec<Pr
     }
 }
 
+/// Never crimson, that belongs to dangers.
 fn boss_color(kind: u64) -> u32 {
-    match kind { KIND_AUDITOR => 0xc08aff, KIND_NOTARY => 0xff6a5a, KIND_LANDLORD => 0xff9a48, _ => 0x7fb4ff }
+    match kind { KIND_AUDITOR => 0xc08aff, KIND_NOTARY => 0x74ecb4, KIND_LANDLORD => 0xff9a48, _ => 0x7fb4ff }
 }
 
 fn World.site_color(world: World, kind: u64) -> u32 {
     match kind {
-        SITE_PYLON => PYLONS[world.progress.pylon].color
-        // Violet on the floor, pink would look like a danger.
+        // Blue and violet on the floor, pink would look like a danger.
         SITE_RITUAL => 0x9466ff
+        SITE_TRIAL => 0x5f8cff
         _ => SITES[kind].color
     }
 }
@@ -297,11 +377,13 @@ fn World.draw_decals(mut world: World, shift_x: f32, shift_y: f32) {
         if site.kind == SITE_RITUAL || site.kind == SITE_TRIAL { world.drawing.decal(83, x, y, radius / 135.0, 0.0, color, 0.85) }
         world.drawing.patch(PATCH_RING, x, y, radius, site.share(), 0.0, color, 0.95)
     }
+    let heat = std.f32.clamp(5.0 / (world.fires.len() + 1).to_f32(), 0.55, 0.9)
     for index in 0..world.fires.len() {
         let fire = world.fires[index]
         world.drawing.decal(84, fire.x + shift_x, fire.y + shift_y, fire.radius / 40.0, fire.x, 0, 0.7 * std.f32.min(fire.left, 1.0))
-        world.drawing.patch(PATCH_FIRE, fire.x + shift_x, fire.y + shift_y, fire.radius * std.f32.min((3.7 - fire.left) * 6.0, 1.0), 0.0, fire.x * 0.013, 0xff8a1e, 0.85 * std.f32.min(fire.left, 1.0))
+        world.drawing.patch(PATCH_FIRE, fire.x + shift_x, fire.y + shift_y, fire.radius * std.f32.min((3.7 - fire.left) * 6.0, 1.0), 0.0, fire.x * 0.013, 0xffa01c, heat * std.f32.min(fire.left, 1.0))
     }
+    world.draw_boss_rings(shift_x, shift_y)
     // Ring of the hero: shows the health and stays visible in a crowd.
     let share = std.f32.clamp(world.health / world.health_full, 0.0, 1.0)
     let color: u32 = if share < 0.35 { 0xff4a3c } else if share < 0.65 { 0xffc04a } else { 0x8ff0a0 }
@@ -322,25 +404,26 @@ fn World.draw_dangers(mut world: World, shift_x: f32, shift_y: f32) {
         match zone.kind {
             ZONE_WEB => world.drawing.patch(PATCH_WEB, x, y, zone.size, 0.0, 0.0, 0xe4d8f4, alpha)
             ZONE_FIRE => {
-                world.drawing.patch(PATCH_FIRE, x, y, zone.size, 0.0, zone.x * 0.013, 0xff3010, alpha)
+                world.drawing.patch(PATCH_FIRE, x, y, zone.size, 0.0, zone.x * 0.013, 0xff1c34, alpha)
                 world.drawing.danger(DANGER_CIRCLE, x, y, zone.size, 0.0, 0.0, 0.0, 0.7 * alpha)
             }
             ZONE_WALL => world.drawing.danger(DANGER_LINE, x - std.f32.cos(zone.angle) * zone.size, y - std.f32.sin(zone.angle) * zone.size, zone.size * 2.0, zone.width, zone.angle, 1.0, alpha)
             _ => world.drawing.danger(DANGER_LINE, x, y, zone.size, zone.width, zone.angle, 1.0, alpha)
         }
     }
-    for index in 0..world.warnings.len() { world.draw_warning(world.warnings[index], shift_x, shift_y, 1.0) }
+    for index in 0..world.warnings.len() { world.draw_warning(world.warnings[index], shift_x, shift_y, 0, 1.0) }
 }
 
-fn World.draw_warning(mut world: World, warning: Warning, shift_x: f32, shift_y: f32, alpha: f32) {
+/// `form` is 0 or `DANGER_BARE`.
+fn World.draw_warning(mut world: World, warning: Warning, shift_x: f32, shift_y: f32, form: u32, alpha: f32) {
     let x = warning.x + shift_x
     let y = warning.y + shift_y
     let share = 1.0 - warning.left / warning.total
     match warning.shape {
-        SHAPE_WARN_CIRCLE => world.drawing.danger(DANGER_CIRCLE, x, y, warning.size, 0.0, 0.0, share, alpha)
-        SHAPE_WARN_LINE => world.drawing.danger(DANGER_LINE, x, y, warning.size, warning.width, warning.angle, share, alpha)
-        SHAPE_WARN_CONE => world.drawing.danger(DANGER_SECTOR, x, y, warning.size, warning.width, warning.angle, share, alpha)
-        _ => world.drawing.danger(DANGER_SECTOR, x, y, warning.size, std.f32.PI - warning.width, warning.angle + std.f32.PI, share, alpha)
+        SHAPE_WARN_CIRCLE => world.drawing.danger(form + DANGER_CIRCLE, x, y, warning.size, 0.0, 0.0, share, alpha)
+        SHAPE_WARN_LINE => world.drawing.danger(form + DANGER_LINE, x, y, warning.size, warning.width, warning.angle, share, alpha)
+        SHAPE_WARN_CONE => world.drawing.danger(form + DANGER_SECTOR, x, y, warning.size, warning.width, warning.angle, share, alpha)
+        _ => world.drawing.danger(form + DANGER_SECTOR, x, y, warning.size, std.f32.PI - warning.width, warning.angle + std.f32.PI, share, alpha)
     }
 }
 
@@ -362,13 +445,16 @@ fn World.clear_rows(mut world: World) {
 /// Sorts everything that stands by the height of its feet: one chain per row of the screen.
 fn World.collect_items(mut world: World, shift_x: f32, shift_y: f32, props: Vec<Prop>) {
     world.clear_rows()
+    if world.stage.flashes.len() != FLASH_CELLS { world.stage.flashes = Vec.filled(FLASH_CELLS, 0) }
+    for cell in 0..FLASH_CELLS { world.stage.flashes[cell] = 0 }
     for index in 0..world.enemies.len() {
         let kind = world.enemies[index].kind
         let x = world.enemies[index].x + shift_x
         let y = world.enemies[index].y + shift_y
         let room: f32 = if kind >= KIND_BOSS { 150.0 } else { 70.0 }
         if x < -room || x > VIEW_WIDTH + room || y < -room || y > VIEW_HEIGHT + room { continue }
-        world.add_item(ITEM_ENEMY, index, y + ENEMIES[kind].radius * 0.7)
+        // Bosses win against rivals that stand just in front of them.
+        world.add_item(ITEM_ENEMY, index, y + world.enemies[index].radius() * 0.7 + (if kind >= KIND_BOSS { 14.0 } else { 0.0 }))
     }
     for index in 0..props.len() { world.add_item(ITEM_PROP, index, props[index].y + shift_y) }
     for index in 0..world.drops.len() {
@@ -390,13 +476,16 @@ fn World.collect_items(mut world: World, shift_x: f32, shift_y: f32, props: Vec<
 
 fn World.draw_item_of(mut world: World, kind: u64, index: u64, shift_x: f32, shift_y: f32, props: Vec<Prop>) {
     match kind {
-        ITEM_ENEMY => world.draw_rival(index, shift_x, shift_y)
+        ITEM_ENEMY => world.draw_rival(index, shift_x, shift_y, 1.0)
         ITEM_PROP => world.draw_prop(props[index], shift_x, shift_y)
         ITEM_DROP => world.draw_drop(world.drops[index], shift_x, shift_y)
         ITEM_MARK => {
             let mark = world.marks[index]
             let share = mark.left / mark.life
-            world.drawing.model(mark.info.to_u32(), mark.x + shift_x, mark.y + shift_y + mark.size * 0.5, if mark.elite { 1.32 } else { 1.0 }, mark.face.to_u32(), 2, MODEL_DISSOLVE + (if share > 0.86 { MODEL_FLASH } else { 0 }), share)
+            // Jumps up once, then sinks into the floor while it burns away.
+            let shape = if share > 0.8 { 1.0 + (1.0 - share) * 1.3 } else { 0.5 + 0.95 * share }
+            let scale = if mark.elite { ELITE_SCALE } else { rival_scale(mark.info) }
+            world.drawing.model_shaped(mark.info.to_u32(), mark.x + shift_x, mark.y + shift_y + mark.size * 0.7, scale, shape, mark.face.to_u32(), 2, MODEL_DISSOLVE + (if share > 0.86 && world.stage.calm > 0.5 { MODEL_FLASH } else { 0 }), 0, share)
         }
         ITEM_DOG => {
             let dog = world.dogs[index]
@@ -406,11 +495,14 @@ fn World.draw_item_of(mut world: World, kind: u64, index: u64, shift_x: f32, shi
         ITEM_FIRE => {
             let fire = world.fires[index]
             let alpha = std.f32.min(fire.left, 1.0) * std.f32.min((3.7 - fire.left) * 5.0, 1.0)
-            for tongue in 0..4 {
+            // Many fires stay low, so that the debtors inside remain visible.
+            let crowded = world.fires.len() > 5
+            let tongues: u64 = if crowded { 2 } else { 4 }
+            for tongue in 0..tongues {
                 let angle = tongue.to_f32() * 2.4 + fire.x
                 let away = fire.radius * (0.2 + 0.16 * tongue.to_f32())
-                let height = fire.radius * (1.0 - 0.13 * tongue.to_f32())
-                world.drawing.flame(fire.x + shift_x + std.f32.cos(angle) * away, fire.y + shift_y + std.f32.sin(angle) * away * 0.7 + 6.0, height, height * 0.62, fire.x * 0.01 + tongue.to_f32() * 0.31, 0xff8420, 0.8 * alpha)
+                let height = std.f32.min(fire.radius, if crowded { 30.0 } else { 46.0 }) * (1.0 - 0.13 * tongue.to_f32())
+                world.drawing.flame(fire.x + shift_x + std.f32.cos(angle) * away, fire.y + shift_y + std.f32.sin(angle) * away * 0.7 + 6.0, height, height * 0.62, fire.x * 0.01 + tongue.to_f32() * 0.31, 0xffa824, (if crowded { 0.6 } else { 0.8 }) * alpha)
             }
         }
         ITEM_SITE => world.draw_site(world.sites[index], shift_x, shift_y)
@@ -420,45 +512,94 @@ fn World.draw_item_of(mut world: World, kind: u64, index: u64, shift_x: f32, shi
             let along = if part == 15 { 0.0 } else { zone.size * (part.to_f32() * 0.1818 - 1.0) }
             let alpha = std.f32.min(zone.left * 2.0, 1.0)
             let height: f32 = if part == 15 { zone.size * 1.1 } else { 46.0 + 12.0 * std.f32.sin(part.to_f32() * 2.3) }
-            world.drawing.flame(zone.x + shift_x + std.f32.cos(zone.angle) * along, zone.y + shift_y + std.f32.sin(zone.angle) * along + 8.0, height, height * 0.72, part.to_f32() * 0.17 + zone.x * 0.01, 0xff3a14, 0.95 * alpha)
+            world.drawing.flame(zone.x + shift_x + std.f32.cos(zone.angle) * along, zone.y + shift_y + std.f32.sin(zone.angle) * along + 8.0, height, height * 0.72, part.to_f32() * 0.17 + zone.x * 0.01, 0xff2038, 0.95 * alpha)
         }
         ITEM_HERO => world.draw_hero(shift_x, shift_y, 1.0)
         _ => {}
     }
 }
 
-fn World.draw_rival(mut world: World, index: u64, shift_x: f32, shift_y: f32) {
+/// Elites are half as wide again for every hit, the picture follows.
+const ELITE_SCALE: f32 = 1.45
+
+/// Drawn size compared with the atlas, so that body and hit radius fit together.
+fn rival_scale(figure: u64) -> f32 {
+    match figure { 16 => 0.92, 20 => 1.1, 21 => 0.92, 23 => 1.18, _ => 1.0 }
+}
+
+/// Whether the rival may flash. Each field of the picture allows only a few, and in a storm of hits
+/// they take turns instead of glowing all the time.
+fn World.may_flash(mut world: World, enemy: Enemy, x: f32, y: f32) -> bool {
+    if enemy.flash <= 0.03 || enemy.flash >= 0.13 { return false }
+    if world.stage.calm < 0.6 && std.f32.fract(world.blink * 5.0 + enemy.serial.to_f32() * 0.618) > 0.3 { return false }
+    let cell = std.f32.clamp(x / FLASH_CELL, 0.0, 15.0).to_u64() + std.f32.clamp(y / FLASH_CELL, 0.0, 9.0).to_u64() * FLASH_COLUMNS
+    if world.stage.flashes[cell] >= FLASH_LIMIT { return false }
+    world.stage.flashes[cell] += 1
+    true
+}
+
+/// `veil` below 1 draws it once more as a shimmer above the crowd.
+fn World.draw_rival(mut world: World, index: u64, shift_x: f32, shift_y: f32, veil: f32) {
     let enemy = world.enemies[index]
-    let radius = ENEMIES[enemy.kind].radius
     let x = enemy.x + shift_x
-    let y = enemy.y + shift_y + radius * 0.7
+    let y = enemy.y + shift_y + enemy.radius() * 0.7
     if enemy.hidden {
         // A chest that breathes now and then is no chest.
-        let breath = std.f32.max(std.f32.sin(world.blink * 1.7 + enemy.serial.to_f32()) - 0.86, 0.0) * 0.5
-        world.drawing.model(53, x, y, 1.0 + breath, 0, 0, 0, 1.0)
+        let breath = std.f32.max(std.f32.sin(world.blink * 1.7 + enemy.serial.to_f32()) - 0.86, 0.0)
+        world.drawing.model_shaped(53, x, y, 1.0, 1.0 + breath, 0, 0, 0, 0, 1.0)
         return
     }
-    let phase = (enemy.serial % 8).to_f32()
+    let boss = enemy.kind >= KIND_BOSS
     let speed = ENEMIES[enemy.kind].speed * (if enemy.slow_left > 0.0 { 0.45 } else { 1.0 })
-    let frame = if enemy.frozen_left > 0.0 { enemy.serial % 8 } else { (world.blink * speed / 7.0 + phase).to_u64() % 8 }
-    if enemy.kind >= KIND_BOSS {
+    let walk = world.blink * speed / 7.0 + (enemy.serial % 8).to_f32()
+    let frozen = enemy.frozen_left > 0.0
+    let frame = if frozen { enemy.serial % 8 } else { walk.to_u64() % 8 }
+    if boss {
         let attack = enemy.attack_frame()
         if attack < 4 { frame = 8 + attack }
     }
     let flags: u32 = 0
-    // In a storm of hits only some light up, otherwise the crowd is one pale cloud.
-    if enemy.flash > 0.0 && enemy.flash < 0.13 && (world.stage.calm > 0.5 || enemy.serial % 4 == 0) { flags += MODEL_FLASH }
+    if world.may_flash(enemy, x, y) { flags += MODEL_FLASH }
     if enemy.burn_left > 0.0 { flags += MODEL_BURN }
-    if enemy.slow_left > 0.0 || enemy.frozen_left > 0.0 { flags += MODEL_SLOW }
-    if enemy.elite { flags += MODEL_ELITE }
-    let scale: f32 = if enemy.elite { 1.32 } else if enemy.kind >= KIND_BOSS { 1.0 } else { 0.94 + (enemy.serial % 7).to_f32() * 0.017 }
+    if enemy.slow_left > 0.0 || frozen { flags += MODEL_SLOW }
+    if enemy.elite || boss { flags += MODEL_ELITE }
+    let figure = ENEMIES[enemy.kind].figure
+    let scale: f32 = if enemy.elite { ELITE_SCALE } else if boss || enemy.kind == KIND_BRUTE { rival_scale(figure) } else { 0.94 + (enemy.serial % 7).to_f32() * 0.017 }
     let alpha: f32 = 1.0
     if enemy.serial > world.stage.serials[SERIAL_STEPS - 1] {
         for step in 0..SERIAL_STEPS { if enemy.serial > world.stage.serials[step] { alpha -= 0.8 / SERIAL_STEPS.to_f32() } }
     }
-    if enemy.kind == KIND_GHOST { alpha = alpha * 0.88 }
-    world.drawing.model(ENEMIES[enemy.kind].figure.to_u32(), x, y, scale, enemy.face.to_u32(), frame.to_u32(), flags, alpha)
+    // Two steps per walk cycle press the body down, a hit does it harder, new ones rise.
+    let shape = 0.5 + 0.5 * alpha - std.f32.min(enemy.flash, 0.1) * (if boss { 0.5 } else { 1.6 })
+    if !frozen { shape += 0.035 * std.f32.sin(walk * std.f32.PI * 0.5) }
+    let lift: f32 = 0.0
+    if boss && enemy.serial == world.stage.boss_serial {
+        // Drops in from above and lands heavily.
+        let since = (world.blink - world.stage.boss_time) / ARRIVAL_SECONDS
+        if since >= 0.0 && since < 0.4 { lift = (1.0 - since * 2.5 * since * 2.5) * 170.0 }
+        else if since < 1.0 { shape -= 0.26 * (1.0 - since) * std.f32.cos((since - 0.4) * 14.0) }
+    }
+    if enemy.kind == KIND_GHOST { alpha = alpha * 0.9 }
+    let tint: u32 = if enemy.elite { 0 } else if boss { boss_color(enemy.kind) } else if enemy.kind == KIND_GHOST { 0xa9c4e6 } else { 0 }
+    world.drawing.model_shaped(figure.to_u32(), x, y - lift, scale, shape, enemy.face.to_u32(), frame.to_u32(), flags, tint, alpha * veil)
     if enemy.elite && enemy.health < enemy.health_full { world.drawing.bar(x, y + 8.0, 38.0, 5.0, std.f32.max(enemy.health / enemy.health_full, 0.0), 0xe0a030, 1.0) }
+}
+
+/// Every boss stands in a ring of its own color. The ring is exactly its hit radius.
+fn World.draw_boss_rings(mut world: World, shift_x: f32, shift_y: f32) {
+    for index in world.stage.bosses {
+        let boss = world.enemies[index]
+        let x = boss.x + shift_x
+        let y = boss.y + shift_y
+        let color = boss_color(boss.kind)
+        world.drawing.glow(x, y + 8.0, 92.0, color, 0.5)
+        world.drawing.patch(PATCH_RING, x, y, boss.radius() * 1.05, std.f32.max(boss.health / boss.health_full, 0.0), 0.0, color, 1.0)
+        let since = (world.blink - world.stage.boss_time) / ARRIVAL_SECONDS
+        if boss.serial != world.stage.boss_serial || since < 0.36 || since > 1.0 { continue }
+        let age = (1.0 - since) / 0.64
+        world.drawing.shockwave(x, y, 270.0 * (1.0 - age * age) + 20.0, 34.0, 1.1 * age, color, age)
+        world.drawing.decal(80, x, y, 1.9, 0.6, 0, age)
+    }
 }
 
 fn World.draw_prop(mut world: World, prop: Prop, shift_x: f32, shift_y: f32) {
@@ -501,7 +642,7 @@ fn World.draw_site(mut world: World, site: Site, shift_x: f32, shift_y: f32) {
         }
         SITE_PYLON => {
             world.drawing.model(51, x, y + 14.0, 1.1, 0, 0, 0, 1.0)
-            world.drawing.beam(x, y - 60.0, 130.0, 9.0 + 9.0 * site.share(), -std.f32.PI * 0.5, color, 0.5 + 0.4 * site.share())
+            world.drawing.beam(x, y - 60.0, 130.0, 9.0 + 9.0 * site.share(), -std.f32.PI * 0.5, PYLONS[world.progress.pylon].color, 0.5 + 0.4 * site.share())
         }
         SITE_CHEST => {
             world.drawing.model(53, x, y + 10.0, 1.2, 0, 0, 0, 1.0)
@@ -523,10 +664,29 @@ fn World.draw_site(mut world: World, site: Site, shift_x: f32, shift_y: f32) {
     }
 }
 
+/// What is left of a finished place: the open chest or a column of light.
+fn World.draw_finishes(mut world: World, shift_x: f32, shift_y: f32) {
+    for index in 0..world.stage.finishes.len() {
+        let finish = world.stage.finishes[index]
+        let share = std.f32.clamp((world.seconds - finish.born) / FINISH_SECONDS, 0.0, 1.0)
+        let x = finish.x + shift_x
+        let y = finish.y + shift_y
+        let rest = 1.0 - share
+        let color = world.site_color(finish.kind)
+        if finish.kind == SITE_CHEST {
+            let bounce = 1.0 + 0.5 * std.f32.max(1.0 - share * 4.0, 0.0) * std.f32.cos(share * 30.0)
+            world.drawing.model_shaped(54, x, y + 10.0, 1.2, bounce, 0, 0, 0, 0, std.f32.min(rest * 4.0, 1.0))
+        }
+        world.drawing.beam(x, y, 260.0 * std.f32.min(share * 7.0, 1.0), 30.0 * rest, -std.f32.PI * 0.5, color, 0.9 * rest)
+    }
+}
+
 fn World.draw_hero(mut world: World, shift_x: f32, shift_y: f32, alpha: f32) {
     let x = world.hero_x + shift_x
     let y = world.hero_y + shift_y + 14.0
     let frame = if world.moving { world.walk_phase.to_u32() % 8 } else { 0 }
     let flags: u32 = if world.hurt_left > HURT_SECONDS - 0.12 { MODEL_FLASH } else { 0 }
-    world.drawing.model_tinted(hero_figure(world.progress.hero, world.pawned).to_u32(), x, y, 1.24, world.aim.to_u32(), frame, flags + MODEL_ELITE, 0xbfe6ff, alpha)
+    let shape = 1.0 + 0.14 * std.f32.sin(std.f32.clamp(world.level_glow, 0.0, 1.0) * std.f32.PI) - std.f32.max(world.hurt_left - HURT_SECONDS + 0.2, 0.0) * 1.2
+    if world.moving { shape += 0.03 * std.f32.sin(world.walk_phase * std.f32.PI * 0.5) }
+    world.drawing.model_shaped(hero_figure(world.progress.hero, world.pawned).to_u32(), x, y, 1.24, shape, world.aim.to_u32(), frame, flags + MODEL_ELITE, 0xd6f0ff, alpha)
 }

@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => readFileSync(join(root, path), 'utf8')
 // Order matters: a module comes after the ones it imports.
-const MODULES = ['bridge', 'sprites', 'atlas', 'text', 'shaders', 'ground', 'batch', 'gl', 'gamepad', 'audio', 'host']
+const MODULES = ['bridge', 'atlas', 'text', 'shaders', 'ground', 'batch', 'gl', 'gamepad', 'audio', 'host']
 
 function encodeFolder(folder, extension) {
   const path = resolve(root, folder)

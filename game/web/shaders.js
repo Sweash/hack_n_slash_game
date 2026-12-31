@@ -54,7 +54,8 @@ vec3 toScreen(vec3 value) { return pow(max(value, 0.0), vec3(0.4545)); }
 // Many lamps in one place add up without burning out the picture.
 vec3 lampLight(vec2 spot) {
   vec3 light = textureLod(lightColor, spot, 0.0).rgb;
-  return light / (1.0 + 0.66 * max(light.r, max(light.g, light.b)));
+  float peak = max(light.r, max(light.g, light.b));
+  return light / (1.0 + 0.66 * peak + 0.07 * peak * peak);
 }
 // Direction to the light in screen coordinates (y down) with height.
 vec3 aimOfLight(vec4 aim) {
@@ -99,7 +100,12 @@ vec4 cloth(vec2 point) { return textureLod(noiseMap, point, 0.0); }
 // Colors arrive in sRGB. The world is calculated linear.
 vec3 working(vec3 value) { return layer == 3 ? value : toLinear(value); }
 vec4 solid(vec3 value, float alpha) { return vec4(working(value) * alpha, alpha); }
-vec4 shining(vec3 value, float alpha) { return vec4(working(value) * alpha, 0.0); }
+// Light on top of the picture. In the world it also covers a little of what lies below, so many
+// effects in one place reach a limit instead of turning everything white.
+vec4 shining(vec3 value, float alpha) {
+  vec3 light = working(value) * alpha;
+  return vec4(light, layer == 3 ? 0.0 : 0.42 * min(max(light.r, max(light.g, light.b)), 1.0));
+}
 vec4 over(vec4 upper, vec4 lower) { return upper + lower * (1.0 - upper.a); }
 
 vec3 litFlat(vec3 value, vec2 screen) {
@@ -123,10 +129,11 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
   vec4 outline = vec4(0.0);
   if ((flags & 8) != 0) {
     float around = 0.0;
+    float thick = raw.y > 50.0 ? 1.9 : 1.0;
     for (int turn = 0; turn < 12; turn++) {
       float angle = float(turn) * TAU / 12.0;
       for (int ring = 0; ring < 2; ring++) {
-        vec2 near = share + vec2(cos(angle), sin(angle)) * (ring == 0 ? 1.1 : 2.6) / raw * 0.5;
+        vec2 near = share + vec2(cos(angle), sin(angle)) * (ring == 0 ? 1.1 : 2.6) * thick / raw * 0.5;
         if (any(lessThan(near, vec2(0.0))) || any(greaterThan(near, vec2(1.0)))) continue;
         around = max(around, textureGrad(colorPages, vec3(mix(origin.xy, origin.zw, near), page), stepX, stepY).a * (ring == 0 ? 1.0 : 0.36));
       }
@@ -184,12 +191,21 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
       float tongue = cloth(vec2(share.x * 0.35 + details.w, share.y * 0.4 + seconds * 0.55)).r;
       result = mix(result, vec3(1.7, 0.42, 0.05) * (0.1 + 0.8 * min(grey(result), 0.5) + 0.5 * tongue), 0.1 + 0.42 * smoothstep(0.4, 0.75, tongue) * (0.35 + 0.65 * share.y));
     }
-    if ((flags & 4) != 0) result = mix(result, vec3(0.32, 0.72, 1.15) * (grey(result) * 1.5 + 0.09), 0.6) + vec3(0.1, 0.24, 0.36) * pow(1.0 - normal.z, 2.0);
-    if ((flags & 1) != 0) result = mix(result, vec3(0.95, 0.62, 0.4) * (0.2 + 0.55 * normal.z) + result * 0.8, 0.4);
+    float brim = (1.0 - normal.z) * (1.0 - normal.z);
+    // Slowed: cold but still in its own colors
+    if ((flags & 4) != 0) result = mix(result, vec3(0.2, 0.5, 1.0) * (grey(result) * 1.1 + 0.04), 0.4) + vec3(0.05, 0.16, 0.3) * brim;
+    // Strong lamps never wash the colors out of a figure.
+    float top = max(result.r, max(result.g, result.b));
+    result /= 1.0 + max(top - 0.45, 0.0) * 0.75;
+    // Hit: brighter in its own colors with a warm edge, never plain white
+    if ((flags & 1) != 0) result = min(result * 1.25 + base * 0.32, vec3(1.3)) + vec3(1.0, 0.72, 0.4) * brim * 0.9;
+    // Bosses carry their color on the edge
+    if ((flags & 8) != 0 && raw.y > 50.0 && color.r >= 0.0) result += toLinear(color.rgb) * brim * 0.3;
   }
   result += edgeGlow;
   vec4 body = vec4(result * alpha * visible, alpha * visible);
-  body = over(body, outline);
+  // Never below the figure, a veiled one would take its color.
+  body = over(body, outline * (1.0 - alpha));
   return layer == 3 ? vec4(toScreen(body.rgb / max(body.a, 0.001)) * body.a, body.a) : body;
 }
 
@@ -265,10 +281,16 @@ vec4 panel() {
       result = over(vec4(gold * halo * 0.85, halo * 0.35), result);
     }
     float fibre = cloth(vec2(point.x / 34.0, point.y / 260.0) + 0.3).b * 0.5 + cloth(vec2(point.x / 300.0, point.y / 28.0)).b * 0.5;
-    vec3 sheet = mix(vec3(0.78, 0.675, 0.49), vec3(0.955, 0.895, 0.745), smoothstep(0.25, 0.72, wide.g * 0.6 + upward * 0.35 + 0.1));
+    // The noise repeats, so two turned samples of different size share the sheet. Their mix comes
+    // from a third one that is larger than any page.
+    vec2 turned = vec2(point.x * 0.81 + point.y * 0.59, point.y * 0.81 - point.x * 0.59);
+    vec4 broad = cloth(turned / 611.0 + size * 0.0017);
+    wide = mix(wide, cloth(turned.yx / 337.0 + size.yx * 0.0023), smoothstep(0.35, 0.65, broad.b));
+    float cloud = wide.g * 0.45 + broad.g * 0.3;
+    vec3 sheet = mix(vec3(0.8, 0.7, 0.515), vec3(0.955, 0.895, 0.745), smoothstep(0.2, 0.68, cloud + upward * 0.3 + 0.08));
     sheet *= 0.93 + 0.14 * fibre;
-    float blot = smoothstep(0.66, 0.74, wide.r);
-    sheet = mix(sheet, sheet * vec3(0.9, 0.82, 0.68), 0.6 * blot);
+    float blot = smoothstep(0.6, 0.72, wide.r * 0.55 + broad.r * 0.45);
+    sheet = mix(sheet, sheet * vec3(0.91, 0.84, 0.71), 0.5 * blot);
     float burnt = smoothstep(-15.0 - 9.0 * wide.b, -1.0, distance + (fine.r - 0.5) * 7.0);
     sheet = mix(sheet, vec3(0.5, 0.31, 0.15), burnt * burnt * 0.72);
     sheet = mix(sheet, vec3(0.16, 0.08, 0.045), smoothstep(-2.8, -0.4, distance));
@@ -423,10 +445,12 @@ vec4 gauge() {
   return result * color.a;
 }
 
-// Warning of an attack: fills up until it happens. Forms: 0 circle, 1 line, 2 sector, always
-// orange to red with stripes, so that nobody mistakes it for an own effect.
+// Warning of an attack: fills up until it happens. Forms: 0 circle, 1 line, 2 sector, 4 more for
+// the outline alone. Always crimson on a darkened floor with a pale inner line. Own effects are
+// gold, blue or green and never darken the floor, so nobody mistakes one for the other.
 vec4 danger() {
-  int form = kinds.y;
+  bool bare = kinds.y >= 4;
+  int form = kinds.y & 3;
   float share = details.z;
   float radius = length(local);
   float edge = radius - details.x;
@@ -443,10 +467,13 @@ vec4 danger() {
   float rim = exp(-abs(edge + 1.4) * 0.75);
   float front = exp(-abs(along - share) * details.x * 0.22) * inside;
   float blink = share > 0.72 ? 0.75 + 0.35 * sin(seconds * 34.0) : 1.0;
-  vec3 hot = toLinear(mix(vec3(1.0, 0.5, 0.08), vec3(1.0, 0.13, 0.07), smoothstep(0.1, 0.8, share)));
-  float fill = inside * (0.13 + 0.12 * stripe + 0.3 * step(along, share) * (0.55 + 0.45 * along));
-  float body = (fill + rim * 0.95 * blink + front * 0.5) * color.a;
-  return vec4(hot * body * 1.7, min(body, 1.0) * 0.55);
+  vec3 hot = working(mix(vec3(1.0, 0.24, 0.26), vec3(1.0, 0.07, 0.16), smoothstep(0.1, 0.8, share)));
+  float fill = bare ? 0.0 : inside * (0.1 + 0.13 * stripe + 0.27 * step(along, share) * (0.55 + 0.45 * along));
+  float body = (fill + rim * 1.05 * blink + front * (bare ? 0.0 : 0.5)) * color.a;
+  float pale = (1.0 - smoothstep(0.5, 1.3, abs(edge + 4.6))) * (bare ? 0.25 : 0.55) * color.a;
+  float floorShade = bare ? 0.0 : inside * 0.42 * color.a;
+  float power = layer == 3 ? 1.0 : 1.7;
+  return vec4(hot * body * power + working(vec3(1.0, 0.8, 0.76)) * pale, min(body * 0.6 + floorShade + pale * 0.5, 1.0));
 }
 
 // Something flat on the ground. Styles: 0 fire, 1 web, 2 frost, 3 ring with progress, 4 spikes
@@ -525,7 +552,7 @@ vec4 flame() {
   vec3 tone = toLinear(color.rgb);
   vec3 value = mix(tone * 0.9, tone + vec3(0.55, 0.42, 0.12), smoothstep(0.25, 0.75, heat));
   float power = smoothstep(0.02, 0.45, heat);
-  return vec4(value * power * 1.35, power * 0.5) * color.a;
+  return vec4(value * power * 1.1, power * 0.62) * color.a;
 }
 
 float boltPath(float along, float seed) {
@@ -555,7 +582,7 @@ vec4 bolt() {
   return vec4(mix(toLinear(color.rgb), vec3(1.0), clamp(core * 0.4, 0.0, 0.9)) * core, min(core * 0.2, 0.4)) * color.a;
 }
 
-// Printed tape that rolls out from the hero
+// Paper tape with red print that rolls out from the hero
 vec4 ribbon() {
   float along = local.x + details.x * 0.5;
   float reach = details.x * details.z;
@@ -567,10 +594,9 @@ vec4 ribbon() {
   float print = smoothstep(0.5, 0.54, slant) * smoothstep(0.98, 0.94, slant) * step(abs(across), 0.52);
   float border = step(0.78, abs(across));
   vec3 tone = toLinear(color.rgb) * (0.5 + 0.75 * fold);
-  tone = mix(tone, vec3(1.0, 0.86, 0.72) * (0.5 + 0.5 * fold), print * 0.85);
-  tone += toLinear(vec3(1.0, 0.75, 0.6)) * border * 0.6;
+  tone = mix(tone, vec3(0.5, 0.012, 0.03) * (0.5 + 0.5 * fold), max(print, border * 0.8) * 0.92);
   float tip = exp(-abs(along - reach) * 0.12) * exp(-across * across * 0.9);
-  return vec4(tone * body * 1.15 + vec3(1.0, 0.45, 0.35) * tip, body * 0.95) * color.a;
+  return vec4(tone * body * 0.95 + vec3(1.0, 0.8, 0.5) * tip, body * 0.95) * color.a;
 }
 
 void main() {
@@ -601,11 +627,6 @@ void main() {
   } else if (kind == 5) {
     float fall = max(1.0 - length(local) / details.x, 0.0);
     outColor = shining(color.rgb, alpha * fall * fall * 1.15);
-  } else if (kind == 6) {
-    float radius = length(local) / details.x;
-    float side = abs(atan(local.y, local.x));
-    float sector = 1.0 - smoothstep(details.y * 0.5 - 0.1, details.y * 0.5, side);
-    outColor = shining(color.rgb, alpha * sector * max(1.0 - radius, 0.0) * step(radius, 1.0));
   } else if (kind == 11) {
     outColor = panel();
     if (layer != 3) outColor.rgb = toLinear(outColor.rgb / max(outColor.a, 0.001)) * outColor.a;
@@ -761,6 +782,7 @@ uniform vec2 wrapped;
 uniform vec2 wide;
 uniform vec2 mapSize;
 uniform float seconds;
+uniform float embers;
 ${LIGHT_LIBRARY}
 out vec4 outColor;
 void main() {
@@ -788,7 +810,7 @@ void main() {
   vec3 result = albedo * (ambient.rgb * sky * 0.74 * (1.0 - 0.85 * shadow) + light * diffuse * (1.0 - shadow));
   result += light * shine * 0.42 * (1.0 - shadow);
   float beat = 0.72 + 0.5 * texture(noiseMap, (wide + spot) / 700.0 + vec2(seconds * 0.02, seconds * 0.035)).r;
-  result += toLinear(base.rgb) * base.a * 2.5 * beat * (1.0 - 0.6 * shadow);
+  result += toLinear(base.rgb) * base.a * embers * beat * (1.0 - 0.6 * shadow);
   outColor = vec4(result, 1.0);
 }`
 

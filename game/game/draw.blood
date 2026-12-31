@@ -8,9 +8,7 @@ pub const SHAPE_RECT: f32 = 0.0
 pub const SHAPE_CIRCLE: f32 = 1.0
 pub const SHAPE_TEXT: f32 = 2.0
 pub const SHAPE_RING: f32 = 3.0
-pub const SHAPE_SPRITE: f32 = 4.0
 pub const SHAPE_GLOW: f32 = 5.0
-pub const SHAPE_CONE: f32 = 6.0
 pub const SHAPE_MODEL: f32 = 7.0
 pub const SHAPE_ICON: f32 = 8.0
 pub const SHAPE_LIGHT: f32 = 9.0
@@ -33,6 +31,8 @@ pub const SHAPE_RIBBON: f32 = 24.0
 pub const DANGER_CIRCLE: u32 = 0
 pub const DANGER_LINE: u32 = 1
 pub const DANGER_SECTOR: u32 = 2
+/// Added to the form: only the outline, for a second look above the crowd.
+pub const DANGER_BARE: u32 = 4
 
 pub const PATCH_FIRE: f32 = 0.0
 pub const PATCH_WEB: f32 = 1.0
@@ -109,16 +109,6 @@ pub fn DrawList.glow(mut list: DrawList, x: f32, y: f32, radius: f32, color: u32
     list.entry([SHAPE_GLOW, x, y, radius, 0.0, 0.0, color.to_f32(), alpha])
 }
 
-/// Sector with the opening `spread` around the direction `angle`, both in radians.
-pub fn DrawList.cone(mut list: DrawList, x: f32, y: f32, radius: f32, spread: f32, angle: f32, color: u32, alpha: f32) {
-    list.entry([SHAPE_CONE, x, y, radius, spread, angle, color.to_f32(), alpha])
-}
-
-/// Figure number `sprite` from `web/sprites.js` around its center, `angle` in radians.
-pub fn DrawList.sprite(mut list: DrawList, sprite: u32, x: f32, y: f32, size: f32, angle: f32, alpha: f32) {
-    list.entry([SHAPE_SPRITE, x, y, size, sprite.to_f32(), angle, 0.0, alpha])
-}
-
 /// One line of text. `label` must not contain `\n`.
 pub fn DrawList.text(mut list: DrawList, label: str, x: f32, y: f32, size: f32, align: f32, color: u32, alpha: f32) {
     list.text_within(label, x, y, size, align, 0.0, color, alpha)
@@ -165,6 +155,13 @@ pub fn DrawList.model(mut list: DrawList, number: u32, x: f32, y: f32, scale: f3
 /// Like `model` with a color that is multiplied, 0 for none.
 pub fn DrawList.model_tinted(mut list: DrawList, number: u32, x: f32, y: f32, scale: f32, direction: u32, frame: u32, flags: u32, color: u32, alpha: f32) {
     list.entry([SHAPE_MODEL, x, y, scale, number.to_f32(), (direction + frame * 8 + flags * 1024).to_f32(), color.to_f32(), alpha])
+}
+
+/// Like `model_tinted`, but squashed or stretched around the foot: `shape` is the height compared
+/// with the usual one, the width answers.
+pub fn DrawList.model_shaped(mut list: DrawList, number: u32, x: f32, y: f32, scale: f32, shape: f32, direction: u32, frame: u32, flags: u32, color: u32, alpha: f32) {
+    let step = (std.f32.clamp(shape, 0.2, 1.9) * 64.0).to_u32()
+    list.entry([SHAPE_MODEL, x, y, scale, number.to_f32(), (direction + frame * 8 + flags * 1024 + step * 65536).to_f32(), color.to_f32(), alpha])
 }
 
 /// Icon `number` around its center.

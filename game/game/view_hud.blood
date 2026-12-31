@@ -6,6 +6,7 @@ const HUD_SOFT: u32 = 0xc4b6c6
 
 fn World.draw_bars(mut world: World) {
     world.draw_alarm()
+    world.draw_site_signs()
     world.draw_arrows()
     world.draw_person_bars()
     world.draw_tool_slots()
@@ -13,6 +14,55 @@ fn World.draw_bars(mut world: World) {
     world.draw_counts()
     world.draw_switches()
     world.draw_messages()
+    world.draw_dangers_on_top()
+}
+
+/// Outlines of dangers once more above bars and slots, nothing may hide behind them.
+fn World.draw_dangers_on_top(mut world: World) {
+    let shift_x = VIEW_WIDTH * 0.5 - world.stage.camera_x
+    let shift_y = VIEW_HEIGHT * 0.5 - world.stage.camera_y
+    for index in 0..world.warnings.len() {
+        let warning = world.warnings[index]
+        let y = warning.y + shift_y
+        if y - warning.size > 128.0 && y + warning.size < 495.0 { continue }
+        world.draw_warning(warning, shift_x, shift_y, DANGER_BARE, 0.6)
+    }
+    for index in 0..world.vents.len() {
+        let vent = world.vents[index]
+        let y = vent.y + shift_y
+        if y - VENT_RADIUS < 128.0 || y + VENT_RADIUS > 495.0 { world.drawing.danger(DANGER_BARE + DANGER_CIRCLE, vent.x + shift_x, y, VENT_RADIUS, 0.0, 0.0, 1.0 - vent.left / VENT_SECONDS, 0.5) }
+    }
+}
+
+/// What a place asks for, what it gives and how far it is, right above it.
+fn World.draw_site_signs(mut world: World) {
+    for index in 0..world.sites.len() {
+        let site = world.sites[index]
+        let x = site.x + VIEW_WIDTH * 0.5 - world.stage.camera_x
+        let ground = site.y + VIEW_HEIGHT * 0.5 - world.stage.camera_y
+        if x < 60.0 || x > 900.0 || ground < 60.0 || ground > 560.0 { continue }
+        let color = world.site_color(site.kind)
+        let guarded = site.kind == SITE_CHEST && world.guards_near(site.x, site.y)
+        let left = std.f32.ceil(site.goal() - site.charge)
+        let (tall, asks, label, gives): (f32, u32, str, u32) = match site.kind {
+            SITE_ALTAR => (82.0, 9, "-30%", 50)
+            SITE_PYLON => (108.0, 121, "${short_number(left)}s", pylon_icon(world.progress.pylon).to_u32())
+            SITE_RITUAL => (158.0, 121, "${short_number(left)}s", 136)
+            SITE_CHEST => (66.0, if guarded { 145 } else { 150 }, if guarded { "guards" } else { "open" }, 120)
+            _ => (174.0, 122, short_number(left), 100)
+        }
+        // Below the foot when the bars at the top would cover it.
+        let y = if ground - tall < 158.0 { std.f32.max(ground + 48.0, 158.0) } else { ground - tall }
+        // The hero stays free.
+        if std.f32.abs(x - 480.0) < 90.0 && y > 205.0 && y < 325.0 { y = 192.0 }
+        world.drawing.panel(x, y, 128.0, 32.0, PANEL_TOOLTIP, color, 0.92)
+        world.drawing.icon(asks, x - 48.0, y, 23.0, 1.0)
+        world.drawing.heading(label, x - 12.0, y + 0.5, 15.5, ALIGN_CENTER, 44.0, HUD_TEXT, 1.0)
+        for side in 0..2 { world.drawing.rect(x + 20.0, y + (side.to_f32() * 2.0 - 1.0) * 2.8, 9.0, 2.8, (side.to_f32() * 2.0 - 1.0) * -0.75, color, 1.0) }
+        world.drawing.icon(gives, x + 44.0, y, 26.0, 1.0)
+        if site.charge > 0.0 { world.drawing.bar(x, y + 20.0, 122.0, 8.0, site.share(), color, 1.0) }
+        if std.f32.hypot(site.x - world.hero_x, site.y - world.hero_y) < SITES[site.kind].radius + 110.0 { world.drawing.text(SITES[site.kind].about, x, y - 25.0, 13.0, ALIGN_CENTER, HUD_TEXT, 0.95) }
+    }
 }
 
 /// The edge of the picture turns red with every hit, and beats when little health is left.
@@ -153,29 +203,34 @@ fn World.draw_messages(mut world: World) {
     }
 }
 
-/// Signs at the edge for places outside the view.
+/// Signs at the edge for places outside the view, and larger ones for bosses.
 fn World.draw_arrows(mut world: World) {
     for index in 0..world.sites.len() {
         let site = world.sites[index]
-        let away_x = site.x - world.hero_x
-        let away_y = site.y - world.hero_y
-        if std.f32.abs(away_x) < 460.0 && std.f32.abs(away_y) < 250.0 { continue }
-        let scale = std.f32.min(436.0 / std.f32.max(std.f32.abs(away_x), 1.0), 176.0 / std.f32.max(std.f32.abs(away_y), 1.0))
-        let x = 480.0 + away_x * scale
-        let y = 282.0 + away_y * scale
-        let color = world.site_color(site.kind)
-        let angle = std.f32.atan2(away_y, away_x)
-        let push = 25.0 + std.f32.sin(world.blink * 5.0) * 2.5
-        world.drawing.glow(x, y, 42.0, color, 0.4)
-        // Tip of the arrow from two bars.
-        for side in 0..2 {
-            let lean = angle + std.f32.PI + (side.to_f32() * 2.0 - 1.0) * 0.72
-            let tip_x = x + std.f32.cos(angle) * push
-            let tip_y = y + std.f32.sin(angle) * push
-            world.drawing.rect(tip_x + std.f32.cos(lean) * 5.0, tip_y + std.f32.sin(lean) * 5.0, 12.0, 3.2, lean, color, 1.0)
-        }
-        world.drawing.circle(x, y, 17.0, 0x140e1c, 0.88)
-        world.drawing.ring(x, y, 17.0, 2.0, color, 1.0)
-        world.drawing.icon(site_icon(site.kind).to_u32(), x, y, 25.0, 1.0)
+        world.draw_arrow(site.x - world.hero_x, site.y - world.hero_y, site_icon(site.kind).to_u32(), world.site_color(site.kind), 17.0)
     }
+    for index in world.stage.bosses {
+        let boss = world.enemies[index]
+        world.draw_arrow(boss.x - world.hero_x, boss.y - world.hero_y, 145, boss_color(boss.kind), 22.0)
+    }
+}
+
+fn World.draw_arrow(mut world: World, away_x: f32, away_y: f32, icon: u32, color: u32, radius: f32) {
+    if std.f32.abs(away_x) < 460.0 && std.f32.abs(away_y) < 250.0 { return }
+    let scale = std.f32.min(430.0 / std.f32.max(std.f32.abs(away_x), 1.0), 172.0 / std.f32.max(std.f32.abs(away_y), 1.0))
+    let x = 480.0 + away_x * scale
+    let y = 282.0 + away_y * scale
+    let angle = std.f32.atan2(away_y, away_x)
+    let push = radius + 8.0 + std.f32.sin(world.blink * 5.0) * 2.5
+    world.drawing.glow(x, y, radius * 2.5, color, 0.4)
+    // Tip of the arrow from two bars.
+    for side in 0..2 {
+        let lean = angle + std.f32.PI + (side.to_f32() * 2.0 - 1.0) * 0.72
+        let tip_x = x + std.f32.cos(angle) * push
+        let tip_y = y + std.f32.sin(angle) * push
+        world.drawing.rect(tip_x + std.f32.cos(lean) * 5.0, tip_y + std.f32.sin(lean) * 5.0, radius * 0.7, 3.2, lean, color, 1.0)
+    }
+    world.drawing.circle(x, y, radius, 0x140e1c, 0.88)
+    world.drawing.ring(x, y, radius, 2.0, color, 1.0)
+    world.drawing.icon(icon, x, y, radius * 1.45, 1.0)
 }

@@ -26,7 +26,6 @@ pub fn Form.icon(form: Form) -> u64 { if form.tool { tool_icon(form.line) } else
 /// Owner of a form, also for the hiring of a tool.
 pub fn Form.owner(form: Form) -> u64 { if form.tool { form.line } else { LINES[form.line].owner } }
 
-pub fn office_icon(index: u64) -> u64 { if OFFICE[index].stat == STAT_NONE { 40 } else { OFFICE[index].stat } }
 pub fn hero_figure(hero: u64, pawned: bool) -> u64 { if pawned { hero + 4 } else { hero } }
 
 pub fn building_icon(building: u64) -> u64 {
@@ -39,10 +38,6 @@ pub fn action_icon(action: u64) -> u64 {
 
 pub fn site_icon(kind: u64) -> u64 {
     match kind { SITE_ALTAR => 146, SITE_PYLON => 148, SITE_RITUAL => 147, SITE_CHEST => 150, _ => 105 }
-}
-/// Figure of a place in the field. A ritual circle is the decal 83.
-pub fn site_figure(kind: u64) -> u64 {
-    match kind { SITE_ALTAR => 50, SITE_PYLON => 51, SITE_RITUAL => 83, SITE_CHEST => 53, _ => 49 }
 }
 
 /// Prize numbers: 1 stamp, 2 seal, 3 equipment, 4 rune, 5 magnet, 6 bomb, 7 coin.

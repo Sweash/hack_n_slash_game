@@ -3,19 +3,11 @@ namespace game
 
 const INK: u32 = 0x2a2030
 
-const PAPER: u32 = 0xefe3c8
-
-const PAPER_OLD: u32 = 0xd9c49a
-
 const STAMP_RED: u32 = 0xc4303b
 
 const LIGHT: u32 = 0xf4ecdd
 
-const MUTED: u32 = 0xa99bb0
-
 const GOLD: u32 = 0xffd75e
-
-const PANEL: u32 = 0x1d1626
 
 pub fn short_number(value: f32) -> str {
     if value < 10000.0 { return "${std.f32.round(value).to_u64()}" }
@@ -69,19 +61,4 @@ pub fn World.draw(mut world: World) {
         .Over | .Won => world.draw_result()
         _ => {}
     }
-}
-
-pub fn hero_sprite(hero: u64, pawned: bool) -> u32 {
-    let own = HEROES[hero].sprite
-    if !pawned { return own }
-    if own == 0 { 1 } else { own + 3 }
-}
-
-fn World.draw_stamps(mut world: World, x: f32, y: f32) {
-    let line = ""
-    for index in 0..4 {
-        if index > 0 { line.push("   ") }
-        line.push("${STAMP_NAMES[index]} ${world.stamps[index]}")
-    }
-    world.drawing.text(line, x, y, 14.0, ALIGN_RIGHT, GOLD, 1.0)
 }
