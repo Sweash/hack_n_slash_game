@@ -266,6 +266,7 @@ fn World.draw_goal(mut world: World, shift_x: f32, shift_y: f32) {
 /// Damage numbers. Each small field of the picture shows one plain number until it is gone, so a
 /// crowd stays readable and nothing flickers. Critical ones are large and have fields of their own.
 fn World.draw_figures(mut world: World, shift_x: f32, shift_y: f32) {
+    if world.progress.silent_hits { return }
     let plain: u64 = 0
     let golden: u64 = 0
     let taken: Vec<u64> = []

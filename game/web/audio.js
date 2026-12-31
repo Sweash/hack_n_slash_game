@@ -665,6 +665,9 @@ export function createSound() {
   let wanted = { volume: 0.6, muted: false }
   let place = -1
   let playedPlace = -1
+  // Set when the browser has no sound at all. The game then stays silent and works.
+  let broken = false
+  const resume = () => context.resume().catch(() => {})
 
   // One effect after the other, so that the page stays smooth.
   async function prepare() {
@@ -689,19 +692,27 @@ export function createSound() {
   prepare().catch((error) => console.warn(`Sound effects are missing: ${error.message}`))
   document.addEventListener('visibilitychange', () => {
     if (!context) return
-    if (document.hidden) context.suspend()
-    else context.resume()
+    if (document.hidden) context.suspend().catch(() => {})
+    else resume()
   })
 
   return {
     // Browsers allow sound only after an input.
     wake() {
-      if (!context) {
-        context = new AudioContext({ latencyHint: 'interactive' })
-        mixer = createMixer(context, effects)
-        mixer.setVolume(level())
+      if (broken) return
+      try {
+        if (!context) {
+          context = new AudioContext({ latencyHint: 'interactive' })
+          mixer = createMixer(context, effects)
+          mixer.setVolume(level())
+        }
+      } catch (error) {
+        broken = true
+        mixer = null
+        console.warn(`Sound is not available: ${error.message}`)
+        return
       }
-      if (context.state === 'suspended') context.resume()
+      if (context.state === 'suspended') resume()
       followPlace().catch(() => {})
     },
     set(changes) {

@@ -32,8 +32,12 @@ Build the game and open `dist/index.html`. It is one file and runs offline in a 
 | C | Skip a level for a snack, or leave a seal or a rune |
 | Q, F, E | Auto sign, what it prefers, auto walk |
 | G | Wardrobe, in the lobby |
-| Esc | Menu: character with values and armor, guide, end the shift, quit |
-| M | Mute. The slider sets the volume |
+| Esc | Menu: character with values and armor, guide, settings, end the shift, quit. Also while a form waits |
+| M, V | Mute, full screen. The same buttons, a volume slider and the menu are in the lower right corner |
+
+A gamepad works everywhere, and the key caps on the screen then show its buttons: stick, A to confirm, B for back, X shelve, Y redraw or next seal, LT twice, RT shred, Select to skip, LB auto sign, RB auto walk.
+
+Settings hold the quality of the picture, screen shake and damage numbers. A shift pauses by itself when its window is hidden or loses the keyboard.
 
 Shelved forms gain 15% per level until you sign them. Signing an older form does not raise the tier of its owner. Every fifth tier counts double.
 
@@ -50,6 +54,7 @@ node tools/smoke.mjs
 node tools/fuzz.mjs 60 15000
 node tools/menus.mjs forms,gear heavy
 node tools/shots.mjs boss3-1,arrival 1600
+node tools/usage.mjs
 node tools/sounds.mjs
 node tools/balance.mjs 6
 node tools/balance.mjs 6 auto 12 '' arena
@@ -58,7 +63,7 @@ node tools/probe.mjs runes 6
 node tools/probe.mjs career 4
 ```
 
-`menus.mjs` takes pictures of menus into `dist/menus`, all of them without a name. `heavy` shows extreme numbers, `empty` a new player. `shots.mjs` plays the real game to a moment and takes a picture into `dist/shots`, `QUALITY=low` shows the lowest level. `balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. `fuzz.mjs` plays with random input and damaged saves until something breaks. `probe.mjs` compares forced builds and plays careers of many shifts, its first lines list everything it can measure. For late parts of a run in the browser, add `#tempo=20` to the address.
+`menus.mjs` takes pictures of menus into `dist/menus`, all of them without a name. `heavy` shows extreme numbers, `empty` a new player. `shots.mjs` plays the real game to a moment and takes a picture into `dist/shots`, `QUALITY=low` shows the lowest level. `balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. `fuzz.mjs` plays with random input and damaged saves until something breaks. `probe.mjs` compares forced builds and plays careers of many shifts, its first lines list everything it can measure. `usage.mjs` plays like a person with keys, mouse and a pretended gamepad, checks every button, all window sizes, storage, sound and settings, and takes pictures into `dist/usage`. For late parts of a run in the browser, add `#tempo=20` to the address.
 
 ## Structure
 
@@ -70,6 +75,7 @@ node tools/probe.mjs career 4
 | `game/lobby.blood`, `game/view_lobby.blood` | Lobby, buildings, menus, modes and rituals |
 | `game/sites.blood` | Altars, pylons and circles in the field, steam vents |
 | `game/gear.blood`, `game/seals.blood` | Equipment and wardrobe, seals and clauses |
+| `game/settings.blood` | Settings, their view and their storage |
 | `game/guide.blood` | Texts and pages of the guide |
 | `game/tools.blood`, `game/runes.blood` | Tools and hits, runes |
 | `game/crowd.blood` | Enemies, grid, drops |
@@ -85,6 +91,6 @@ node tools/probe.mjs career 4
 | `game/view_menus.blood`, `game/view_buildings.blood` | Start, pause and result, inside of the buildings |
 | `game/view_pages.blood` | Character, wardrobe, case files and guide |
 | `game/example.blood` | Filled worlds for pictures of the menus |
-| `web/` | Browser host, figures and sounds |
+| `web/` | Browser host, loading screen, controls in the corner, figures and sounds |
 
 Figures and sounds were made for this game. There are no external assets. See the [design brief](../docs/design.md).

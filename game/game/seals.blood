@@ -65,6 +65,8 @@ fn World.step_seals(mut world: World, input: Input, pressed: u32) {
         let clicked = pressed & KEY_POINTER != 0 && seal_area(index).holds(input.pointer_x, input.pointer_y)
         if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 { world.seal_chosen = index }
     }
+    // A gamepad has no numbers.
+    if pressed & KEY_REDRAW != 0 { world.seal_chosen = (world.seal_chosen + 1) % 3 }
     if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % total }
     if pressed & KEY_LEFT != 0 { world.selected = (world.selected + total - 1) % total }
     if pressed & KEY_DOWN != 0 { world.selected = (world.selected + SOCKETS) % total }

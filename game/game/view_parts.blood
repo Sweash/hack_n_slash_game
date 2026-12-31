@@ -118,7 +118,29 @@ fn World.draw_tier(mut world: World, tier: u64, x: f32, y: f32, size: f32) {
 }
 
 /// Key cap. Returns the place behind it.
-fn World.draw_key(mut world: World, label: str, x: f32, y: f32) -> f32 {
+fn World.draw_key(mut world: World, label: str, x: f32, y: f32) -> f32 { world.draw_cap(world.key_name(label), x, y) }
+
+/// The same key on a gamepad, see web/gamepad.js.
+fn World.key_name(world: World, key: str) -> str {
+    if !world.gamepad { return key.clone() }
+    match key {
+        "Enter" => "A"
+        "Esc" => "B"
+        "Arrows" | "Left Right" | "Up Down" | "WASD" => "Stick"
+        "H" => "X"
+        "R" | "1 to 3" => "Y"
+        "T" => "LT"
+        "X" => "RT"
+        "C" => "Select"
+        "Q" => "LB"
+        "E" => "RB"
+        "F" => "R3"
+        "G" => "L3"
+        _ => key.clone()
+    }
+}
+
+fn World.draw_cap(mut world: World, label: str, x: f32, y: f32) -> f32 {
     let width = std.f32.max(letters_width(label, 13.0) + 12.0, 22.0)
     world.drawing.panel(x + width * 0.5, y, width, 21.0, PANEL_BUTTON, 0x5d5468, 1.0)
     world.drawing.text(label, x + width * 0.5, y, 13.0, ALIGN_CENTER, 0xf4ecdd, 1.0)
@@ -136,7 +158,8 @@ fn World.draw_hints(mut world: World, start: f32, y: f32, hints: Vec<(str, str)>
 }
 
 /// Button with an icon. `color` 0 is the usual brown.
-fn World.draw_button(mut world: World, area: Area, icon: u64, label: str, key: str, mood: Tone, color: u32) {
+fn World.draw_button(mut world: World, area: Area, icon: u64, label: str, usual: str, mood: Tone, color: u32) {
+    let key = world.key_name(usual)
     let open = mood != .Off
     let lit = mood == .Chosen || open && world.points(area)
     let place = if lit { area.grown(1.5 + world.pulse(4.0)) } else { area }
@@ -146,7 +169,7 @@ fn World.draw_button(mut world: World, area: Area, icon: u64, label: str, key: s
     let start = area.left() + size + 14.0
     let end = area.right() - (if key.len() > 0 { letters_width(key, 13.0) + 22.0 } else { 10.0 })
     world.drawing.heading(label, (start + end) * 0.5, area.y, std.f32.min(area.height * 0.44, 21.0), ALIGN_CENTER, end - start, if open { 0xfff0d6 } else { 0x9a8fa0 }, 1.0)
-    if key.len() > 0 { let _ = world.draw_key(key, area.right() - letters_width(key, 13.0) - 19.0, area.y) }
+    if key.len() > 0 { let _ = world.draw_cap(key, area.right() - letters_width(key, 13.0) - 19.0, area.y) }
 }
 
 fn World.draw_back(mut world: World) { world.draw_button(BACK_AREA, 131, "Back", "Esc", .Plain, 0) }

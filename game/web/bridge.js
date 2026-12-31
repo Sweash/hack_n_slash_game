@@ -2,7 +2,7 @@
 
 export const STRIDE = 8
 // Bits like KEY_* in game/world.blood
-export const KEYS = { left: 1, right: 2, up: 4, down: 8, confirm: 16, pause: 32, pointer: 64, action: 128, ...Object.fromEntries(Array.from({ length: 9 }, (unused, index) => [`choice${index + 1}`, 256 << index])), shelve: 131072, twice: 262144, shred: 524288, redraw: 1048576, autoSign: 2097152, autoWalk: 4194304, pawn: 8388608, focus: 16777216, wardrobe: 33554432 }
+export const KEYS = { left: 1, right: 2, up: 4, down: 8, confirm: 16, pause: 32, pointer: 64, action: 128, ...Object.fromEntries(Array.from({ length: 9 }, (unused, index) => [`choice${index + 1}`, 256 << index])), shelve: 131072, twice: 262144, shred: 524288, redraw: 1048576, autoSign: 2097152, autoWalk: 4194304, pawn: 8388608, focus: 16777216, wardrobe: 33554432, gamepad: 1073741824 }
 
 const decoder = new TextDecoder()
 

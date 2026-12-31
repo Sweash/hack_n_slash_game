@@ -164,7 +164,7 @@ fn World.draw_switch(mut world: World, x: f32, icon: u32, key: str, on: bool) {
     world.drawing.panel(x, 515.0, 34.0, 34.0, if on { PANEL_SLOT_CHOSEN } else { PANEL_SLOT }, if on { 0x7fe08e } else { 0 }, if on { 1.0 } else { 0.8 })
     world.drawing.icon(icon, x, 514.0, 27.0, if on { 1.0 } else { 0.5 })
     world.drawing.panel(x + 13.0, 501.0, 17.0, 17.0, PANEL_TOOLTIP, if on { 0x7fe08e } else { 0x8a7c8c }, 1.0)
-    world.drawing.text(key, x + 13.0, 501.5, 13.0, ALIGN_CENTER, HUD_TEXT, 1.0)
+    world.drawing.text(world.key_name(key), x + 13.0, 501.5, 13.0, ALIGN_CENTER, HUD_TEXT, 1.0)
 }
 
 fn World.draw_switches(mut world: World) {

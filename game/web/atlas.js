@@ -5,12 +5,13 @@ async function openImage(base64, premultiplied) {
 }
 
 // Decodes once. The result survives a lost graphics context.
-export async function loadAtlas(description, files) {
+export async function loadAtlas(description, files, report = () => {}) {
   const colors = []
   const normals = []
   for (let page = 0; page < description.pages; page += 1) {
     colors.push(await openImage(files[`color-${page}`], true))
     normals.push(await openImage(files[`normal-${page}`], false))
+    await report((page + 1) / description.pages)
   }
   const figures = []
   for (const [number, figure] of Object.entries(description.figures)) {

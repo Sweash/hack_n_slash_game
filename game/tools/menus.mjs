@@ -50,6 +50,7 @@ const SCREENS = {
   staff: [10, ['Digit7']],
   wardrobe: [10, ['Digit8', 'ArrowRight', 'ArrowRight']],
   cases: [10, ['Escape', 'Digit4', 'ArrowDown', 'ArrowRight']],
+  settings: [10, ['Escape', 'Digit5', 'ArrowDown']],
   guide: [10, ['Digit9']],
   guideforms: [10, ['Digit9', 'ArrowRight', 'ArrowUp']],
   guidelobby: [10, ['Digit9', 'ArrowRight', 'ArrowRight']],

@@ -71,7 +71,7 @@ namespace game.wasm
 @export("game_stat") pub fn game_stat(handle: u64, index: u32) -> f32 {
     std.hot.with_box<game.World, f32>(handle) { world =>
         match index {
-            0 => match world.phase { .Title => 0.0, .Playing => 1.0, .Forms => 2.0, .Writs => 3.0, .Paused => 4.0, .Over => 5.0, .Won => 6.0, .Gear => 7.0, .Seals => 8.0, .Wardrobe => 9.0, .Lobby => 10.0, .Building => 11.0, .Character => 12.0, .Guide => 13.0, .Quit => 14.0, .Runes => 15.0, .Cases => 16.0 }
+            0 => match world.phase { .Title => 0.0, .Playing => 1.0, .Forms => 2.0, .Writs => 3.0, .Paused => 4.0, .Over => 5.0, .Won => 6.0, .Gear => 7.0, .Seals => 8.0, .Wardrobe => 9.0, .Lobby => 10.0, .Building => 11.0, .Character => 12.0, .Guide => 13.0, .Quit => 14.0, .Runes => 15.0, .Cases => 16.0, .Settings => 17.0 }
             1 => world.seconds
             2 => world.level.to_f32()
             3 => world.enemies.len().to_f32()
@@ -84,6 +84,17 @@ namespace game.wasm
             10 => world.particles.len().to_f32()
             11 => { let level: u64 = 0; for rune in world.runes { level += rune.level }; level.to_f32() }
             12 => world.hurt_by.to_f32()
+            // For the host and for tools/usage.mjs.
+            20 => world.progress.quality.to_f32()
+            21 => if world.auto_walk { 1.0 } else { 0.0 }
+            22 => world.selected.to_f32()
+            23 => (world.page + 10 * world.guide_tab).to_f32()
+            24 => world.guide_entry.to_f32()
+            25 => (world.seal_chosen + 10 * world.rune_chosen).to_f32()
+            26 => world.building.to_f32()
+            27 => if world.auto_sign { 1.0 } else { 0.0 }
+            28 => world.lobby_x
+            29 => world.lobby_y
             _ => 0.0
         }
     }

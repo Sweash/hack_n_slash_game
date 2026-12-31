@@ -34,6 +34,7 @@ pub const ACTION_GUIDE: u64 = 2
 pub const ACTION_END: u64 = 3
 pub const ACTION_QUIT: u64 = 4
 pub const ACTION_CASES: u64 = 5
+pub const ACTION_SETTINGS: u64 = 6
 
 pub fn Progress.place_open(progress: Progress, place: u64) -> bool {
     progress.best_seconds >= PLACES[place].need_minutes * 60 && progress.wins >= PLACES[place].need_wins
@@ -55,10 +56,26 @@ pub fn Progress.pylon_value(progress: Progress, pylon: u64) -> f32 {
 
 /// Entries of the start menu and of the menu behind Escape.
 pub fn World.menu_actions(world: World) -> Vec<u64> {
-    let actions: Vec<u64> = [ACTION_CONTINUE, ACTION_CHARACTER, ACTION_GUIDE, ACTION_CASES]
-    if world.phase == .Paused && world.menu_from == .Playing { actions.push(ACTION_END) }
+    let actions: Vec<u64> = [ACTION_CONTINUE, ACTION_CHARACTER, ACTION_GUIDE, ACTION_CASES, ACTION_SETTINGS]
+    if world.phase == .Paused && world.on_shift() { actions.push(ACTION_END) }
     actions.push(ACTION_QUIT)
     actions
+}
+
+/// The menu was opened during a shift, also while something had to be chosen.
+pub fn World.on_shift(world: World) -> bool { world.menu_from != .Lobby && world.menu_from != .Title }
+
+/// Something from the shift waits for a decision.
+fn World.choosing(world: World) -> bool {
+    match world.phase { .Forms | .Writs | .Gear | .Seals | .Runes => true, _ => false }
+}
+
+/// Click on one of the switches at the lower edge, as the key it shows.
+fn World.pressed_switch(world: World, input: Input) -> u32 {
+    let keys = [KEY_AUTO_SIGN, KEY_AUTO_WALK, KEY_FOCUS]
+    let count: u64 = if world.auto_sign { 3 } else { 2 }
+    for index in 0..count { if switch_area(index).holds(input.pointer_x, input.pointer_y) { return keys[index] } }
+    0
 }
 
 pub fn World.to_lobby(mut world: World) {
@@ -79,14 +96,15 @@ fn World.step_menu(mut world: World, input: Input, pressed: u32) {
     let count = actions.len()
     if pressed & KEY_PAUSE != 0 && world.phase == .Paused {
         world.phase = world.menu_from
+        world.selected = 0
         return
     }
     if pressed & KEY_DOWN != 0 { world.selected = (world.selected + 1) % count }
     if pressed & KEY_UP != 0 { world.selected = (world.selected + count - 1) % count }
     world.selected = std.num.min(world.selected, count - 1)
     for index in 0..count {
-        if world.hovers(menu_area(index)) { world.selected = index }
-        let clicked = pressed & KEY_POINTER != 0 && menu_area(index).holds(input.pointer_x, input.pointer_y)
+        if world.hovers(menu_area(index, count)) { world.selected = index }
+        let clicked = pressed & KEY_POINTER != 0 && menu_area(index, count).holds(input.pointer_x, input.pointer_y)
         if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
             world.selected = index
             world.run_action(actions[index])
@@ -99,7 +117,10 @@ fn World.step_menu(mut world: World, input: Input, pressed: u32) {
 fn World.run_action(mut world: World, action: u64) {
     world.sounds.push(SOUND_CLICK)
     match action {
-        ACTION_CONTINUE => if world.phase == .Title { world.to_lobby() } else { world.phase = world.menu_from }
+        ACTION_CONTINUE => if world.phase == .Title { world.to_lobby() } else {
+            world.phase = world.menu_from
+            world.selected = 0
+        }
         ACTION_CHARACTER => {
             world.page_from = world.phase
             world.page = 0
@@ -112,10 +133,15 @@ fn World.run_action(mut world: World, action: u64) {
             world.selected = 0
             world.phase = .Cases
         }
+        ACTION_SETTINGS => {
+            world.page_from = world.phase
+            world.selected = 0
+            world.phase = .Settings
+        }
         ACTION_END => world.finish(false)
         _ => {
             // A running shift is booked before the game closes, so no fees are lost.
-            if world.phase == .Paused && world.menu_from == .Playing { world.finish(false) }
+            if world.phase == .Paused && world.on_shift() { world.finish(false) }
             world.to_lobby()
             world.phase = .Quit
             world.save_pending = true
@@ -172,8 +198,7 @@ fn World.step_lobby(mut world: World, input: Input, pressed: u32) {
         return
     }
     for index in 0..BUILDINGS.len() {
-        let area = Area { x: BUILDINGS[index].x, y: BUILDINGS[index].y, width: 130.0, height: 130.0 }
-        let clicked = pressed & KEY_POINTER != 0 && area.holds(input.pointer_x, input.pointer_y)
+        let clicked = pressed & KEY_POINTER != 0 && lobby_area(index).holds(input.pointer_x, input.pointer_y)
         if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
             world.enter_building(index)
             return
@@ -302,8 +327,11 @@ fn World.use_card(mut world: World, index: u64) {
             else { world.progress.rituals.push(index) }
         }
         _ => {
+            if !world.progress.hero_open(index) {
+                world.sounds.push(SOUND_DENY)
+                return
+            }
             world.progress.hero = index
-            if !world.progress.hero_open(index) { world.sounds.push(SOUND_DENY) }
         }
     }
     world.reset_run()
