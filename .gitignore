@@ -1,0 +1,15 @@
+# Generated files
+exports/
+__pycache__/
+*.pyc
+
+# Local settings and secrets
+.env
+.env.*
+.claude/settings.local.json
+
+# System and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

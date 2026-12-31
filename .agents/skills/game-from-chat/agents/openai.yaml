@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game from Chat"
+  short_description: "Turn chat references into an original playable game"
+  default_prompt: "Use $game-from-chat to list the games in this chat, ask about edits, exclusions and optional favorites, then research and build an original game with sound effects, no music and verified GitHub checkpoints under Sweash."
