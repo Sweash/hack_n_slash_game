@@ -31,13 +31,13 @@ fn World.draw_forms(mut world: World) {
         if form.tool { continue }
         for action in 0..3 {
             let open = world.stamps[action] > 0 && (action != STAMP_SHELVE || world.shelf.len() < world.shelf_slots())
-            world.draw_stamp(action_area(index, count, action), action, match action { 0 => "H", 1 => "T", _ => "X" }, open, chosen)
+            world.draw_stamp(action_area(index, count, action), action, if !chosen { "" } else { match action { 0 => "H", 1 => "T", _ => "X" } }, open)
         }
     }
     world.draw_shelf(count)
     let redraws = world.stamps[STAMP_REDRAW]
-    world.draw_button(REDRAW_AREA, stamp_icon(STAMP_REDRAW), "Redraw $redraws", "R", false, redraws > 0, 0)
-    world.draw_button(SKIP_AREA, 141, "Skip", "C", false, true, 0)
+    world.draw_button(REDRAW_AREA, stamp_icon(STAMP_REDRAW), "Redraw $redraws", "R", mood(redraws > 0), 0)
+    world.draw_button(SKIP_AREA, 141, "Skip", "C", .Plain, 0)
     world.draw_hints(400.0, 514.0, [("Arrows", "choose"), ("Enter", "sign")])
     for index in 0..count {
         if world.offers[index].tool { continue }
@@ -51,12 +51,12 @@ fn World.draw_forms(mut world: World) {
 }
 
 /// Stamp button: icon, how many are left, and its key.
-fn World.draw_stamp(mut world: World, area: Area, stamp: u64, key: str, open: bool, chosen: bool) {
+fn World.draw_stamp(mut world: World, area: Area, stamp: u64, key: str, open: bool) {
     let lit = open && world.points(area)
     world.drawing.panel(area.x, area.y, area.width, area.height, if !open { PANEL_BUTTON_OFF } else if lit { PANEL_BUTTON_CHOSEN } else { PANEL_BUTTON }, 0, 1.0)
     world.drawing.icon(stamp_icon(stamp).to_u32(), area.x - 16.0, area.y, 30.0, if open { 1.0 } else { 0.35 })
     world.drawing.heading("${world.stamps[stamp]}", area.x + 8.0, area.y, 18.0, ALIGN_CENTER, 20.0, if open { 0xfff0d6 } else { 0x9a8fa0 }, 1.0)
-    if chosen { world.drawing.text(key, area.x + 24.0, area.y, 13.0, ALIGN_CENTER, GOLD, 1.0) }
+    if key.len() > 0 { world.drawing.text(key, area.x + 24.0, area.y, 13.0, ALIGN_CENTER, GOLD, 1.0) }
 }
 
 fn World.draw_corner(mut world: World, area: Area, number: u64) {
@@ -373,7 +373,7 @@ fn World.draw_seals(mut world: World) {
         } else { world.drawing.text("Not found yet", 758.0, y, 14.0, ALIGN_LEFT, 0xa99bb0, 1.0) }
         if clause > 0 { world.drawing.rect(794.0, y - 25.0, 268.0, 1.0, 0.0, 0x6a5a70, 0.5) }
     }
-    world.draw_button(SEAL_SKIP_AREA, 138, "Leave it", "C", false, true, 0)
+    world.draw_button(SEAL_SKIP_AREA, 138, "Leave it", "C", .Plain, 0)
     world.draw_hints(206.0, 519.0, [("1 to 3", "seal"), ("Arrows", "socket"), ("Enter", "press")])
 }
 
@@ -427,6 +427,6 @@ fn World.draw_runes(mut world: World) {
             world.drawing.text("replaces", area.left() + 688.0, area.y, 14.0, ALIGN_LEFT, BAD_ON_DARK, 1.0)
         }
     }
-    world.draw_button(RUNE_SKIP_AREA, 138, "Leave it", "C", false, true, 0)
+    world.draw_button(RUNE_SKIP_AREA, 138, "Leave it", "C", .Plain, 0)
     world.draw_hints(206.0, 519.0, [("Left Right", "rune"), ("Up Down", "tool"), ("Enter", "carve")])
 }

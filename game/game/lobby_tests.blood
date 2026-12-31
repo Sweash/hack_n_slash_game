@@ -99,9 +99,9 @@ test "every page of the guide has a title and fits on the paper" {
         for index in 0..guide_count(tab) {
             assert guide_title(tab, index).len() > 0
             let height: u64 = 0
-            for paragraph in world.guide_text(tab, index) { for sentence in sentences(paragraph) { height += wrap(sentence, GUIDE_LETTERS).len() * 23 + 8 } }
+            for paragraph in world.guide_text(tab, index) { for sentence in sentences(paragraph) { height += wrap(sentence, GUIDE_LETTERS).len() * 25 + 8 } }
             assert height > 0
-            assert height <= (if guide_chips(tab, index).len() > 0 { 230 } else { 270 })
+            assert height <= (if guide_chips(tab, index).len() > 0 { 215 } else { 300 })
         }
     }
 }

@@ -119,8 +119,8 @@ pub fn page_area(index: u64) -> Area { Area { x: 130.0 + index.to_f32() * 180.0,
 pub fn value_area(index: u64) -> Area {
     Area { x: 424.0 + (index % 4).to_f32() * 144.0, y: 104.0 + (index / 4).to_f32() * 74.0, width: 136.0, height: 66.0 }
 }
-pub fn guide_tab_area(index: u64) -> Area { Area { x: 75.0 + index.to_f32() * 90.0, y: 40.0, width: 86.0, height: 52.0 } }
-pub fn guide_entry_area(index: u64) -> Area { Area { x: 144.0, y: 86.0 + index.to_f32() * 25.0, width: 232.0, height: 24.0 } }
+pub fn guide_tab_area(index: u64) -> Area { Area { x: 75.0 + index.to_f32() * 90.0, y: 45.0, width: 86.0, height: 49.0 } }
+pub fn guide_entry_area(index: u64) -> Area { Area { x: 144.0, y: 88.0 + index.to_f32() * 24.6, width: 232.0, height: 24.0 } }
 
 /// Three runes on offer above, the tools below.
 pub fn rune_area(index: u64) -> Area {

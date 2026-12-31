@@ -157,9 +157,9 @@ fn World.draw_result(mut world: World) {
         }
     }
     if won && !hunt {
-        world.draw_button(AGAIN_AREA, 121, "Overtime", "Enter", true, true, 0x9c2430)
-        world.draw_button(LEAVE_AREA, 129, "Go home", "Esc", false, true, 0)
-    } else { world.draw_button(Area { x: 480.0, y: LEAVE_AREA.y, width: 280.0, height: 46.0 }, 129, "To the lobby", "Enter", true, true, 0x9c2430) }
+        world.draw_button(AGAIN_AREA, 121, "Overtime", "Enter", .Chosen, 0x9c2430)
+        world.draw_button(LEAVE_AREA, 129, "Go home", "Esc", .Plain, 0)
+    } else { world.draw_button(Area { x: 480.0, y: LEAVE_AREA.y, width: 280.0, height: 46.0 }, 129, "To the lobby", "Enter", .Chosen, 0x9c2430) }
 }
 
 fn World.draw_goodbye(mut world: World) {
@@ -170,5 +170,5 @@ fn World.draw_goodbye(mut world: World) {
     world.drawing.icon(151, 334.0, 386.0, 34.0, 1.0)
     world.drawing.heading("Saved. You can close the window", 360.0, 386.0, 20.0, ALIGN_LEFT, 330.0, LIGHT, 1.0)
     world.drawing.text("The damned will wait. They have nowhere to go.", 480.0, 420.0, 16.0, ALIGN_CENTER, QUIET, 1.0)
-    world.draw_button(Area { x: 480.0, y: 468.0, width: 260.0, height: 44.0 }, 131, "Come back", "Enter", true, true, 0)
+    world.draw_button(Area { x: 480.0, y: 468.0, width: 260.0, height: 44.0 }, 131, "Come back", "Enter", .Chosen, 0)
 }

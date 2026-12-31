@@ -2,7 +2,8 @@
 namespace game
 
 /// Tabs with icon and one word. Only the chosen one is bright.
-fn World.draw_tab(mut world: World, area: Area, icon: u64, label: str, chosen: bool, below: bool) {
+fn World.draw_tab(mut world: World, area: Area, icon: u64, label: str, chosen: bool) {
+    let below = area.height > 44.0
     let lit = chosen || world.points(area)
     world.drawing.panel(area.x, area.y, area.width, area.height, if chosen { PANEL_TAB_CHOSEN } else { PANEL_TAB }, 0, 1.0)
     let color: u32 = if chosen { 0xffe2b8 } else if lit { LIGHT } else { 0xb3a6ba }
@@ -21,9 +22,9 @@ fn World.draw_doll(mut world: World, bright: u64) {
     let color = TOOLS[HEROES[hero].tool].color
     world.drawing.panel(DOLL_AREA.x, DOLL_AREA.y, DOLL_AREA.width, DOLL_AREA.height, PANEL_SLOT, 0, 0.9)
     world.drawing.glow(DOLL_AREA.x, DOLL_AREA.y + 10.0, 150.0, color, 0.3)
-    world.draw_shadow(DOLL_AREA.x, 356.0, 82.0, 26.0, shaded(color, 0.45), 0.8)
-    world.draw_shadow(DOLL_AREA.x, 353.0, 78.0, 23.0, shaded(color, 0.28), 1.0)
-    world.draw_walker(hero, DOLL_AREA.x, 356.0, 3.2, false)
+    world.draw_shadow(DOLL_AREA.x, 346.0, 82.0, 26.0, shaded(color, 0.45), 0.8)
+    world.draw_shadow(DOLL_AREA.x, 343.0, 78.0, 23.0, shaded(color, 0.28), 1.0)
+    world.draw_walker(hero, DOLL_AREA.x, 346.0, 3.1, false)
     for slot in 0..SLOT_COUNT { world.draw_piece(world.worn[slot], doll_slot_area(slot), bright == slot) }
 }
 
@@ -53,7 +54,7 @@ fn World.draw_character(mut world: World) {
     world.draw_frame(0x66c7f4)
     let icons: [u64; 3] = [9, 20, 144]
     let labels = ["Values", "Tools", "Records"]
-    for index in 0..PAGE_COUNT { world.draw_tab(page_area(index), icons[index], labels[index], world.page == index, false) }
+    for index in 0..PAGE_COUNT { world.draw_tab(page_area(index), icons[index], labels[index], world.page == index) }
     world.drawing.icon(160 + world.progress.hero.to_u32(), 690.0, 41.0, 38.0, 1.0)
     world.drawing.heading(HEROES[world.progress.hero].name, 716.0, 41.0, 22.0, ALIGN_LEFT, 152.0, 0xffe2b8, 1.0)
     world.draw_tier(world.tiers[OWNER_HERO], 904.0, 41.0, 40.0)
@@ -81,7 +82,7 @@ fn World.draw_person(mut world: World) {
         let quiet = std.f32.abs(total) < 0.0001
         world.draw_plate(area, world.selected == index, 0)
         world.drawing.icon(stat_icon(stat).to_u32(), area.left() + 28.0, area.y, 40.0, if quiet { 0.45 } else { 1.0 })
-        world.drawing.heading(if quiet { "0" } else { value_text(stat, total) }, area.left() + 54.0, area.y - 9.0, 20.0, ALIGN_LEFT, 76.0, if quiet { 0x9a8fa0 } else { value_color(total > 0.0, false) }, 1.0)
+        world.drawing.heading(if quiet { "0" } else { value_text(stat, total) }, area.left() + 54.0, area.y - 9.0, 20.0, ALIGN_LEFT, 76.0, if quiet { 0x9a8fa0 } else { dark_color(total > 0.0) }, 1.0)
         world.drawing.text_within(short_stat(stat), area.left() + 54.0, area.y + 13.0, 13.0, ALIGN_LEFT, 76.0, QUIET, 1.0)
     }
     // Where the chosen value comes from.
@@ -160,9 +161,8 @@ fn World.draw_wardrobe(mut world: World) {
     world.draw_backdrop(0xc08552, 0.9)
     world.draw_frame(0xc08552)
     let count = world.progress.item_count()
-    world.drawing.model(97, 88.0, 66.0, 0.3, 0, 0, MODEL_UNLIT, 1.0)
-    world.draw_headline(139, "Wardrobe", 118.0, 44.0, 27.0)
-    world.drawing.heading("$count / $LOCKER_LIMIT", 390.0, 46.0, 20.0, ALIGN_LEFT, 90.0, QUIET, 1.0)
+    world.draw_headline(139, "Wardrobe", 28.0, 44.0, 27.0)
+    world.drawing.heading("$count / $LOCKER_LIMIT", 350.0, 46.0, 20.0, ALIGN_LEFT, 90.0, QUIET, 1.0)
     world.draw_fees(926.0, 44.0)
     let place = std.num.min(world.selected, std.num.max(count, 1) - 1)
     let empty = Item {}
@@ -188,7 +188,7 @@ fn World.draw_wardrobe(mut world: World) {
     } else {
         let color = RARITY_COLORS[item.rarity]
         world.draw_parchment(panel, false, shaded(color, 0.75))
-        world.draw_medallion(slot_icon(item.slot), panel.left() + 46.0, panel.top() + 46.0, 28.0, color, item.rarity >= 2)
+        world.draw_medallion(slot_icon(item.slot), panel.left() + 46.0, panel.top() + 41.0, 25.0, color, item.rarity >= 2)
         world.drawing.heading("${SETS[item.office].name} ${SLOT_NAMES[item.slot]}", panel.left() + 86.0, panel.top() + 30.0, 20.0, ALIGN_LEFT, 236.0, INK, 1.0)
         world.drawing.text(RARITY_NAMES[item.rarity], panel.left() + 86.0, panel.top() + 54.0, 15.0, ALIGN_LEFT, shaded(color, 0.42), 1.0)
         if item.merges > 0 {
@@ -199,13 +199,13 @@ fn World.draw_wardrobe(mut world: World) {
         let shown: u64 = 0
         for index in 0..4 {
             if item.stats[index] == STAT_NONE { continue }
-            world.draw_value(item.stats[index], item.values[index], panel.left() + 18.0 + (shown % 2).to_f32() * 196.0, panel.top() + 86.0 + (shown / 2).to_f32() * 28.0, 19.0, 180.0, true)
+            world.draw_value(item.stats[index], item.values[index], panel.left() + 18.0 + (shown % 2).to_f32() * 196.0, panel.top() + 89.0 + (shown / 2).to_f32() * 27.0, 19.0, 166.0, true)
             shown += 1
         }
         world.draw_set(item.office, world.set_pieces(item.office), panel.left() + 14.0, panel.bottom() - 24.0)
         let on = worn.real && worn.home == place + 1
-        world.draw_button(WEAR_AREA, 139, if on { "Take off" } else { "Wear" }, "", true, true, 0x9c2430)
-        world.draw_button(SCRAP_AREA, 138, "Scrap", "X", false, true, 0)
+        world.draw_button(WEAR_AREA, 139, if on { "Take off" } else { "Wear" }, "", .Chosen, 0x9c2430)
+        world.draw_button(SCRAP_AREA, 138, "Scrap", "X", .Plain, 0)
         world.drawing.icon(120, 824.0, 464.0, 24.0, 1.0)
         world.drawing.heading("+${15 * (item.rarity + 1) + 5 * item.merges}", 842.0, 464.0, 19.0, ALIGN_LEFT, 80.0, GOLD, 1.0)
     }
@@ -233,7 +233,7 @@ fn World.draw_cases(mut world: World) {
     }
     let number = std.num.min(world.selected, CASES.len() - 1)
     let chosen = CASES[number]
-    let panel = Area { x: 480.0, y: 418.0, width: 896.0, height: 136.0 }
+    let panel = Area { x: 480.0, y: 413.0, width: 892.0, height: 128.0 }
     world.draw_parchment(panel, false, 0)
     world.draw_medallion(chosen.icon, panel.left() + 72.0, panel.y, 44.0, 0xc4303b, world.progress.cases.contains(number))
     world.drawing.heading(chosen.name, panel.left() + 136.0, panel.top() + 34.0, 25.0, ALIGN_LEFT, 380.0, INK, 1.0)
@@ -258,7 +258,7 @@ fn World.draw_cases(mut world: World) {
 /// Picture of a page: a figure from the atlas, or the icon of the page.
 fn World.draw_guide_picture(mut world: World, tab: u64, index: u64, x: f32, y: f32) {
     let color = guide_color(tab, index)
-    world.drawing.panel(x, y, 206.0, 196.0, PANEL_SLOT, 0x7a5a38, 1.0)
+    world.drawing.panel(x, y, 220.0, 210.0, PANEL_SLOT, 0x7a5a38, 1.0)
     world.drawing.glow(x, y, 110.0, color, 0.42 + 0.08 * world.pulse(2.0))
     let figure = guide_figure(tab, index)
     if figure >= 900 {
@@ -267,7 +267,7 @@ fn World.draw_guide_picture(mut world: World, tab: u64, index: u64, x: f32, y: f
     }
     let tall = figure_height(figure)
     let scale = std.f32.min(150.0 / tall, 2.8)
-    world.drawing.circle(x, y + tall * scale * 0.5 - 2.0, std.f32.min(tall * scale * 0.32, 64.0), 0x000000, 0.3)
+    world.draw_shadow(x, y + tall * scale * 0.5 - 4.0, std.f32.min(tall * scale * 0.36, 70.0), std.f32.min(tall * scale * 0.1, 18.0), 0x000000, 0.45)
     let walks = figure < 30
     world.drawing.model(figure.to_u32(), x, y + tall * scale * 0.5, scale, if walks && figure < 20 { (world.blink * 0.45).to_u32() % 8 } else { 0 }, if walks { (world.blink * 7.0).to_u32() % 8 } else { 0 }, MODEL_UNLIT, 1.0)
 }
@@ -312,6 +312,8 @@ fn World.draw_formula(mut world: World, formula: str, x: f32, y: f32) {
             continue
         }
         let result = piece.starts_with("=")
+        if result { world.drawing.heading("=", place + 5.0, y, 22.0, ALIGN_CENTER, 0.0, INK, 1.0) }
+        if result { place += 18.0 }
         let label = if result { piece.replace("=", "") } else { piece.clone() }
         let width = label.len().to_f32() * 11.0 + 24.0
         world.drawing.panel(place + width * 0.5, y, width, 36.0, if result { PANEL_BUTTON_CHOSEN } else { PANEL_SLOT }, 0, 1.0)
@@ -340,7 +342,7 @@ fn World.draw_guide(mut world: World) {
     world.draw_frame(0xbfeaf5)
     let tab = world.guide_tab
     let entry = world.guide_entry
-    for index in 0..GUIDE_TABS.len() { world.draw_tab(guide_tab_area(index), GUIDE_TAB_ICONS[index], GUIDE_TABS[index], tab == index, true) }
+    for index in 0..GUIDE_TABS.len() { world.draw_tab(guide_tab_area(index), GUIDE_TAB_ICONS[index], GUIDE_TABS[index], tab == index) }
     for index in 0..guide_count(tab) {
         let area = guide_entry_area(index)
         let chosen = entry == index
@@ -349,19 +351,19 @@ fn World.draw_guide(mut world: World) {
         world.drawing.icon(guide_icon(tab, index).to_u32(), area.left() + 16.0, area.y, 22.0, 1.0)
         world.drawing.text_within(guide_title(tab, index), area.left() + 33.0, area.y, 15.0, ALIGN_LEFT, 190.0, if chosen { 0xfff0d6 } else { LIGHT }, 1.0)
     }
-    world.draw_parchment(Area { x: 604.0, y: 282.0, width: 676.0, height: 406.0 }, false, 0)
+    world.draw_parchment(Area { x: 600.0, y: 279.0, width: 660.0, height: 396.0 }, false, 0)
     world.drawing.icon(guide_icon(tab, entry).to_u32(), 312.0, 114.0, 42.0, 1.0)
     world.drawing.heading(guide_title(tab, entry), 340.0, 114.0, 27.0, ALIGN_LEFT, 380.0, INK, 1.0)
-    world.drawing.rect(500.0, 138.0, 412.0, 1.5, 0.0, STAMP_RED, 0.8)
+    world.drawing.rect(486.0, 138.0, 382.0, 1.5, 0.0, STAMP_RED, 0.8)
     if tab == 6 && entry == 0 { world.draw_clause_page() } else {
-        world.draw_guide_picture(tab, entry, 822.0, 194.0)
+        world.draw_guide_picture(tab, entry, 804.0, 200.0)
         let y: f32 = 166.0
         for paragraph in world.guide_text(tab, entry) {
             for sentence in sentences(paragraph) {
-                world.drawing.circle(302.0, y, 3.2, STAMP_RED, 1.0)
+                world.drawing.circle(299.0, y, 3.4, STAMP_RED, 1.0)
                 for line in wrap(sentence, GUIDE_LETTERS) {
-                    world.drawing.text_within(line, 316.0, y, 17.0, ALIGN_LEFT, 392.0, INK, 1.0)
-                    y += 23.0
+                    world.drawing.text_within(line, 312.0, y, 18.5, ALIGN_LEFT, 372.0, INK, 1.0)
+                    y += 25.0
                 }
                 y += 8.0
             }
@@ -369,10 +371,10 @@ fn World.draw_guide(mut world: World) {
         let chips = guide_chips(tab, entry)
         for index in 0..chips.len() {
             let chip = chips[index]
-            world.draw_chip(chip.icon, chip.label, 362.0 + (index % 4).to_f32() * 138.0, 400.0 + (index / 4).to_f32() * 44.0, 130.0, if chip.good { GOOD_ON_DARK } else { 0xffe2b8 })
+            world.draw_chip(chip.icon, chip.label, 364.0 + (index % 4).to_f32() * 146.0, 396.0 + (index / 4).to_f32() * 42.0, 138.0, if chip.good { GOOD_ON_DARK } else { 0xffe2b8 })
         }
         let formula = guide_formula(tab, entry)
-        if formula.len() > 0 { world.draw_formula(formula, 300.0, 448.0) }
+        if formula.len() > 0 { world.draw_formula(formula, 296.0, 446.0) }
     }
     world.draw_back()
     world.draw_hints(180.0, 519.0, [("Left Right", "topic"), ("Up Down", "page")])
