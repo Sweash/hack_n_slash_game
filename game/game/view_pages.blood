@@ -21,31 +21,31 @@ fn World.draw_doll(mut world: World, bright: u64) {
     let color = TOOLS[HEROES[hero].tool].color
     world.drawing.panel(DOLL_AREA.x, DOLL_AREA.y, DOLL_AREA.width, DOLL_AREA.height, PANEL_SLOT, 0, 0.9)
     world.drawing.glow(DOLL_AREA.x, DOLL_AREA.y + 10.0, 150.0, color, 0.3)
-    world.drawing.ring(DOLL_AREA.x, 350.0, 62.0, 2.0, color, 0.25)
+    world.draw_shadow(DOLL_AREA.x, 356.0, 82.0, 26.0, shaded(color, 0.45), 0.8)
+    world.draw_shadow(DOLL_AREA.x, 353.0, 78.0, 23.0, shaded(color, 0.28), 1.0)
     world.draw_walker(hero, DOLL_AREA.x, 356.0, 3.2, false)
     for slot in 0..SLOT_COUNT { world.draw_piece(world.worn[slot], doll_slot_area(slot), bright == slot) }
 }
 
 /// Active set bonuses in one line under the doll.
 fn World.draw_set_bonuses(mut world: World, x: f32, y: f32) {
-    let shown: f32 = 0.0
+    let start = x
     for office in 0..SETS.len() {
         let pieces = world.set_pieces(office)
         if pieces < 2 { continue }
         let kind = SETS[office]
-        let line = y + shown * 30.0
-        world.drawing.icon(154, x + 12.0, line, 25.0, 1.0)
-        world.drawing.heading("$pieces", x + 32.0, line, 18.0, ALIGN_CENTER, 0.0, GOLD, 1.0)
+        world.drawing.icon(154, start + 12.0, y, 26.0, 1.0)
+        world.drawing.heading("$pieces", start + 30.0, y, 18.0, ALIGN_CENTER, 0.0, GOLD, 1.0)
+        start += 48.0
         for step in 0..2 {
             if pieces < 2 + step * 2 { continue }
             let stat = if step == 0 { kind.two_stat } else { kind.four_stat }
-            let start = x + 60.0 + step.to_f32() * 116.0
-            world.drawing.icon(stat_icon(stat).to_u32(), start, line, 25.0, 1.0)
-            world.drawing.heading(value_text(stat, if step == 0 { kind.two_value } else { kind.four_value }), start + 17.0, line, 18.0, ALIGN_LEFT, 80.0, GOOD_ON_DARK, 1.0)
+            world.drawing.icon(stat_icon(stat).to_u32(), start + 4.0, y, 25.0, 1.0)
+            world.drawing.heading(value_text(stat, if step == 0 { kind.two_value } else { kind.four_value }), start + 19.0, y, 18.0, ALIGN_LEFT, 66.0, GOOD_ON_DARK, 1.0)
+            start += 92.0
         }
-        shown += 1.0
     }
-    if shown == 0.0 { world.drawing.text("Two pieces of one set give a bonus", x, y, 14.0, ALIGN_LEFT, QUIET, 1.0) }
+    if start == x { world.drawing.text("Two pieces of one set give a bonus", x, y, 14.0, ALIGN_LEFT, QUIET, 1.0) }
 }
 
 fn World.draw_character(mut world: World) {
@@ -54,9 +54,9 @@ fn World.draw_character(mut world: World) {
     let icons: [u64; 3] = [9, 20, 144]
     let labels = ["Values", "Tools", "Records"]
     for index in 0..PAGE_COUNT { world.draw_tab(page_area(index), icons[index], labels[index], world.page == index, false) }
-    world.drawing.icon(160 + world.progress.hero.to_u32(), 690.0, 38.0, 38.0, 1.0)
-    world.drawing.heading(HEROES[world.progress.hero].name, 716.0, 38.0, 22.0, ALIGN_LEFT, 152.0, 0xffe2b8, 1.0)
-    world.draw_tier(world.tiers[OWNER_HERO], 904.0, 38.0, 40.0)
+    world.drawing.icon(160 + world.progress.hero.to_u32(), 690.0, 41.0, 38.0, 1.0)
+    world.drawing.heading(HEROES[world.progress.hero].name, 716.0, 41.0, 22.0, ALIGN_LEFT, 152.0, 0xffe2b8, 1.0)
+    world.draw_tier(world.tiers[OWNER_HERO], 904.0, 41.0, 40.0)
     if world.page == 1 { world.draw_tool_table() } else if world.page == 2 { world.draw_records() } else { world.draw_person() }
     world.draw_back()
     world.draw_hints(180.0, 519.0, if world.page == 0 { [("Left Right", "page"), ("Up Down", "value")] } else { [("Left Right", "page")] })
@@ -135,7 +135,7 @@ fn World.draw_tool_table(mut world: World) {
     let shown: f32 = 0.0
     for writ in 0..WRIT_COUNT {
         if world.writs[writ] == 0 { continue }
-        let (icon, value) = writ_short(writ)
+        let (icon, value, _) = writ_short(writ)
         let x = 62.0 + shown * 112.0
         world.drawing.icon(writ_icon(writ).to_u32(), x, 462.0, 40.0, 1.0)
         world.drawing.heading("x${world.writs[writ]}", x + 26.0, 454.0, 17.0, ALIGN_LEFT, 40.0, GOLD, 1.0)
@@ -190,7 +190,7 @@ fn World.draw_wardrobe(mut world: World) {
         world.draw_parchment(panel, false, shaded(color, 0.75))
         world.draw_medallion(slot_icon(item.slot), panel.left() + 46.0, panel.top() + 46.0, 28.0, color, item.rarity >= 2)
         world.drawing.heading("${SETS[item.office].name} ${SLOT_NAMES[item.slot]}", panel.left() + 86.0, panel.top() + 30.0, 20.0, ALIGN_LEFT, 236.0, INK, 1.0)
-        world.drawing.text(RARITY_NAMES[item.rarity], panel.left() + 86.0, panel.top() + 54.0, 15.0, ALIGN_LEFT, shaded(color, 0.48), 1.0)
+        world.drawing.text(RARITY_NAMES[item.rarity], panel.left() + 86.0, panel.top() + 54.0, 15.0, ALIGN_LEFT, shaded(color, 0.42), 1.0)
         if item.merges > 0 {
             world.drawing.icon(137, panel.right() - 66.0, panel.top() + 32.0, 24.0, 1.0)
             world.drawing.heading("+${item.merges}", panel.right() - 50.0, panel.top() + 32.0, 18.0, ALIGN_LEFT, 38.0, 0x7a4a10, 1.0)

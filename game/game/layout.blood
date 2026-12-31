@@ -114,7 +114,7 @@ pub fn card_columns(building: u64) -> u64 { if building == BUILDING_ALTAR || bui
 
 /// Pages of the character view: person, tools, statistics.
 pub const PAGE_COUNT: u64 = 3
-pub fn page_area(index: u64) -> Area { Area { x: 130.0 + index.to_f32() * 180.0, y: 38.0, width: 172.0, height: 40.0 } }
+pub fn page_area(index: u64) -> Area { Area { x: 130.0 + index.to_f32() * 180.0, y: 42.0, width: 172.0, height: 38.0 } }
 /// One tile per value.
 pub fn value_area(index: u64) -> Area {
     Area { x: 424.0 + (index % 4).to_f32() * 144.0, y: 104.0 + (index / 4).to_f32() * 74.0, width: 136.0, height: 66.0 }

@@ -82,8 +82,8 @@ fn World.draw_form(mut world: World, form: Form, area: Area, number: u64, chosen
     world.draw_value(line.stat_a, world.form_value(form, line.value_a), area.left() + 18.0, start, if single { 27.0 } else { 23.0 }, area.width - 36.0, true)
     if !single { world.draw_value(line.stat_b, world.form_value(form, line.value_b), area.left() + 18.0, start + 34.0, 23.0, area.width - 36.0, true) }
     if payday {
-        world.drawing.panel(area.x + 74.0, top + 80.0, 54.0, 30.0, PANEL_BANNER, 0xd59a1c, 1.0)
-        world.drawing.heading("x2", area.x + 74.0, top + 80.0, 21.0, ALIGN_CENTER, 46.0, 0xfff6da, 1.0)
+        world.drawing.panel(area.x + 66.0, top + 84.0, 54.0, 30.0, PANEL_BANNER, 0xd59a1c, 1.0)
+        world.drawing.heading("x2", area.x + 66.0, top + 84.0, 21.0, ALIGN_CENTER, 46.0, 0xfff6da, 1.0)
     }
 }
 
@@ -149,17 +149,17 @@ fn World.draw_shelved(mut world: World, form: Form, area: Area, number: u64, cho
     world.drawing.text("$number", area.right() - 13.0, top + 13.0, 13.0, ALIGN_CENTER, 0xffe2b8, 1.0)
 }
 
-/// Icon and short value of a writ: what it changes, large enough to read in a fight.
-pub fn writ_short(writ: u64) -> (u64, str) {
+/// Icon, short value and name of what a writ changes, large enough to read in a fight.
+pub fn writ_short(writ: u64) -> (u64, str, str) {
     match writ {
-        WRIT_ARSON => (8, "+20%")
-        WRIT_CHAIN => (48, "15%")
-        WRIT_COMPOUND => (140, "+15%")
-        WRIT_COLLAR => (10, "+1.5%")
-        WRIT_NIGHT => (0, "+25%")
-        WRIT_STAFF => (7, "+1")
-        WRIT_SHELF => (140, "+1")
-        _ => (0, "+50%")
+        WRIT_ARSON => (8, "+20%", "burn chance")
+        WRIT_CHAIN => (58, "15%", "of kills explode")
+        WRIT_COMPOUND => (140, "+15%", "shelf interest")
+        WRIT_COLLAR => (10, "+1.5%", "damage per armor")
+        WRIT_NIGHT => (0, "+25%", "damage")
+        WRIT_STAFF => (7, "+1", "amount")
+        WRIT_SHELF => (140, "+1", "shelf slot")
+        _ => (0, "+50%", "damage")
     }
 }
 
@@ -179,13 +179,13 @@ fn World.draw_writs(mut world: World) {
         world.draw_medallion(writ_icon(writ), area.x, top + 74.0, 52.0, 0xc4303b, chosen)
         world.draw_corner(area, index + 1)
         world.drawing.heading(kind.name, area.x, top + 148.0, 23.0, ALIGN_CENTER, area.width - 30.0, INK, 1.0)
-        let (icon, value) = writ_short(writ)
-        world.drawing.icon(if icon == 48 { 58 } else { icon.to_u32() }, area.x - 52.0, top + 188.0, 40.0, 1.0)
+        let (icon, value, name) = writ_short(writ)
+        world.drawing.icon(icon.to_u32(), area.x - 52.0, top + 188.0, 40.0, 1.0)
         world.drawing.heading(value, area.x - 26.0, top + 188.0, 34.0, ALIGN_LEFT, 110.0, GOOD_ON_PAPER, 1.0)
-        world.drawing.text_within(kind.about, area.x, top + 226.0, 16.0, ALIGN_CENTER, area.width - 30.0, INK, 1.0)
+        world.drawing.text_within(name, area.x, top + 226.0, 16.0, ALIGN_CENTER, area.width - 30.0, INK, 1.0)
         world.drawing.text_within(kind.detail, area.x, top + 248.0, 14.0, ALIGN_CENTER, area.width - 30.0, INK_SOFT, 1.0)
         let owned = world.writs[writ]
-        if owned > 0 { world.draw_pips(owned, area.x, top + 274.0, STAMP_RED) }
+        if owned > 0 { world.drawing.heading("x$owned owned", area.x, top + 274.0, 16.0, ALIGN_CENTER, 120.0, 0x7a2430, 1.0) }
     }
     world.draw_hints(340.0, 474.0, [("Arrows", "choose"), ("Enter", "take it")])
 }
@@ -203,7 +203,7 @@ fn World.draw_item(mut world: World, item: Item, area: Area, title: str, chosen:
     }
     world.draw_medallion(slot_icon(item.slot), area.left() + 56.0, top + 66.0, 34.0, color, item.rarity >= 2)
     world.drawing.heading("${SETS[item.office].name} ${SLOT_NAMES[item.slot]}", area.left() + 102.0, top + 56.0, 20.0, ALIGN_LEFT, area.width - 118.0, INK, 1.0)
-    world.drawing.text(RARITY_NAMES[item.rarity], area.left() + 102.0, top + 80.0, 15.0, ALIGN_LEFT, shaded(color, 0.48), 1.0)
+    world.drawing.text(RARITY_NAMES[item.rarity], area.left() + 102.0, top + 80.0, 15.0, ALIGN_LEFT, shaded(color, 0.42), 1.0)
     if item.merges > 0 {
         world.drawing.icon(137, area.right() - 62.0, top + 80.0, 22.0, 1.0)
         world.drawing.heading("+${item.merges}", area.right() - 48.0, top + 80.0, 17.0, ALIGN_LEFT, 40.0, 0x7a4a10, 1.0)

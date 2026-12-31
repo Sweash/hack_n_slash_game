@@ -7,7 +7,7 @@ fn World.draw_building_head(mut world: World, building: u64) {
     world.draw_backdrop(kind.color, 0.9)
     world.draw_frame(kind.color)
     world.drawing.glow(92.0, 62.0, 90.0, kind.color, 0.3)
-    world.drawing.model((90 + building).to_u32(), 92.0, 100.0, 0.56, 0, 0, MODEL_UNLIT, 1.0)
+    world.drawing.model((90 + building).to_u32(), 92.0, 98.0, 0.46, 0, 0, MODEL_UNLIT, 1.0)
     world.drawing.icon(building_icon(building).to_u32(), 180.0, 52.0, 44.0, 1.0)
     world.drawing.heading(kind.name, 210.0, 44.0, 30.0, ALIGN_LEFT, 380.0, 0xffe2b8, 1.0)
     world.drawing.text(kind.about, 211.0, 71.0, 15.0, ALIGN_LEFT, QUIET, 1.0)
@@ -99,7 +99,7 @@ fn World.draw_dungeons(mut world: World) {
             let (icon, label, good) = effects[index]
             world.draw_chip(icon, label, 482.0 + index.to_f32() * 126.0, 396.0, 116.0, value_color(good || level == 0, false))
         }
-        if level == best { world.drawing.text("Win to open the next", 806.0, 396.0, 14.0, ALIGN_CENTER, QUIET, 1.0) } else { world.drawing.text("$best is open", 806.0, 396.0, 14.0, ALIGN_CENTER, GOLD, 1.0) }
+        if level == best { world.drawing.text("win for the next", 804.0, 396.0, 14.0, ALIGN_LEFT, QUIET, 1.0) } else { world.drawing.text("open up to $best", 804.0, 396.0, 14.0, ALIGN_LEFT, GOLD, 1.0) }
     }
 }
 
@@ -117,16 +117,21 @@ fn World.draw_stepper(mut world: World, lower: Area, higher: Area, down: bool, u
 
 fn World.draw_arena(mut world: World) {
     world.drawing.glow(272.0, 250.0, 170.0, 0xff7a33, 0.4 + 0.1 * world.pulse(2.0))
-    world.drawing.model_tinted(91, 272.0, 326.0, 1.5, 0, 0, MODEL_UNLIT, 0, 1.0)
-    // Contenders walk around the trophy.
-    for spot in 0..5 {
-        let angle = world.blink * 0.35 + spot.to_f32() * std.f32.TAU / 5.0
-        let way = direction_of(-std.f32.sin(angle), std.f32.cos(angle) * 0.45)
-        world.drawing.model(ENEMIES[[KIND_DEBTOR, KIND_RUNNER, KIND_BRUTE, KIND_CLERK, KIND_GHOST][spot]].figure.to_u32(), 272.0 + std.f32.cos(angle) * 158.0, 330.0 + std.f32.sin(angle) * 62.0, 1.1, way.to_u32(), (world.blink * 7.0).to_u32() % 8, MODEL_UNLIT, 1.0)
+    // Contenders walk around the ring, half of them behind it.
+    for half in 0..2 {
+        if half == 1 { world.drawing.model(91, 272.0, 340.0, 1.35, 0, 0, MODEL_UNLIT, 1.0) }
+        for spot in 0..5 {
+            let angle = world.blink * 0.35 + spot.to_f32() * std.f32.TAU / 5.0
+            if std.f32.sin(angle) > 0.0 != (half == 1) { continue }
+            let way = direction_of(-std.f32.sin(angle), std.f32.cos(angle) * 0.45)
+            let x = 272.0 + std.f32.cos(angle) * 172.0
+            let y = 318.0 + std.f32.sin(angle) * 78.0
+            world.draw_shadow(x, y, 18.0, 6.0, 0x000000, 0.4)
+            world.drawing.model(ENEMIES[[KIND_DEBTOR, KIND_RUNNER, KIND_BRUTE, KIND_CLERK, KIND_GHOST][spot]].figure.to_u32(), x, y, 1.1, way.to_u32(), (world.blink * 7.0).to_u32() % 8, MODEL_UNLIT, 1.0)
+        }
     }
-    world.drawing.icon(144, 272.0, 216.0, 118.0, 1.0)
     world.drawing.panel(690.0, 176.0, 380.0, 104.0, PANEL_GLASS, 0xff7a33, 1.0)
-    world.drawing.icon(149, 566.0, 176.0, 70.0, 1.0)
+    world.drawing.icon(144, 562.0, 176.0, 84.0, 1.0)
     world.drawing.heading("${world.progress.wave_best}", 622.0, 168.0, 54.0, ALIGN_LEFT, 160.0, GOLD, 1.0)
     world.drawing.text("best wave", 624.0, 208.0, 16.0, ALIGN_LEFT, QUIET, 1.0)
     let facts: [(u64, str, str); 4] = [(134, "$ARENA_LEVELS", "forms first"), (121, "30 s", "per wave"), (14, "x2.4", "experience"), (145, "150 s", "per boss")]
@@ -141,7 +146,7 @@ fn World.draw_hunt(mut world: World) {
     let boss = hunt_boss(tier)
     let kind = ENEMIES[boss]
     world.drawing.glow(250.0, 280.0, 210.0, 0xc9a7ff, 0.4 + 0.12 * world.pulse(2.0))
-    world.drawing.circle(250.0, 398.0, 96.0, 0x000000, 0.25)
+    world.draw_shadow(250.0, 398.0, 110.0, 24.0, 0x000000, 0.4)
     world.drawing.model(kind.figure.to_u32(), 250.0, 398.0, if boss == KIND_AUDITOR { 1.75 } else { 2.0 }, 0, (world.blink * 6.0).to_u32() % 8, MODEL_UNLIT, 1.0)
     world.draw_stepper(BOSS_EASIER_AREA, BOSS_HARDER_AREA, tier > 1, tier <= world.progress.boss_best)
     world.drawing.heading(kind.name, 670.0, 128.0, 30.0, ALIGN_CENTER, 380.0, 0xffe2b8, 1.0)

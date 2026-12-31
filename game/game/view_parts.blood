@@ -215,11 +215,22 @@ fn World.draw_socket(mut world: World, socket: Socket, x: f32, y: f32, radius: f
     else if socket.level > 1 { world.drawing.text("${socket.level}", x + radius * 0.8, y + radius * 0.7, 13.0, ALIGN_CENTER, 0xffffff, 1.0) }
 }
 
+/// Flat ellipse from thin strips, for shadows and stages.
+fn World.draw_shadow(mut world: World, x: f32, y: f32, wide: f32, high: f32, color: u32, alpha: f32) {
+    let strips = std.num.max((high * 1.4).to_u64(), 5)
+    let step = high * 2.0 / strips.to_f32()
+    for strip in 0..strips {
+        let away = (strip.to_f32() + 0.5) * step - high
+        let width = wide * 2.0 * std.f32.sqrt(std.f32.max(1.0 - away * away / (high * high), 0.0))
+        world.drawing.rect(x, y + away, width, step, 0.0, color, alpha)
+    }
+}
+
 /// Hero on a small stage, slowly walking.
 fn World.draw_walker(mut world: World, hero: u64, x: f32, y: f32, scale: f32, dark: bool) {
     let turn = if dark { 0 } else { (world.blink * 0.45).to_u32() % 8 }
     let frame = if dark { 0 } else { (world.blink * 7.0).to_u32() % 8 }
-    world.drawing.circle(x, y + 2.0, 13.0 * scale, 0x000000, 0.35)
+    world.draw_shadow(x, y - 1.0 * scale, 17.0 * scale, 6.0 * scale, 0x000000, 0.45)
     if dark { world.drawing.model_tinted(hero_figure(hero, false).to_u32(), x, y, scale, 0, 0, MODEL_UNLIT, 0x1c1426, 1.0) }
     else { world.drawing.model(hero_figure(hero, world.progress.pawned).to_u32(), x, y, scale, turn, frame, MODEL_UNLIT, 1.0) }
 }

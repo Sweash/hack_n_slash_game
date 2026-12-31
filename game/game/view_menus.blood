@@ -64,6 +64,7 @@ fn World.draw_menu(mut world: World) {
             world.draw_tile(icon, value, label, Area { x: 804.0, y: 224.0 + index.to_f32() * 74.0, width: 250.0, height: 64.0 })
         }
     }
+    world.draw_entries()
     world.draw_hints(24.0, 524.0, [("Esc", "continue"), ("M", "mute")])
 }
 
@@ -79,7 +80,7 @@ fn World.draw_tool_shares(mut world: World, area: Area, title: str) {
     }
     for index in 0..world.tools.len() {
         let tool = world.tools[index]
-        let y = area.top() + 70.0 + index.to_f32() * 50.0
+        let y = area.top() + 62.0 + index.to_f32() * std.f32.min((area.height - 50.0) / std.f32.max(world.tools.len().to_f32(), 4.0), 52.0)
         world.drawing.icon(tool_icon(tool).to_u32(), area.left() + 32.0, y, 38.0, 1.0)
         world.draw_tier(world.tiers[tool], area.left() + 49.0, y + 11.0, 22.0)
         let room = area.width - 82.0
@@ -132,7 +133,7 @@ fn World.draw_result(mut world: World) {
         let (icon, value, label) = tiles[index]
         world.draw_tile(icon, value, label, Area { x: 126.0 + index.to_f32() * 236.0, y: 158.0, width: 222.0, height: 66.0 })
     }
-    world.draw_tool_shares(Area { x: 246.0, y: 319.0, width: 462.0, height: 238.0 }, "Damage")
+    world.draw_tool_shares(Area { x: 246.0, y: 319.0, width: 462.0, height: 246.0 }, "Damage")
     let pay = Area { x: 716.0, y: if world.mailed.len() > 0 { 259.0 } else { 319.0 }, width: 450.0, height: if world.mailed.len() > 0 { 118.0 } else { 238.0 } }
     world.drawing.panel(pay.x, pay.y, pay.width, pay.height, PANEL_GLASS, GOLD, 1.0)
     let counted = std.f32.clamp((world.open_seconds - 0.3) / 1.4, 0.0, 1.0)
