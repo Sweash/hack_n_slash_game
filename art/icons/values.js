@@ -33,7 +33,7 @@ function coin(x, y, size, color = GOLD, high = 1) {
     place(x, y, 0, size / 100, () => {
         shape(circle(0, 0, 50), color, { edge: 6 })
         spot(ring(0, 0, 40, 35), darker(color, 0.5), 0.8, 'evenodd')
-        place(-50, -50, 0, 1, () => emboss([[PARAGRAPH[0][0], 9], [PARAGRAPH[1][0], 9]], color, '#fff0a8'))
+        place(-50, -50, 0, 1, () => emboss(PARAGRAPH.map(([data]) => [data, 8.5]), color, '#fff0a8'))
     }, size / 100 * high)
 }
 // A blade that points up, grip at the bottom, about 100 high.
@@ -113,9 +113,9 @@ icon(6, 'base-damage', () => {
     gloss(ellipse(66, 34, 8, 5))
 })
 icon(7, 'amount', () => {
-    place(28, 74, 0, 0.92, () => dagger('#f0563a'))
-    place(100, 74, 0, 0.92, () => dagger('#f0563a'))
-    place(64, 64, 0, 1.12, () => dagger('#ff9a42'))
+    place(24, 76, 0, 1.12, () => dagger('#f0563a'), 0.92)
+    place(104, 76, 0, 1.12, () => dagger('#f0563a'), 0.92)
+    place(64, 64, 0, 1.4, () => dagger('#ff9a42'), 1.12)
 })
 icon(8, 'burn', () => flame(64, 64, 112))
 icon(9, 'health', () => heart(64, 66, 112, RED))

@@ -58,13 +58,13 @@ icon(25, 'closing-bell', () => {
     gloss('M48 38C44 48 43 58 43 68L52 68C52 56 53 46 57 36Z', 0.85)
 })
 icon(26, 'red-tape', () => {
-    shape('M52 88L118 88L110 98L118 108L52 114Z', '#d42f44', { edge: 4 })
+    shape('M44 90C70 100 88 78 124 84L114 98L124 112C96 106 74 124 44 112Z', '#ee3f55', { edge: 5 })
     shape(circle(52, 60, 48), '#ee3f55', { edge: 7 })
     line(circle(52, 60, 38), '#8a1230', 3, 0.8)
     line(circle(52, 60, 32), '#8a1230', 3, 0.8)
     shape(circle(52, 60, 25), '#e8c48a', { edge: 5 })
     shape(circle(52, 60, 15), '#3a1a30', { edge: 3 })
-    line('M74 100L82 100M90 99L98 99', '#ffe3d0', 5)
+    line('M84 99L92 97M100 96L106 96', '#ffe3d0', 5)
 })
 icon(27, 'guard-dog', () => {
     shape('M28 38C12 30 4 44 8 66C12 80 24 78 30 66Z', '#6d3f22', { edge: 5 })

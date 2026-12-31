@@ -21,7 +21,7 @@ const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1360, height: 300 } })
 page.on('pageerror', error => { console.error(error.stack); process.exitCode = 1 })
 await page.setContent('<!doctype html><body></body>')
-for (const file of ['brush.js', 'signs.js', 'values.js', 'tools.js', 'medals.js', 'things.js']) {
+for (const file of ['brush.js', 'signs.js', 'values.js', 'tools.js', 'medals.js', 'things.js', 'portraits.js']) {
     await page.addScriptTag({ content: readFileSync(join(folder, file), 'utf8') + '\n//# sourceURL=' + file })
 }
 const list = await page.evaluate(() => Object.entries(icons).map(([number, entry]) => ({ number: Number(number), name: entry.name })))

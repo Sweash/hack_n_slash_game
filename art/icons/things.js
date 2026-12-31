@@ -1,11 +1,12 @@
 // Equipment 70 to 74, rituals 80 to 85, interface 120 to 155.
-icon(70, 'hat', () => {
+const hat = () => {
     shape('M34 84C30 40 40 20 64 20C88 20 98 40 94 84Z', CLOTH, { edge: 8 })
     shape('M33 66C50 74 78 74 95 66L95 86L33 86Z', '#d63a46', { edge: 4 })
     shape('M6 74C24 92 104 92 122 74C124 94 98 108 64 108C30 108 4 94 6 74Z', CLOTH, { edge: 6 })
     shape(rounded(54, 68, 20, 18, 3), GOLD, { edge: 3 })
-})
-icon(71, 'coat', () => {
+}
+icon(70, 'hat', hat)
+const coat = () => {
     shape('M40 14L12 34L6 86L26 90L30 58L30 116L98 116L98 58L102 90L122 86L116 34L88 14Z', CLOTH, { edge: 7 })
     shape('M48 12L80 12L64 48Z', '#fff0d8', { edge: 2 })
     shape('M58 18L70 18L72 40L64 50L56 40Z', '#d63a46', { edge: 2, line: 3 })
@@ -14,7 +15,8 @@ icon(71, 'coat', () => {
     line('M64 56L64 114', INK, 4)
     for (const y of [68, 86, 104]) shape(circle(53, y, 5.5), GOLD, { edge: 1, line: 3 })
     line('M76 84L92 84', '#1f1836', 5)
-})
+}
+icon(71, 'coat', coat)
 icon(72, 'gloves', () => {
     const glove = () => {
         shape('M-26 20L-28 -18C-28 -28 -15 -28 -14 -18L-13 -36C-12 -46 0 -46 1 -36L2 -36C4 -46 15 -44 15 -34L16 -26C20 -34 29 -30 28 -20L26 16L38 2C46 -4 52 4 48 12L30 44L-20 44Z', '#8a5630', { edge: 6 })
@@ -185,10 +187,11 @@ icon(136, 'parcel', () => {
     shape(blob(64, 32, 11, 1.5, 4, 8), '#e23a4a', { edge: 3 })
 })
 icon(137, 'merge', () => {
-    const arrow = () => shape('M-62 -13L-40 -13L-40 -32L-8 0L-40 32L-40 13L-62 13Z', '#b07cf0', { edge: 5 })
-    place(68, 64, 0, 1, arrow)
-    place(60, 64, 180, 1, arrow)
-    shape(star(64, 64, 32, 14, 4), '#ffe07a', { edge: 5 })
+    const arrow = () => shape('M-11 -34L11 -34L11 -8L26 -8L0 20L-26 -8L-11 -8Z', '#b07cf0', { edge: 5 })
+    place(26, 32, -45, 1, arrow)
+    place(102, 32, 45, 1, arrow)
+    shape(star(64, 82, 44, 20, 4), '#ffd75e', { edge: 7 })
+    gloss('M58 60L48 74L58 72Z', 0.8)
 })
 icon(138, 'leave', () => {
     shape('M22 38L106 38L96 118L32 118Z', '#8c93a8', { edge: 7 })
@@ -249,14 +252,14 @@ icon(146, 'altar', () => {
     line('M64 84L64 98M56 91L72 91', '#3a2c50', 5)
 })
 icon(147, 'ritual-circle', () => {
-    shape(ellipse(64, 78, 58, 38), '#5a1c4c', { edge: 5 })
-    place(64, 78, 0, 1, () => {
-        line(circle(0, 0, 45), '#ff6fae', 5)
-        line(star(0, 0, 45, 17.2, 5), '#ff6fae', 5)
+    shape(ellipse(64, 80, 60, 38), '#6a1c58', { edge: 5 })
+    place(64, 80, 0, 1, () => {
+        line(circle(0, 0, 47), '#ff7ab8', 6)
+        line(star(0, 0, 47, 18, 5), '#ff7ab8', 7)
     }, 0.62)
-    for (const [x, y] of [[64, 48], [14, 66], [114, 66], [32, 112], [96, 112]]) {
-        candle(x, y, 15, 24)
-        flame(x, y - 31, 22, ORANGE, GOLD, '#fff6c0')
+    for (const [x, y] of [[64, 52], [16, 78], [112, 78]]) {
+        candle(x, y, 19, 26)
+        flame(x, y - 37, 32, ORANGE, GOLD, '#fff6c0')
     }
 })
 icon(148, 'pylon', () => {
@@ -294,14 +297,8 @@ icon(153, 'mouse', () => {
     shape(rounded(56, 24, 16, 26, 8), '#6a6484', { edge: 3 })
 })
 icon(154, 'set', () => {
-    const piece = (x, y, color) => shape(rounded(x - 24, y - 24, 48, 48, 8), color, { edge: 5 })
-    tube('M36 36L92 36L92 92L36 92Z', GOLD, 8)
-    piece(34, 34, '#3fa8a0')
-    piece(94, 34, '#3fa8a0')
-    piece(34, 94, '#3fa8a0')
-    piece(94, 94, '#3fa8a0')
-    shape(circle(64, 64, 20), GOLD, { edge: 5 })
-    tube('M54 64L61 72L75 56', '#fff8dc', 6, { line: 5 })
+    place(4, 34, 0, 0.94, coat, 0.78)
+    place(20, -8, 0, 0.7, hat)
 })
 icon(155, 'map', () => {
     shape('M6 26L44 12L84 26L122 12L122 100L84 116L44 100L6 116Z', '#f0d69a', { edge: 5 })
