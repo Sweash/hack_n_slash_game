@@ -21,7 +21,7 @@ const QUALITY_NAMES = { low: 0, medium: 2, high: 3 }
 // Mood per place: fog color and thickness, tint of dark parts, factor of bright parts, exposure, saturation
 const MOODS = [
   { fog: [0.2, 0.16, 0.13, 0.2], lift: [0.012, 0.004, 0.02], gain: [1.06, 1.0, 0.93], exposure: 1.18, saturation: 1.1 },
-  { fog: [0.2, 0.32, 0.44, 0.42], lift: [0.0, 0.014, 0.036], gain: [0.93, 1.01, 1.1], exposure: 1.16, saturation: 1.02 },
+  { fog: [0.2, 0.32, 0.44, 0.26], lift: [0.0, 0.014, 0.036], gain: [0.93, 1.01, 1.1], exposure: 1.16, saturation: 1.02 },
   { fog: [0.3, 0.13, 0.06, 0.34], lift: [0.026, 0.006, 0.008], gain: [1.1, 0.98, 0.88], exposure: 1.18, saturation: 1.12 },
   { fog: [0.27, 0.21, 0.12, 0.28], lift: [0.012, 0.008, 0.016], gain: [1.07, 1.01, 0.9], exposure: 1.16, saturation: 1.06 },
   { fog: [0.38, 0.27, 0.15, 0.26], lift: [0.02, 0.006, 0.018], gain: [1.08, 1.0, 0.9], exposure: 1.12, saturation: 1.08 },
@@ -410,7 +410,7 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
     gl.uniform3fv(spots.lift, mood.lift)
     gl.uniform3fv(spots.gain, mood.gain)
     gl.uniform2f(spots.mood, mood.exposure, mood.saturation)
-    gl.uniform1f(spots.bloomPower, 0.34)
+    gl.uniform1f(spots.bloomPower, 0.27)
     gl.uniform1f(spots.seconds, seconds)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }

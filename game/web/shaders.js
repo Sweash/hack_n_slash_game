@@ -54,7 +54,7 @@ vec3 toScreen(vec3 value) { return pow(max(value, 0.0), vec3(0.4545)); }
 // Many lamps in one place add up without burning out the picture.
 vec3 lampLight(vec2 spot) {
   vec3 light = textureLod(lightColor, spot, 0.0).rgb;
-  return light / (1.0 + 0.32 * max(light.r, max(light.g, light.b)));
+  return light / (1.0 + 0.44 * max(light.r, max(light.g, light.b)));
 }
 // Direction to the light in screen coordinates (y down) with height.
 vec3 aimOfLight(vec4 aim) {
@@ -131,7 +131,8 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
         around = max(around, textureGrad(colorPages, vec3(mix(origin.xy, origin.zw, near), page), stepX, stepY).a * (ring == 0 ? 1.0 : 0.36));
       }
     }
-    vec3 gold = vec3(1.0, 0.62, 0.16) * (0.95 + 0.25 * sin(seconds * 4.0 + details.w * 9.0));
+    // Golden, or in the color of the figure when it has one
+    vec3 gold = (color.r >= 0.0 ? toLinear(color.rgb) : vec3(1.0, 0.62, 0.16)) * (0.95 + 0.25 * sin(seconds * 4.0 + details.w * 9.0));
     outline = vec4(gold * around * 1.1, around * 0.85) * color.a;
   }
   if (alpha < 0.004) {
@@ -139,7 +140,7 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
     return layer == 3 ? vec4(toScreen(outline.rgb), outline.a) : outline;
   }
   vec3 base = toLinear(texel.rgb / alpha);
-  if (color.r >= 0.0) base *= toLinear(color.rgb);
+  if (color.r >= 0.0 && (flags & 8) == 0) base *= toLinear(color.rgb);
   float visible = color.a;
   vec3 edgeGlow = vec3(0.0);
   if ((flags & 32) != 0) {
@@ -175,16 +176,16 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
       float shine = pow(max(dot(normal, normalize(aim + vec3(0.0, 0.0, 1.0))), 0.0), 26.0);
       float sky = 0.62 + 0.62 * max(dot(normal, normalize(vec3(-0.4, -0.75, 0.5))), 0.0);
       float rim = pow(1.0 - normal.z, 2.5) * max(facing + 0.25, 0.0);
-      result = base * (ambient.rgb * sky * 1.35 + light * diffuse * 1.15) + light * (0.12 * shine + 0.3 * rim);
+      result = base * (ambient.rgb * sky * 1.8 + light * diffuse * 1.15) + light * (0.12 * shine + 0.3 * rim);
       if (kinds.x == 12) result *= pow(1.0 - textureLod(shadowMap, screen, 0.0).r, 1.8);
     }
-    result += base * glow * 2.6;
+    result += base * glow * 1.9;
     if ((flags & 2) != 0) {
       float tongue = cloth(vec2(share.x * 0.35 + details.w, share.y * 0.4 + seconds * 0.55)).r;
       result = mix(result, vec3(1.9, 0.5, 0.07) * (0.12 + 1.3 * grey(result) + 0.55 * tongue), 0.22 + 0.4 * smoothstep(0.4, 0.75, tongue) * (0.35 + 0.65 * share.y));
     }
     if ((flags & 4) != 0) result = mix(result, vec3(0.32, 0.72, 1.15) * (grey(result) * 1.5 + 0.09), 0.6) + vec3(0.1, 0.24, 0.36) * pow(1.0 - normal.z, 2.0);
-    if ((flags & 1) != 0) result = mix(result, vec3(1.35, 1.25, 1.15) * (0.72 + 0.5 * normal.z), 0.7);
+    if ((flags & 1) != 0) result = mix(result, vec3(0.92, 0.8, 0.66) * (0.25 + 0.6 * normal.z) + result * 0.7, 0.5);
   }
   result += edgeGlow;
   vec4 body = vec4(result * alpha * visible, alpha * visible);
@@ -464,7 +465,7 @@ vec4 patchOnGround() {
     float rim = smoothstep(0.5, 0.86, edge) * body;
     float beat = 0.8 + 0.2 * sin(seconds * 11.0 + details.w * 50.0);
     float heat = (0.2 + 0.75 * veins * quick.g + 0.7 * rim) * body * beat;
-    return vec4(mix(tone, vec3(1.0, 0.75, 0.3), heat * 0.45) * heat * 1.25, body * 0.5) * color.a;
+    return vec4(mix(tone, vec3(1.0, 0.75, 0.3), heat * 0.45) * (heat * 1.35 + body * 0.1), body * 0.36) * color.a;
   }
   if (style == 1) {
     float sector = 6.2831853 / 11.0;
@@ -513,12 +514,14 @@ vec4 patchOnGround() {
 vec4 flame() {
   float up = 0.5 - local.y / halfSize.y * 0.5;
   float seed = details.w;
-  float sway = (cloth(vec2(seed, up * 0.1 - seconds * 0.3)).r - 0.5) * 1.3 * up;
-  float side = local.x / halfSize.x + sway;
-  float room = 0.8 * pow(max(1.0 - up, 0.0), 0.55) * smoothstep(-0.12, 0.16, up);
+  float tall = halfSize.y / halfSize.x;
+  float sway = (cloth(vec2(seed, up * 0.16 - seconds * 0.34)).r - 0.5) * 1.5 * up;
+  float lick = (cloth(vec2(local.x / 190.0 + seed, up * tall * 0.11 - seconds * 0.55)).b - 0.5) * 1.6 * up;
+  float side = local.x / halfSize.x + sway + lick;
+  float room = 0.86 * pow(max(1.0 - up, 0.0), 0.62) * smoothstep(-0.16, 0.2, up);
   float body = 1.0 - abs(side) / max(room, 0.001);
-  float tongues = cloth(vec2(side * 0.1 + seed, up * 0.17 - seconds * 0.62)).g;
-  float heat = clamp(body * 1.05 + tongues * 1.3 - 0.72 - up * 0.42, 0.0, 1.0) * smoothstep(0.0, 0.25, body);
+  float tongues = cloth(vec2(side * 0.16 + seed * 3.0, up * tall * 0.13 - seconds * 0.8)).b;
+  float heat = clamp(body * 0.95 + tongues * 2.1 - 1.12 - up * 0.32, 0.0, 1.0) * smoothstep(0.0, 0.3, body);
   vec3 tone = toLinear(color.rgb);
   vec3 value = mix(tone * 0.9, tone + vec3(0.55, 0.42, 0.12), smoothstep(0.25, 0.75, heat));
   float power = smoothstep(0.02, 0.45, heat);
@@ -782,7 +785,7 @@ void main() {
   float sky = 0.5 + 0.62 * max(dot(normal, normalize(vec3(-0.45, -0.6, 0.75))), 0.0);
   vec3 viewed = normalize(vec3(0.0, 0.55, 1.0));
   float shine = pow(max(dot(normal, normalize(aim + viewed)), 0.0), 34.0) * slope.b * slope.b;
-  vec3 result = albedo * (ambient.rgb * sky * (1.0 - 0.85 * shadow) + light * diffuse * (1.0 - shadow));
+  vec3 result = albedo * (ambient.rgb * sky * 0.74 * (1.0 - 0.85 * shadow) + light * diffuse * (1.0 - shadow));
   result += light * shine * 0.42 * (1.0 - shadow);
   float beat = 0.72 + 0.5 * texture(noiseMap, (wide + spot) / 700.0 + vec2(seconds * 0.02, seconds * 0.035)).r;
   result += toLinear(base.rgb) * base.a * 2.5 * beat * (1.0 - 0.6 * shadow);

@@ -54,7 +54,7 @@ const QUEUE_LENGTH: u64 = 7
 
 fn queue_place(number: u64) -> (f32, f32) {
     let step = number.to_f32()
-    (396.0 - step * 33.0, 262.0 + std.f32.sin(step * 1.3) * 5.0 + step * 2.0)
+    (384.0 - step * 33.0, 262.0 + std.f32.sin(step * 1.3) * 5.0 + step * 2.0)
 }
 
 fn World.draw_lobby(mut world: World) {
@@ -103,8 +103,8 @@ fn World.draw_lobby(mut world: World) {
     if moment < 3.6 {
         let (x, y) = queue_place(turn % QUEUE_LENGTH)
         let alpha = std.f32.min(std.f32.min(moment * 5.0, (3.6 - moment) * 3.0), 1.0)
-        world.drawing.panel(x + 20.0, y - 66.0, 212.0, 26.0, PANEL_PAPER, 0, alpha)
-        world.drawing.text_within(GOSSIP[turn % GOSSIP.len()], x + 20.0, y - 65.5, 13.5, ALIGN_CENTER, 194.0, 0x2a2030, alpha)
+        world.drawing.panel(x + 20.0, y + 22.0, 212.0, 26.0, PANEL_PAPER, 0, alpha)
+        world.drawing.text_within(GOSSIP[turn % GOSSIP.len()], x + 20.0, y + 22.5, 13.5, ALIGN_CENTER, 194.0, 0x2a2030, alpha)
     }
     world.draw_top_bar()
 }
@@ -129,9 +129,11 @@ fn World.draw_plate(mut world: World, index: u64, near: bool) {
     world.drawing.icon(building_icon(index).to_u32(), building.x - width * 0.5 + 16.0, y, if near { 29.0 } else { 22.0 }, 1.0)
     world.drawing.heading(building.name, building.x + 13.0, y + 0.5, if near { 18.0 } else { 15.0 }, ALIGN_CENTER, width - 38.0, if near { 0xfff2d8 } else { HUD_TEXT }, 1.0)
     if !near { return }
-    let line = if building.y > 300.0 { building.y - 96.0 } else { y + 32.0 }
-    world.drawing.panel(building.x, line, 236.0, 26.0, PANEL_TOOLTIP, building.color, 1.0)
-    world.drawing.text_within(building.about, building.x, line + 0.5, 13.5, ALIGN_CENTER, 220.0, HUD_TEXT, 1.0)
+    world.drawing.panel(480.0, 512.0, 344.0, 42.0, PANEL_TOOLTIP, building.color, 1.0)
+    world.drawing.icon(building_icon(index).to_u32(), 332.0, 512.0, 32.0, 1.0)
+    world.drawing.text_within(building.about, 356.0, 512.5, 15.0, ALIGN_LEFT, 214.0, HUD_TEXT, 1.0)
+    world.drawing.panel(612.0, 512.0, 58.0, 24.0, PANEL_BUTTON_CHOSEN, 0, 1.0)
+    world.drawing.text("Enter", 612.0, 512.5, 14.0, ALIGN_CENTER, 0xfff2d8, 1.0)
 }
 
 fn World.draw_plaza_item(mut world: World, kind: u64, index: u64, near: u64) {
@@ -184,7 +186,7 @@ fn World.draw_logo(mut world: World, y: f32) {
 
 /// Rivals that wait in the dark around the start menu: figure, place, scale and direction.
 @derive(Copy) struct Lurker { figure: u32, x: f32, y: f32, scale: f32, face: u32 }
-const LURKERS: [Lurker; 13] = [
+const LURKERS: [Lurker; 12] = [
     Lurker { figure: 14, x: 60.0, y: 214.0, scale: 1.7, face: 7 },
     Lurker { figure: 10, x: 716.0, y: 236.0, scale: 1.5, face: 1 },
     Lurker { figure: 17, x: 916.0, y: 262.0, scale: 1.8, face: 1 },
@@ -197,12 +199,11 @@ const LURKERS: [Lurker; 13] = [
     Lurker { figure: 10, x: 764.0, y: 520.0, scale: 2.4, face: 1 },
     Lurker { figure: 11, x: 96.0, y: 528.0, scale: 2.4, face: 7 },
     Lurker { figure: 16, x: 960.0, y: 548.0, scale: 2.0, face: 2 },
-    Lurker { figure: 14, x: 290.0, y: 556.0, scale: 2.4, face: 0 },
 ]
 
 fn World.draw_title(mut world: World) {
     world.stage.lamps = 0
-    world.drawing.ground(6, 480.0 + world.blink * 0.0, 640.0, 0.1, world.blink, 0x7f8cf0)
+    world.drawing.ground(6, 1700.0, 900.0, 0.055, world.blink, 0x7f8cf0)
     world.lamp(206.0, 400.0, 330.0, 2.4, true, 0xffb868)
     world.lamp(240.0, 372.0, 110.0, 1.3, true, 0xffe0a8)
     world.lamp(480.0, 90.0, 330.0, 0.7, true, 0xff6a38)

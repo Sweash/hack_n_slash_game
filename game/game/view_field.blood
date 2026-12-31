@@ -31,6 +31,8 @@ pub struct Stage {
     pub camera_x: f32 = 0.0
     pub camera_y: f32 = 0.0
     pub lamps: u64 = 0
+    /// Factor for bright effects, lower when many happen at once.
+    pub calm: f32 = 1.0
     pub rows: Vec<u64> = []
     pub chain: Vec<u64> = []
     pub items: Vec<u64> = []
@@ -48,12 +50,12 @@ pub struct Stage {
 /// Ambient light, its color and the color of the lantern of a place.
 @derive(Copy) struct Mood { ambient: f32, tint: u32, lantern: u32 }
 const MOODS: [Mood; 7] = [
-    Mood { ambient: 0.4, tint: 0xb9b2ee, lantern: 0xffc98a },
-    Mood { ambient: 0.4, tint: 0x9cc4ff, lantern: 0xffd3a0 },
-    Mood { ambient: 0.4, tint: 0xf0aa9c, lantern: 0xffc58a },
-    Mood { ambient: 0.4, tint: 0xd8cba8, lantern: 0xffcf8f },
-    Mood { ambient: 0.4, tint: 0xd9b7b0, lantern: 0xffcd90 },
-    Mood { ambient: 0.4, tint: 0xb79af0, lantern: 0xffc39a },
+    Mood { ambient: 0.27, tint: 0xb9b2ee, lantern: 0xffc98a },
+    Mood { ambient: 0.27, tint: 0x9cc4ff, lantern: 0xffd3a0 },
+    Mood { ambient: 0.27, tint: 0xf0aa9c, lantern: 0xffc58a },
+    Mood { ambient: 0.27, tint: 0xd8cba8, lantern: 0xffcf8f },
+    Mood { ambient: 0.27, tint: 0xd9b7b0, lantern: 0xffcd90 },
+    Mood { ambient: 0.27, tint: 0xb79af0, lantern: 0xffc39a },
     Mood { ambient: 0.3, tint: 0x8f9cf0, lantern: 0xffc27a },
 ]
 
@@ -152,7 +154,7 @@ fn World.light_field(mut world: World, shift_x: f32, shift_y: f32, props: Vec<Pr
     let hero_y = world.hero_y + shift_y
     let mood = MOODS[world.place()]
     let hurt = world.hurt_left > HURT_SECONDS - 0.2
-    world.lamp(hero_x + 4.0, hero_y - 6.0, 330.0, 1.35 + world.level_glow * 1.2, true, if hurt { 0xff6a50 } else { mood.lantern })
+    world.lamp(hero_x + 4.0, hero_y - 6.0, 390.0, 1.6 + world.level_glow * 1.2, true, if hurt { 0xff6a50 } else { mood.lantern })
     world.lamp(hero_x, hero_y, 120.0, 0.8, false, 0xfff0d8)
     world.stage.boss = NOBODY
     for index in 0..world.enemies.len() {
@@ -517,5 +519,5 @@ fn World.draw_hero(mut world: World, shift_x: f32, shift_y: f32) {
     let y = world.hero_y + shift_y + 14.0
     let frame = if world.moving { world.walk_phase.to_u32() % 8 } else { 0 }
     let flags: u32 = if world.hurt_left > HURT_SECONDS - 0.12 { MODEL_FLASH } else { 0 }
-    world.drawing.model(hero_figure(world.progress.hero, world.pawned).to_u32(), x, y, 1.12, world.aim.to_u32(), frame, flags, 1.0)
+    world.drawing.model_tinted(hero_figure(world.progress.hero, world.pawned).to_u32(), x, y, 1.24, world.aim.to_u32(), frame, flags + MODEL_ELITE, 0xbfe6ff, 1.0)
 }

@@ -276,7 +276,7 @@ Surface boilerRoom(vec2 point) {
     steel = mix(steel, mix(vec3(0.03, 0.018, 0.014), vec3(0.85, 0.24, 0.04), heat * 0.7), opening);
     surface.height -= 2.6 * opening;
     surface.gloss *= 1.0 - opening;
-    surface.glow = opening * heat * 0.75;
+    surface.glow = opening * heat * 0.4;
   } else {
     // Riveted patches
     vec2 patch_ = abs(local) - vec2(26.0, 18.0);
@@ -305,7 +305,7 @@ Surface boilerRoom(vec2 point) {
   float around = (1.0 - smoothstep(0.0, 0.045, path)) * torn;
   surface.color = mix(surface.color * (1.0 - 0.65 * around), vec3(1.0, 0.34, 0.06), crack);
   surface.height -= 2.2 * crack;
-  surface.glow = max(surface.glow, crack + 0.1 * around * around);
+  surface.glow = max(surface.glow, 0.5 * crack + 0.07 * around * around);
   surface.gloss *= 1.0 - around;
   surface.color *= 0.68 + 0.5 * fractal(point * 0.012, 4, 35);
   return surface;
@@ -426,8 +426,8 @@ Surface ritual(vec2 point) {
   surface.color *= 1.0 - 0.72 * groove;
   surface.height -= 1.6 * groove;
   float awake = smoothstep(0.5, 0.68, fractal(point * 0.0065 + 6.0, 3, 15));
-  surface.glow = 0.62 * groove * awake;
-  surface.color = mix(surface.color, vec3(0.75, 0.16, 0.32), groove * awake);
+  surface.glow = 0.24 * groove * awake;
+  surface.color = mix(surface.color, vec3(0.36, 0.2, 0.62), groove * awake);
   float split = cracks(point, 88.0, 1.9, 0.52, 16);
   surface.color *= 1.0 - 0.65 * split;
   surface.height -= 1.5 * split;
@@ -441,41 +441,62 @@ Surface ritual(vec2 point) {
   return surface;
 }
 
+// Night plaza: small wet cobbles, rings of stones around the fountain, slabs on the paths
 Surface lobby(vec2 point) {
   Surface surface;
-  float size = 72.0;
-  vec2 grid = turned(point, 0.7854) / size;
-  ivec2 tile = ivec2(floor(grid));
-  vec2 local = (fract(grid) - 0.5) * size;
-  bool dark = ((tile.x + tile.y) & 1) == 0;
-  float edge = size * 0.5 - max(abs(local.x), abs(local.y));
-  vec2 shifted = point + 90.0 * random2(tile, 2);
-  vec2 bent = shifted + 26.0 * (vec2(fractal(shifted * 0.02, 4, 11), fractal(shifted * 0.02, 4, 12)) - 0.5);
-  float cloud = fractal(bent * 0.022, 5, 13);
-  float vein = veins(bent * 0.012, 0.022, 14) + 0.5 * veins(bent * 0.03 + 5.0, 0.02, 15);
-  vec3 pale = mix(vec3(0.33, 0.29, 0.27), vec3(0.5, 0.455, 0.41), cloud) - vec3(0.12, 0.13, 0.13) * vein;
-  vec3 deep = mix(vec3(0.075, 0.062, 0.085), vec3(0.16, 0.13, 0.17), cloud) + vec3(0.27, 0.21, 0.17) * vein * 0.65;
-  surface.color = (dark ? deep : pale) * (0.85 + 0.28 * random1(tile, 5));
-  surface.height = 1.6 * smoothstep(0.0, 1.6, edge) + 0.06 * cloud;
-  surface.gloss = 0.95;
-  // Brass inlay in the corners
-  float corner = abs(local.x) + abs(local.y);
-  float inlay = smoothstep(size - 15.0, size - 14.2, corner);
-  float rim = 1.0 - smoothstep(0.5, 1.2, abs(corner - size + 14.5));
-  vec3 brass = vec3(0.52, 0.36, 0.15) * (0.75 + 0.4 * noise(point * 0.4, 16));
-  surface.color = mix(surface.color, brass, max(rim, inlay * 0.0));
-  surface.color = mix(surface.color, vec3(0.27, 0.06, 0.075) * (0.8 + 0.5 * cloud), inlay * (1.0 - rim));
-  float seam = 1.0 - smoothstep(0.25, 0.9, edge);
-  surface.color *= 1.0 - 0.75 * seam;
-  float wear = fractal(point * 0.017, 5, 17);
-  surface.gloss *= 0.3 + 0.7 * smoothstep(0.35, 0.6, wear);
-  surface.color *= 0.68 + 0.48 * wear;
-  float split = cracks(point, 105.0, 1.3, 0.4, 18);
+  vec2 middle = point - vec2(480.0, 300.0);
+  vec2 oval = middle * vec2(1.0, 1.18);
+  float radius = length(oval);
+  float rough = (noise(point * 0.11, 12) - 0.5) * 2.0;
+  float cloud = fractal(point * 0.05, 5, 13);
+  float edge;
+  ivec2 stone;
+  vec2 inside = vec2(0.0);
+  float warm = 0.0;
+  bool path = radius >= 150.0 && (abs(middle.x) < 46.0 && middle.y < 0.0 || abs(point.y - 236.0) < 27.0);
+  if (radius < 150.0) {
+    float band = floor(radius / 15.0);
+    float count = max(floor(band * 4.4), 5.0);
+    float turn = (atan(oval.y, oval.x) / 6.2831853 + 0.5) * count + random1(ivec2(int(band), 4), 5);
+    stone = ivec2(int(band) + 700, int(mod(floor(turn), count)));
+    float across = fract(radius / 15.0) * 15.0;
+    float along = fract(turn) * 6.2831853 * (band + 0.5) * 15.0 / count;
+    float wide = 6.2831853 * (band + 0.5) * 15.0 / count;
+    edge = min(min(across, 15.0 - across), min(along, wide - along)) + rough * 0.5;
+    warm = mod(band, 4.0) == 1.0 ? 1.0 : 0.2;
+  } else if (path) {
+    vec2 slab = vec2(46.0, 27.0);
+    vec2 grid = vec2(point.x / slab.x + 0.5 * mod(floor(point.y / slab.y), 2.0), point.y / slab.y);
+    stone = ivec2(floor(grid)) + 300;
+    inside = fract(grid) - 0.5;
+    vec2 room = (0.5 - abs(inside)) * slab;
+    edge = min(room.x, room.y) + rough * 0.7;
+    float border = 27.0 - abs(point.y - 236.0);
+    if (abs(middle.x) < 46.0 && middle.y < 0.0) border = max(border, 46.0 - abs(middle.x));
+    edge = min(edge, border);
+    warm = 0.55;
+  } else {
+    edge = joints(point / vec2(23.0, 18.0), stone, inside) * 20.0 + rough * 0.4;
+  }
+  float tone = 0.7 + 0.55 * random1(stone, 6);
+  surface.color = mix(vec3(0.17, 0.175, 0.225), vec3(0.33, 0.325, 0.37), cloud) * tone;
+  surface.color = mix(surface.color, surface.color * vec3(1.3, 1.08, 0.86), warm);
+  float body = smoothstep(0.6, 3.4, edge);
+  surface.height = 2.6 * smoothstep(0.0, 5.5, edge) + 0.5 * cloud + 1.6 * dot(inside, random2(stone, 7) - 0.5);
+  surface.color *= 0.3 + 0.7 * body;
+  float moss = (1.0 - smoothstep(0.8, 3.2, edge)) * smoothstep(0.5, 0.66, fractal(point * 0.012 + 4.0, 4, 17));
+  surface.color = mix(surface.color, vec3(0.1, 0.15, 0.085), 0.75 * moss);
+  // Puddles after the rain
+  float puddle = smoothstep(0.6, 0.63, fractal(point * 0.0105 + 9.0, 4, 18) - 0.02 * body);
+  surface.color *= 1.0 - 0.42 * puddle;
+  surface.height = mix(surface.height, 2.0, puddle * 0.9);
+  surface.gloss = mix(0.32 + 0.3 * cloud, 1.0, puddle) * (0.4 + 0.6 * body);
+  float split = cracks(point, 105.0, 1.3, 0.35, 19);
   surface.color *= 1.0 - 0.5 * split;
   surface.height -= 1.0 * split;
-  surface.gloss *= 1.0 - split;
+  surface.color *= 0.74 + 0.45 * fractal(point * 0.008, 4, 20);
   surface.glow = 0.0;
-  papers(surface, point, 260.0, 0.16, vec3(0.55, 0.5, 0.4), 91);
+  papers(surface, point, 190.0, 0.22, vec3(0.5, 0.46, 0.38), 91);
   return surface;
 }
 
