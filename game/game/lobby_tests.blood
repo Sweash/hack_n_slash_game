@@ -101,7 +101,9 @@ test "every page of the guide has a title and fits on the paper" {
             let height: u64 = 0
             for paragraph in world.guide_text(tab, index) { for sentence in sentences(paragraph) { height += wrap(sentence, GUIDE_LETTERS).len() * 25 + 8 } }
             assert height > 0
-            assert height <= (if guide_chips(tab, index).len() > 0 { 215 } else { 300 })
+            // Chips and the formula follow below the text, the paper ends at 474.
+            let below = (guide_chips(tab, index).len() + 1) / 2 * 42 + (if guide_formula(tab, index).len() > 0 { 22 } else { 0 })
+            assert 166 + height + (if below > 0 { 14 + below } else { 0 }) <= 474
         }
     }
 }

@@ -393,7 +393,7 @@ fn World.draw_guide(mut world: World) {
             for sentence in sentences(paragraph) {
                 world.drawing.circle(299.0, y, 3.4, STAMP_RED, 1.0)
                 for line in wrap(sentence, GUIDE_LETTERS) {
-                    world.drawing.text_within(line, 312.0, y, 18.5, ALIGN_LEFT, 372.0, INK, 1.0)
+                    world.drawing.text_within(line, 312.0, y, 18.5, ALIGN_LEFT, 366.0, INK, 1.0)
                     y += 25.0
                 }
                 y += 8.0

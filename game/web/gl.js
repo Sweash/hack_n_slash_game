@@ -347,7 +347,7 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
       gl.uniform4fv(spots.ambient, scene.ambient)
       gl.uniform1f(spots.seconds, seconds)
       // Glowing cracks of the boiler room stay darker than any warning.
-      gl.uniform1f(spots.embers, place === 2 ? 1.15 : 2.5)
+      gl.uniform1f(spots.embers, place === 2 ? 0.95 : 2.5)
       gl.uniform2f(spots.mapSize, ground.width, ground.height)
       gl.uniform2f(spots.wrapped, wrapAround(cameraX - 480, ground.width), wrapAround(cameraY - 270, ground.height))
       // 1900 * 4096: both patterns of the large variation repeat only there

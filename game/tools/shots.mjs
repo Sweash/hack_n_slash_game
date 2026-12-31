@@ -25,6 +25,10 @@ for (let boss = 1; boss <= 4; boss += 1) {
   for (let moment = 0; moment < 3; moment += 1) wishes[`boss${boss}-${moment}`] = { minute: 10, place: boss - 1, boss, steps: 200 + moment * 420, search: 260, seek: 20, seed: boss }
 }
 
+// Moments after a boss was called, and a chest that was just opened
+for (const [moment, steps] of [20, 150, 210, 270].entries()) wishes[`arrival-${moment}`] = { minute: 10, place: 3, boss: 4, steps, seed: 4 }
+wishes['opened-chest'] = { minute: 3, place: 0, steps: 60, search: 9000, figure: 54, seed: 57 }
+
 const asked = (process.argv[2] ?? 'title,lobby,minute10').split(',')
 for (const [name, figure] of Object.entries({ altar: 50, pylon: 51, ritual: 52, chest: 53, trial: 49 })) wishes[`site-${name}`] = { minute: 3, place: figure % 4, steps: 60, search: 9000, figure, seed: name.length + figure }
 const names = Object.keys(wishes).filter((name) => asked.includes('all') || asked.some((part) => name.includes(part)))
@@ -39,7 +43,8 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width, height: Math.round((width * 9) / 16) } })
 page.on('console', (message) => message.text().includes('ReadPixels') || console.log(`page: ${message.text()}`))
 page.on('pageerror', (error) => console.log(`page error: ${error.message}`))
-await page.addInitScript(() => localStorage.setItem('overdue-quality', 'high'))
+// The variable QUALITY sets another level: low, medium or high.
+await page.addInitScript((level) => localStorage.setItem('overdue-quality', level), process.env.QUALITY ?? 'high')
 await page.goto(`file://${join(root, 'dist', 'shots.html')}`)
 await page.waitForFunction(() => window.shotsReady || !document.querySelector('#error').hidden, null, { timeout: 90000 })
 const failure = await page.evaluate(() => (document.querySelector('#error').hidden ? '' : document.querySelector('#error').textContent))

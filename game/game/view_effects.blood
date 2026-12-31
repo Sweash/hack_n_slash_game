@@ -215,7 +215,10 @@ fn World.draw_bosses_through(mut world: World, shift_x: f32, shift_y: f32) {
     for index in world.stage.bosses {
         let boss = world.enemies[index]
         let before: u64 = 0
-        for enemy in world.enemies { if enemy.y > boss.y + 14.0 && enemy.y < boss.y + 75.0 && std.f32.abs(enemy.x - boss.x) < 55.0 { before += 1 } }
+        for other in 0..world.enemies.len() {
+            let below = world.enemies[other].y - boss.y
+            if below > 14.0 && below < 75.0 && std.f32.abs(world.enemies[other].x - boss.x) < 55.0 { before += 1 }
+        }
         if before > 2 { world.draw_rival(index, shift_x, shift_y, std.f32.min(0.3 + 0.06 * before.to_f32(), 0.75)) }
     }
 }

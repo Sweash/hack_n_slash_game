@@ -3,6 +3,7 @@ namespace game
 
 const HUD_TEXT: u32 = 0xf6eedf
 const HUD_SOFT: u32 = 0xc4b6c6
+const BOSS_CARD_SECONDS: f32 = 2.2
 
 fn World.draw_bars(mut world: World) {
     world.draw_alarm()
@@ -184,6 +185,18 @@ fn World.draw_messages(mut world: World) {
             world.drawing.heading(event.name, 488.0, 118.0, 22.0, ALIGN_CENTER, 240.0, 0xffead0, 1.0)
             world.drawing.bar(488.0, 136.0, 220.0, 6.0, world.event_warning / EVENT_SECONDS, 0xffb040, 1.0)
         }
+    } else if world.blink - world.stage.boss_called < BOSS_CARD_SECONDS && world.stage.boss < world.enemies.len() {
+        // The name of a new boss, pressed into wax.
+        let since = world.blink - world.stage.boss_called
+        let grow = std.f32.min(since * 6.0, 1.0)
+        let alpha = std.f32.min((BOSS_CARD_SECONDS - since) * 3.0, 1.0)
+        let boss = world.enemies[world.stage.boss]
+        world.drawing.glow(480.0, 130.0, 240.0 * grow, boss_color(boss.kind), 0.16 * alpha)
+        world.drawing.panel(480.0, 130.0, 400.0 * grow, 58.0, PANEL_BANNER, 0, alpha)
+        if grow >= 1.0 {
+            world.drawing.icon(145, 324.0, 130.0, 50.0 + 16.0 * std.f32.max(1.0 - since * 2.0, 0.0), alpha)
+            world.drawing.heading(ENEMIES[boss.kind].name, 500.0, 131.0, 32.0, ALIGN_CENTER, 280.0, 0xffead0, alpha)
+        }
     } else if world.notice_left > 0.0 && world.case_news_left <= 0.5 {
         let alpha = std.f32.min(world.notice_left, 1.0)
         world.drawing.panel(480.0, 114.0, 380.0, 30.0, PANEL_GLASS, 0xb08a48, 0.95 * alpha)
@@ -216,10 +229,11 @@ fn World.draw_arrows(mut world: World) {
 }
 
 fn World.draw_arrow(mut world: World, away_x: f32, away_y: f32, icon: u32, color: u32, radius: f32) {
-    if std.f32.abs(away_x) < 460.0 && std.f32.abs(away_y) < 250.0 { return }
-    let scale = std.f32.min(430.0 / std.f32.max(std.f32.abs(away_x), 1.0), 172.0 / std.f32.max(std.f32.abs(away_y), 1.0))
+    // A boss behind the bars at the top counts as out of view.
+    if std.f32.abs(away_x) < 460.0 && away_y < 250.0 && away_y > (if radius > 20.0 { -200.0 } else { -250.0 }) { return }
+    let scale = std.f32.min(430.0 / std.f32.max(std.f32.abs(away_x), 1.0), 156.0 / std.f32.max(std.f32.abs(away_y), 1.0))
     let x = 480.0 + away_x * scale
-    let y = 282.0 + away_y * scale
+    let y = 300.0 + away_y * scale
     let angle = std.f32.atan2(away_y, away_x)
     let push = radius + 8.0 + std.f32.sin(world.blink * 5.0) * 2.5
     world.drawing.glow(x, y, radius * 2.5, color, 0.4)

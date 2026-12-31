@@ -48,13 +48,14 @@ blood check && blood lint && blood test
 node tools/build.mjs
 node tools/smoke.mjs
 node tools/menus.mjs forms,gear heavy
+node tools/shots.mjs boss3-1,arrival 1600
 node tools/sounds.mjs
 node tools/balance.mjs 6
 node tools/balance.mjs 6 auto 12 '' arena
 node tools/balance.mjs 6 veteran
 ```
 
-`menus.mjs` takes pictures of menus into `dist/menus`, all of them without a name. `heavy` shows extreme numbers, `empty` a new player. `balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. For late parts of a run in the browser, add `#tempo=20` to the address.
+`menus.mjs` takes pictures of menus into `dist/menus`, all of them without a name. `heavy` shows extreme numbers, `empty` a new player. `shots.mjs` plays the real game to a moment and takes a picture into `dist/shots`, `QUALITY=low` shows the lowest level. `balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. For late parts of a run in the browser, add `#tempo=20` to the address.
 
 ## Structure
 

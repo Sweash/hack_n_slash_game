@@ -10,10 +10,8 @@ Blood simulates and describes, the host draws with WebGL 2. The game writes one 
 | 1 | circle | radius | | |
 | 2 | text | size | align 0 left, 1 center, 2 right (add 10 for the heading font) | greatest width, 0 = none. The font shrinks to fit |
 | 3 | ring | radius | thickness | |
-| 4 | sprite (old, removed at the end) | size | number | angle |
 | 5 | glow, additive | radius | | |
-| 6 | cone, additive | radius | opening | direction |
-| 7 | model from the atlas, x and y are the point on the ground | scale | figure number | direction + 8 * frame + 1024 * flags |
+| 7 | model from the atlas, x and y are the point on the ground | scale | figure number | direction + 8 * frame + 1024 * flags + 65536 * shape. Shape is the height in 64ths of the usual one (0 = usual), the width answers |
 | 8 | icon | size | icon number | angle |
 | 9 | light, only affects ground and models | radius | strength | 0 steady, 1 flickers |
 | 10 | layer: following entries belong to layer a | 0 ground, 1 lit world, 2 effects without light, 3 interface | | |
@@ -26,17 +24,30 @@ Blood simulates and describes, the host draws with WebGL 2. The game writes one 
 | 17 | arc slash, additive, bright front edge | radius | opening | direction |
 | 18 | shockwave, bends and brightens the picture | radius | thickness | strength |
 | 19 | bar | width | height | share 0 to 1 |
-| 20 | danger, warning of an attack | radius or length | half thickness of a line, half opening of a sector | angle. `color` is form * 1024 + share in thousandths, form 0 circle, 1 line, 2 sector |
+| 20 | danger, warning of an attack | radius or length | half thickness of a line, half opening of a sector | angle. `color` is form * 1024 + share in thousandths, form 0 circle, 1 line, 2 sector, 4 more for the outline alone |
 | 21 | patch, flat effect | radius | style + share * 0.99: 0 fire, 1 web, 2 frost, 3 ring with progress, 4 spikes | seed |
 | 22 | flame, x and y are its foot | height | width | seed |
 | 23 | lightning with branches | length | width | angle |
-| 24 | printed tape | length | half thickness in whole pixels + rolled out share * 0.99 | angle |
+| 24 | paper tape with red print | length | half thickness in whole pixels + rolled out share * 0.99 | angle |
 
 Direction: 0 looks down (south), then clockwise as seen on the screen: 1 south west, 2 west, 3 north west, 4 north, 5 north east, 6 east, 7 south east. Frames 0 to 7 are the walk cycle, 8 to 11 an attack where a figure has one. Flags: 1 white flash, 2 burning tint, 4 slowed tint, 8 golden outline (elite), 16 unlit (portrait in the interface), 32 dissolve (alpha is the remaining share).
+
+A figure taller than 100 logical pixels with the outline flag gets a thicker outline and an edge light in its color: that is how bosses stand out.
 
 Models are drawn in the order of the list. The game sorts by y. Every model gets a soft contact shadow, lights add real shading through the normal map.
 
 Panel styles: 0 dark glass, 1 parchment card, 2 selected parchment card (gold edge), 3 metal frame (window), 4 button, 5 selected button, 6 disabled button, 7 slot (inset), 8 selected slot, 9 tooltip, 10 banner of red wax, 11 tab, 12 selected tab. `color` tints the edge or the accent (0 = default of the style).
+
+## Reading a fight
+
+These rules keep a crowd of a thousand readable:
+
+- Crimson on a darkened floor with a pale inner line is a danger, and only a danger. Shots of rivals are a crimson ring around a dark disc with a short tail. Own effects are gold, blue, violet or green, tape is pale paper. No boss and no place in the field uses crimson.
+- Areas lie in layer 0 below the figures (`draw_mark_low`). Above the figures there are only thin lines, bolts, short sparks and the outlines of dangers (`DANGER_BARE`), which also go above the bars of the interface.
+- Additive shapes in the world also cover a part of what lies below, so many of them reach a limit. Lamps and figures are compressed the same way.
+- A hit makes a figure brighter in its own colors and squashes it. At most two flashes per field of 64 pixels, and in a storm of hits rivals take turns (`may_flash`).
+- One plain damage number per field, critical ones are larger and counted apart.
+- A boss has an outline, a floor ring with exactly its hit radius, a skull above it, shimmers through a crowd in front of it, and gets an arrow when it is out of view.
 
 ## Atlas
 

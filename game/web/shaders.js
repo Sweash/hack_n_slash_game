@@ -55,7 +55,7 @@ vec3 toScreen(vec3 value) { return pow(max(value, 0.0), vec3(0.4545)); }
 vec3 lampLight(vec2 spot) {
   vec3 light = textureLod(lightColor, spot, 0.0).rgb;
   float peak = max(light.r, max(light.g, light.b));
-  return light / (1.0 + 0.66 * peak + 0.07 * peak * peak);
+  return light / (1.0 + 0.66 * peak + 0.045 * peak * peak);
 }
 // Direction to the light in screen coordinates (y down) with height.
 vec3 aimOfLight(vec4 aim) {
@@ -196,7 +196,7 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
     if ((flags & 4) != 0) result = mix(result, vec3(0.2, 0.5, 1.0) * (grey(result) * 1.1 + 0.04), 0.4) + vec3(0.05, 0.16, 0.3) * brim;
     // Strong lamps never wash the colors out of a figure.
     float top = max(result.r, max(result.g, result.b));
-    result /= 1.0 + max(top - 0.45, 0.0) * 0.75;
+    result /= 1.0 + max(top - 0.5, 0.0) * 0.75;
     // Hit: brighter in its own colors with a warm edge, never plain white
     if ((flags & 1) != 0) result = min(result * 1.25 + base * 0.32, vec3(1.3)) + vec3(1.0, 0.72, 0.4) * brim * 0.9;
     // Bosses carry their color on the edge
