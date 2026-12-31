@@ -131,8 +131,8 @@ def pack(models):
         painted = bleed(normal, normal[:, :, :2].any(axis=2) & opaque)
         painted[~painted.any(axis=2)] = (128, 128, 0)
         color_path, normal_path = ASSETS / f'color-{page_number}.webp', ASSETS / f'normal-{page_number}.webp'
-        Image.fromarray(color, 'RGBA').save(color_path, quality=88, alpha_quality=90, method=5, exact=True)
-        Image.fromarray(painted, 'RGB').save(normal_path, quality=80, method=5)
+        Image.fromarray(color, 'RGBA').save(color_path, quality=80, alpha_quality=85, method=5, exact=True)
+        Image.fromarray(painted, 'RGB').save(normal_path, quality=55, method=5)
         total += color_path.stat().st_size + normal_path.stat().st_size
     for figure in figures.values():
         figure['rects'] = [[item['page'], item['x'], item['y'], item['width'], item['height'], *item['anchor']] for item in figure['rects']]
