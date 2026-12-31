@@ -89,6 +89,16 @@ pub fn table() -> Vec<Model> {
         Model { number: 92, name: "boss tower", build: boss_tower, width: 124.0, unit: 0.65, reach: 16.0 },
         Model { number: 93, name: "altar shrine", build: altar_shrine, width: 160.0, unit: 0.65, reach: 16.0 },
         Model { number: 94, name: "pylon court", build: pylon_court, width: 165.0, unit: 0.65, reach: 16.0 },
+        Model { number: 95, name: "ritual tent", build: ritual_tent, width: 165.0, unit: 0.65, reach: 16.0 },
+        Model { number: 96, name: "staff house", build: staff_house, width: 150.0, unit: 0.65, reach: 16.0 },
+        Model { number: 97, name: "tailor", build: tailor_shop, width: 150.0, unit: 0.65, reach: 16.0 },
+        Model { number: 98, name: "library", build: library_house, width: 165.0, unit: 0.65, reach: 16.0 },
+        Model { number: 100, name: "fountain", build: fountain, height: 110.0 },
+        Model { number: 101, name: "bare tree", build: bare_tree, height: 100.0 },
+        Model { number: 102, name: "bench", build: waiting_bench, height: 34.0 },
+        Model { number: 103, name: "notice board", build: notice_board, height: 62.0 },
+        Model { number: 104, name: "iron fence", build: iron_fence, height: 40.0 },
+        Model { number: 105, name: "brazier", build: brazier, height: 46.0 },
     ]
 }
 

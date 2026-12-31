@@ -46,7 +46,7 @@ World: x to the right, y up, z towards the viewer. The ground is y = 0, the orig
 
 ## Paints
 
-`scene.paint(Paint { .. })` returns a number. `color`, `other` (second color of the pattern), `pattern` (Plain, Folds, Stripes, Fur, Iron, Bone, Writing, Wood, Bands, Bricks, Hearts, Scales, Coins, Marble), `size` (length of the pattern in model units), `relief`, `gloss`, `metal`, `glow` (1 = shines, goes to the blue channel of the normal page), `opacity`. Helpers in `figures/kit.blood`.
+`scene.paint(Paint { .. })` returns a number. `color`, `other` (second color of the pattern), `pattern` (Plain, Folds, Stripes, Fur, Iron, Bone, Writing, Wood, Bands, Bricks, Hearts, Scales, Coins, Marble, Halo = glow from the middle to the border), `size` (length of the pattern in model units), `relief`, `gloss`, `metal`, `glow` (1 = shines, goes to the blue channel of the normal page), `opacity`, `fade` (ragged soft border for flat stains, share of the part). Helpers in `figures/kit.blood`.
 
 ## Poses
 

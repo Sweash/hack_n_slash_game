@@ -1,7 +1,7 @@
 /// Shapes and paints. A model fills a `Scene` with parts, the renderer reads them.
 namespace art
 
-@derive(Copy) pub enum Pattern { Plain, Folds, Stripes, Fur, Iron, Bone, Writing, Wood, Bands, Bricks, Hearts, Scales, Coins, Marble }
+@derive(Copy) pub enum Pattern { Plain, Folds, Stripes, Fur, Iron, Bone, Writing, Wood, Bands, Bricks, Hearts, Scales, Coins, Marble, Halo }
 
 /// `other` is the second color of the pattern, `size` its length in model units, `relief` its depth.
 pub struct Paint {
@@ -83,6 +83,7 @@ pub fn Scene.paint(mut scene: Scene, paint: Paint) -> u32 {
         .Scales => 11
         .Coins => 12
         .Marble => 13
+        .Halo => 14
     }
     scene.inks.push(Ink { color: linear(paint.color), other: second, pattern: pattern, size: paint.size, relief: paint.relief, gloss: paint.gloss, metal: paint.metal, glow: paint.glow, opacity: paint.opacity, fade: paint.fade })
     (scene.inks.len() - 1).to_u32()
