@@ -1,0 +1,433 @@
+/// Attacks of bosses, brutes and monks. Every attack is announced by a warning on the ground first.
+namespace game
+
+/// Shapes of warnings and zones.
+/// Circle: `size` is the radius.
+/// Line: starts at the place and runs along `angle` over `size`, `width` is half its thickness.
+/// Cone: opens by `width` to both sides of `angle`, `size` is its reach.
+/// Gap: a ring that will fly outward. The safe opening is `width` to both sides of `angle`.
+pub const SHAPE_WARN_CIRCLE: u64 = 0
+pub const SHAPE_WARN_LINE: u64 = 1
+pub const SHAPE_WARN_CONE: u64 = 2
+pub const SHAPE_WARN_GAP: u64 = 3
+
+/// What happens when the time of a warning is over.
+pub const EFFECT_DASH: u64 = 0
+pub const EFFECT_COINS: u64 = 1
+pub const EFFECT_BITE: u64 = 2
+pub const EFFECT_BEAM: u64 = 3
+pub const EFFECT_PAPER: u64 = 4
+pub const EFFECT_STAMP: u64 = 5
+pub const EFFECT_WEB: u64 = 6
+pub const EFFECT_STOMP: u64 = 7
+pub const EFFECT_WALL: u64 = 8
+pub const EFFECT_KEYS: u64 = 9
+pub const EFFECT_SLAM: u64 = 10
+pub const EFFECT_CANDLE: u64 = 11
+/// Only announces a column of runaways.
+pub const EFFECT_COLUMN: u64 = 12
+
+/// A warning on the ground. `left` runs down from `total` to 0. `owner` is the serial of the attacker, or 0.
+@derive(Copy) pub struct Warning {
+    pub shape: u64
+    pub effect: u64
+    pub x: f32
+    pub y: f32
+    pub angle: f32 = 0.0
+    pub size: f32
+    pub width: f32 = 0.0
+    pub left: f32
+    pub total: f32
+    pub damage: f32 = 0.0
+    pub owner: u64 = 0
+    /// Turn per second of the beam that follows. The sign tells the direction.
+    pub spin: f32 = 0.0
+}
+
+/// Web: circle that slows the hero. Wall: line of fire, `size` to both sides along `angle`.
+/// Beam: line from the place along `angle`, turning by `spin` per second. Fire: burning circle.
+pub const ZONE_WEB: u64 = 0
+pub const ZONE_WALL: u64 = 1
+pub const ZONE_BEAM: u64 = 2
+pub const ZONE_FIRE: u64 = 3
+
+/// A lasting danger. `width` is half the thickness of walls and beams.
+@derive(Copy) pub struct Zone {
+    pub kind: u64
+    pub x: f32
+    pub y: f32
+    pub angle: f32 = 0.0
+    pub size: f32
+    pub width: f32 = 0.0
+    pub spin: f32 = 0.0
+    pub left: f32
+    pub total: f32
+    pub damage: f32 = 0.0
+    pub owner: u64 = 0
+}
+
+/// Values of `Enemy.act`.
+pub const ACT_WALK: u64 = 0
+pub const ACT_AIM: u64 = 1
+pub const ACT_DASH: u64 = 2
+pub const ACT_FAN: u64 = 3
+pub const ACT_BITE: u64 = 4
+pub const ACT_BEAM: u64 = 5
+pub const ACT_RINGS: u64 = 6
+pub const ACT_STAMPS: u64 = 7
+pub const ACT_WEB: u64 = 8
+pub const ACT_STOMP: u64 = 9
+pub const ACT_SUMMON: u64 = 10
+pub const ACT_WALLS: u64 = 11
+pub const ACT_KEYS: u64 = 12
+pub const ACT_SLAM: u64 = 13
+
+pub const DASH_SPEED: f32 = 620.0
+pub const DASH_SECONDS: f32 = 0.62
+pub const CHARGE_SPEED: f32 = 380.0
+pub const CHARGE_SECONDS: f32 = 0.6
+
+/// Angle between two directions, always positive.
+pub fn turn_between(first: f32, second: f32) -> f32 {
+    std.f32.abs(std.f32.rem_euclid(first - second + std.f32.PI, std.f32.TAU) - std.f32.PI)
+}
+
+/// Whether a body with the given radius touches the shape.
+pub fn Warning.holds(warning: Warning, x: f32, y: f32, body: f32) -> bool {
+    let away_x = x - warning.x
+    let away_y = y - warning.y
+    match warning.shape {
+        SHAPE_WARN_CIRCLE => std.f32.hypot(away_x, away_y) < warning.size + body
+        SHAPE_WARN_LINE => {
+            let way_x = std.f32.cos(warning.angle)
+            let way_y = std.f32.sin(warning.angle)
+            let along = away_x * way_x + away_y * way_y
+            along > -body && along < warning.size + body && std.f32.abs(away_x * way_y - away_y * way_x) < warning.width + body
+        }
+        SHAPE_WARN_CONE => {
+            let distance = std.f32.hypot(away_x, away_y)
+            distance < warning.size + body && (distance < body || turn_between(std.f32.atan2(away_y, away_x), warning.angle) < warning.width + body * 0.5 / distance)
+        }
+        _ => {
+            let distance = std.f32.max(std.f32.hypot(away_x, away_y), 1.0)
+            distance < warning.size + body && turn_between(std.f32.atan2(away_y, away_x), warning.angle) > warning.width - body / distance
+        }
+    }
+}
+
+pub fn Zone.holds(zone: Zone, x: f32, y: f32, body: f32) -> bool {
+    let away_x = x - zone.x
+    let away_y = y - zone.y
+    if zone.kind == ZONE_WEB || zone.kind == ZONE_FIRE { return std.f32.hypot(away_x, away_y) < zone.size + body * 0.5 }
+    let way_x = std.f32.cos(zone.angle)
+    let way_y = std.f32.sin(zone.angle)
+    let along = away_x * way_x + away_y * way_y
+    let start: f32 = if zone.kind == ZONE_WALL { -zone.size } else { 0.0 }
+    along > start && along < zone.size && std.f32.abs(away_x * way_y - away_y * way_x) < zone.width + body
+}
+
+pub fn World.quake(mut world: World, strength: f32) { world.shake = std.f32.min(std.f32.max(world.shake, strength), 1.0) }
+
+fn World.warn(mut world: World, warning: Warning) {
+    if world.warnings.len() < 80 { world.warnings.push(warning) }
+}
+
+fn World.shoot(mut world: World, x: f32, y: f32, angle: f32, speed: f32, left: f32, damage: f32, look: u64) {
+    if world.shots.len() >= 220 { return }
+    world.shots.push(Shot { x, y, speed_x: std.f32.cos(angle) * speed, speed_y: std.f32.sin(angle) * speed, left, damage, look })
+}
+
+/// Lets a brute, a monk or a boss decide and act. Returns true while its legs stand still.
+fn World.guide_rival(mut world: World, mut enemy: Enemy, away_x: f32, away_y: f32) -> bool {
+    let distance = std.f32.hypot(away_x, away_y)
+    if enemy.kind == KIND_MONK {
+        enemy.wait -= STEP_SECONDS
+        if enemy.wait <= 0.0 {
+            enemy.wait = 3.2
+            world.bless(enemy.x, enemy.y)
+        }
+        return false
+    }
+    if enemy.act == ACT_WALK {
+        if enemy.frozen_left > 0.0 { return true }
+        enemy.wait -= STEP_SECONDS
+        let reach: f32 = if enemy.kind == KIND_BRUTE { 230.0 } else { 430.0 }
+        if enemy.wait > 0.0 || distance > reach { return false }
+        if enemy.kind == KIND_BRUTE { world.aim_dash(mut enemy, std.f32.atan2(away_y, away_x), 0.95) } else { world.choose_act(mut enemy, away_x, away_y) }
+        return true
+    }
+    enemy.act_time += STEP_SECONDS
+    if enemy.act == ACT_DASH {
+        // The place is changed directly, so nothing slows a dash down.
+        let speed = if enemy.kind == KIND_BRUTE { CHARGE_SPEED } else { DASH_SPEED }
+        enemy.x += std.f32.cos(enemy.aim) * speed * STEP_SECONDS
+        enemy.y += std.f32.sin(enemy.aim) * speed * STEP_SECONDS
+        if world.dust_left <= STEP_SECONDS { world.burst(PARTICLE_SMOKE, enemy.x, enemy.y + enemy.radius() * 0.6, 3, 0x8a7a90) }
+    }
+    if enemy.act_time < enemy.act_full { return true }
+    if enemy.act == ACT_AIM {
+        enemy.act = ACT_DASH
+        enemy.act_time = 0.0
+        enemy.act_full = if enemy.kind == KIND_BRUTE { CHARGE_SECONDS } else { DASH_SECONDS }
+        world.sounds.push(SOUND_HIT)
+        return true
+    }
+    // An enraged shark dashes again at once.
+    if enemy.act == ACT_DASH && enemy.kind == KIND_BOSS && enemy.combo % 4 < enemy.rage {
+        enemy.combo += 1
+        world.aim_dash(mut enemy, std.f32.atan2(away_y, away_x), 0.7)
+        return true
+    }
+    if enemy.act == ACT_DASH && enemy.kind != KIND_BRUTE { enemy.combo = enemy.combo - enemy.combo % 4 + 4 }
+    enemy.act = ACT_WALK
+    enemy.act_time = 0.0
+    enemy.wait = if enemy.kind == KIND_BRUTE { 4.5 } else { 1.7 - 0.45 * enemy.rage.to_f32() }
+    false
+}
+
+/// Marks the path and stands still. The dash follows when the warning ends.
+fn World.aim_dash(mut world: World, mut enemy: Enemy, angle: f32, seconds: f32) {
+    enemy.act = ACT_AIM
+    enemy.act_time = 0.0
+    enemy.act_full = seconds
+    enemy.aim = angle
+    let brute = enemy.kind == KIND_BRUTE
+    let length = if brute { CHARGE_SPEED * CHARGE_SECONDS } else { DASH_SPEED * DASH_SECONDS }
+    world.warn(Warning { shape: SHAPE_WARN_LINE, effect: EFFECT_DASH, x: enemy.x, y: enemy.y, angle, size: length + enemy.radius(), width: enemy.radius(), left: seconds, total: seconds, owner: enemy.serial })
+}
+
+/// The next attack of a boss. Pace and number grow with its rage.
+fn World.choose_act(mut world: World, mut enemy: Enemy, away_x: f32, away_y: f32) {
+    let angle = std.f32.atan2(away_y, away_x)
+    let distance = std.f32.hypot(away_x, away_y)
+    let rage = enemy.rage
+    let pace = 1.0 - 0.13 * rage.to_f32()
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    let turn = enemy.combo % 4
+    enemy.aim = angle
+    enemy.act_time = 0.0
+    enemy.combo += 1
+    match enemy.kind {
+        KIND_BOSS => {
+            // The combo counts dashes in a row, so fans use the time in between.
+            enemy.combo -= 1
+            if distance < 105.0 && world.rng.below(2) == 0 {
+                enemy.act = ACT_BITE
+                enemy.act_full = 0.75 * pace
+                world.warn(Warning { shape: SHAPE_WARN_CONE, effect: EFFECT_BITE, x: enemy.x, y: enemy.y, angle, size: 115.0, width: 0.75, left: enemy.act_full, total: enemy.act_full, damage: enemy.damage * 1.3, owner: enemy.serial })
+            } else if world.rng.below(5) < 2 {
+                enemy.act = ACT_FAN
+                enemy.act_full = 0.8 * pace
+                world.warn(Warning { shape: SHAPE_WARN_CONE, effect: EFFECT_COINS, x: enemy.x, y: enemy.y, angle, size: 270.0, width: 0.55, left: enemy.act_full, total: enemy.act_full, damage: enemy.damage * 0.8, owner: enemy.serial })
+            } else { world.aim_dash(mut enemy, angle, 0.95 * pace) }
+        }
+        KIND_AUDITOR => {
+            if turn == 0 || turn == 2 && rage == 2 { world.open_eye(mut enemy, angle, pace) }
+            else if turn == 1 || turn == 3 && rage > 0 { world.drop_stamps(mut enemy, 4 + 2 * rage, pace) }
+            else { world.plan_rings(mut enemy, angle, 2 + rage, pace) }
+        }
+        KIND_NOTARY => {
+            if turn == 0 {
+                enemy.act = ACT_WEB
+                enemy.act_full = 1.0 * pace
+                for number in 0..2 + rage {
+                    let shift_x: f32 = if number == 0 { 0.0 } else { world.rng.range_f32(-190.0, 190.0) }
+                    let shift_y: f32 = if number == 0 { 0.0 } else { world.rng.range_f32(-150.0, 150.0) }
+                    world.warn(Warning { shape: SHAPE_WARN_CIRCLE, effect: EFFECT_WEB, x: hero_x + shift_x, y: hero_y + shift_y, size: 66.0, left: 1.0 * pace, total: 1.0 * pace, owner: enemy.serial })
+                }
+            } else if turn == 2 {
+                enemy.act = ACT_SUMMON
+                enemy.act_full = 0.8
+                world.call_staff(enemy, 5 + 3 * rage)
+            } else { world.plan_stomps(mut enemy, angle, distance, pace) }
+        }
+        _ => {
+            if distance < 150.0 || turn == 3 {
+                enemy.act = ACT_SLAM
+                enemy.act_full = 0.95 * pace
+                world.warn(Warning { shape: SHAPE_WARN_CONE, effect: EFFECT_SLAM, x: enemy.x, y: enemy.y, angle, size: 200.0, width: 0.62, left: enemy.act_full, total: enemy.act_full, damage: enemy.damage * 1.4, owner: enemy.serial })
+            } else if turn % 2 == 0 { world.close_walls(mut enemy, angle, pace) }
+            else {
+                enemy.act = ACT_KEYS
+                enemy.act_full = 0.8 * pace
+                world.warn(Warning { shape: SHAPE_WARN_CONE, effect: EFFECT_KEYS, x: enemy.x, y: enemy.y, angle, size: 240.0, width: 0.6, left: enemy.act_full, total: enemy.act_full, damage: enemy.damage * 0.9, owner: enemy.serial })
+            }
+        }
+    }
+}
+
+/// The gaze starts beside the hero and turns slower than the hero walks.
+fn World.open_eye(mut world: World, mut enemy: Enemy, angle: f32, pace: f32) {
+    let side: f32 = if world.rng.below(2) == 0 { 1.0 } else { -1.0 }
+    let seconds = 1.0 * pace
+    enemy.act = ACT_BEAM
+    enemy.act_full = seconds + 2.6
+    let beams: u64 = if enemy.rage == 2 { 2 } else { 1 }
+    for number in 0..beams {
+        let start = angle - side * 0.75 + number.to_f32() * std.f32.PI
+        world.warn(Warning { shape: SHAPE_WARN_LINE, effect: EFFECT_BEAM, x: enemy.x, y: enemy.y, angle: start, size: 330.0, width: 13.0, left: seconds, total: seconds, damage: enemy.damage, owner: enemy.serial, spin: side * 0.58 })
+    }
+}
+
+fn World.drop_stamps(mut world: World, mut enemy: Enemy, count: u64, pace: f32) {
+    enemy.act = ACT_STAMPS
+    enemy.act_full = 0.8 + 0.16 * count.to_f32()
+    for number in 0..count {
+        let seconds = (0.95 + 0.17 * number.to_f32()) * pace
+        let far: f32 = if number % 3 == 0 { 0.0 } else { 150.0 }
+        let x = world.hero_x + world.rng.range_f32(-1.0, 1.0) * far
+        let y = world.hero_y + world.rng.range_f32(-1.0, 1.0) * far
+        world.warn(Warning { shape: SHAPE_WARN_CIRCLE, effect: EFFECT_STAMP, x, y, size: 46.0, left: seconds, total: seconds, damage: enemy.damage * 1.1, owner: enemy.serial })
+    }
+}
+
+fn World.plan_rings(mut world: World, mut enemy: Enemy, angle: f32, count: u64, pace: f32) {
+    enemy.act = ACT_RINGS
+    enemy.act_full = 0.9 + 0.75 * (count.to_f32() - 1.0)
+    for number in 0..count {
+        let seconds = (0.9 + 0.75 * number.to_f32()) * pace
+        let gap = angle + world.rng.range_f32(-0.8, 0.8)
+        world.warn(Warning { shape: SHAPE_WARN_GAP, effect: EFFECT_PAPER, x: enemy.x, y: enemy.y, angle: gap, size: 90.0 + 26.0 * number.to_f32(), width: 0.45, left: seconds, total: seconds, damage: enemy.damage * 0.8, owner: enemy.serial })
+    }
+}
+
+/// A row of stamps that walks towards the hero.
+fn World.plan_stomps(mut world: World, mut enemy: Enemy, angle: f32, distance: f32, pace: f32) {
+    let count = 4 + enemy.rage
+    enemy.act = ACT_STOMP
+    enemy.act_full = (0.75 + 0.2 * count.to_f32()) * pace
+    let rows: u64 = if enemy.rage == 2 { 3 } else { 1 }
+    for row in 0..rows {
+        let way = angle + (row.to_f32() - (rows.to_f32() - 1.0) * 0.5) * 0.6
+        for number in 0..count {
+            let far = std.f32.max(distance / count.to_f32(), 58.0) * (number.to_f32() + 1.0)
+            let seconds = (0.75 + 0.2 * number.to_f32()) * pace
+            world.warn(Warning { shape: SHAPE_WARN_CIRCLE, effect: EFFECT_STOMP, x: enemy.x + std.f32.cos(way) * far, y: enemy.y + std.f32.sin(way) * far, size: 40.0, left: seconds, total: seconds, damage: enemy.damage * 1.2, owner: enemy.serial })
+        }
+    }
+}
+
+/// Fire lines beside the hero. One side always stays open.
+fn World.close_walls(mut world: World, mut enemy: Enemy, angle: f32, pace: f32) {
+    enemy.act = ACT_WALLS
+    enemy.act_full = 1.1 * pace
+    let sides: u64 = if enemy.rage == 0 { 2 } else { 3 }
+    for number in 0..sides {
+        // Left and right of the hero, then behind its back.
+        let toward = if number < 2 { angle + (number.to_f32() * 2.0 - 1.0) * std.f32.PI * 0.5 } else { angle }
+        let far: f32 = if number < 2 { 95.0 } else { 150.0 }
+        let along = toward + std.f32.PI * 0.5
+        let half: f32 = if number < 2 { 190.0 } else { 95.0 }
+        let middle_x = world.hero_x + std.f32.cos(toward) * far
+        let middle_y = world.hero_y + std.f32.sin(toward) * far
+        world.warn(Warning { shape: SHAPE_WARN_LINE, effect: EFFECT_WALL, x: middle_x - std.f32.cos(along) * half, y: middle_y - std.f32.sin(along) * half, angle: along, size: half * 2.0, width: 11.0, left: 1.1 * pace, total: 1.1 * pace, damage: enemy.damage * 0.8, owner: enemy.serial })
+    }
+}
+
+fn World.call_staff(mut world: World, enemy: Enemy, count: u64) {
+    world.sounds.push(SOUND_BELL)
+    for number in 0..count {
+        world.add_enemy(if number % 3 == 2 { KIND_DEBTOR } else { KIND_RUNNER }, false)
+        let last = world.enemies.len() - 1
+        let angle = number.to_f32() * std.f32.TAU / count.to_f32()
+        world.enemies[last].x = enemy.x + std.f32.cos(angle) * 60.0
+        world.enemies[last].y = enemy.y + std.f32.sin(angle) * 60.0
+        world.burst(PARTICLE_INK, world.enemies[last].x, world.enemies[last].y, 5, 0x5a3f8f)
+    }
+}
+
+/// A monk heals and hurries everybody around.
+fn World.bless(mut world: World, x: f32, y: f32) {
+    let helped: u64 = 0
+    for index in world.enemies_near(x, y, 95.0) {
+        if world.enemies[index].kind >= KIND_MONK { continue }
+        world.enemies[index].health = std.f32.min(world.enemies[index].health + world.enemies[index].health_full * 0.2, world.enemies[index].health_full)
+        world.enemies[index].zeal_left = 2.2
+        helped += 1
+    }
+    if helped > 0 { world.scatter(PARTICLE_MAGIC, x, y, 80.0, 6, 0xffd98a) }
+}
+
+pub fn World.run_warnings(mut world: World) {
+    let ready: Vec<Warning> = []
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    for warning in mut world.warnings {
+        warning.left -= STEP_SECONDS
+        if warning.left <= 0.0 { ready.push(warning) }
+    }
+    world.warnings.retain { warning => warning.left > 0.0 }
+    for warning in ready {
+        let x = warning.x
+        let y = warning.y
+        let angle = warning.angle
+        match warning.effect {
+            EFFECT_COINS => {
+                for index in 0..9 { world.shoot(x, y, angle + (index.to_f32() - 4.0) * 0.13, 190.0, 3.0, warning.damage, 1) }
+                world.spray(PARTICLE_COIN, x, y, 10, angle, 0.6, 0xffd75e)
+            }
+            EFFECT_PAPER => {
+                for index in 0..26 {
+                    let way = index.to_f32() * std.f32.TAU / 26.0
+                    if turn_between(way, angle) > warning.width { world.shoot(x, y, way, 140.0, 4.0, warning.damage, 3) }
+                }
+                world.burst(PARTICLE_PAPER, x, y, 12, 0xefe3c8)
+            }
+            EFFECT_KEYS => {
+                for index in 0..5 {
+                    let way = angle + (index.to_f32() - 2.0) * 0.27
+                    world.shoot(x, y, way, 330.0, 2.6, warning.damage, 2)
+                    let last = world.shots.len() - 1
+                    world.shots[last].back_x = std.f32.cos(way) * -255.0
+                    world.shots[last].back_y = std.f32.sin(way) * -255.0
+                }
+            }
+            EFFECT_BEAM => {
+                world.zones.push(Zone { kind: ZONE_BEAM, x, y, angle, size: warning.size, width: warning.width, spin: warning.spin, left: 2.6, total: 2.6, damage: warning.damage, owner: warning.owner })
+                world.sounds.push(SOUND_ZAP)
+            }
+            EFFECT_WEB => world.zones.push(Zone { kind: ZONE_WEB, x, y, size: warning.size, left: 5.0, total: 5.0, owner: warning.owner })
+            EFFECT_WALL => {
+                let half = warning.size * 0.5
+                world.zones.push(Zone { kind: ZONE_WALL, x: x + std.f32.cos(angle) * half, y: y + std.f32.sin(angle) * half, angle, size: half, width: warning.width, left: 3.6, total: 3.6, damage: warning.damage, owner: warning.owner })
+            }
+            EFFECT_BITE | EFFECT_STAMP | EFFECT_STOMP | EFFECT_SLAM | EFFECT_CANDLE => {
+                if warning.holds(hero_x, hero_y, HERO_RADIUS * 0.6) { world.hurt(warning.damage) }
+                world.marks.push(Mark { kind: MARK_SLAM, x, y, size: warning.size, angle, left: 0.3, life: 0.3, info: warning.effect })
+                if warning.effect == EFFECT_CANDLE {
+                    for index in world.enemies_near(x, y, warning.size) { world.wound(index, warning.damage * 4.0, false) }
+                    world.zones.push(Zone { kind: ZONE_FIRE, x, y, size: warning.size * 0.8, left: 1.6, total: 1.6, damage: warning.damage * 0.6 })
+                    world.burst(PARTICLE_EMBER, x, y, 18, 0xff7a33)
+                } else {
+                    world.scatter(if warning.effect == EFFECT_STAMP { PARTICLE_INK } else { PARTICLE_SMOKE }, x, y, warning.size * 0.7, 10, if warning.effect == EFFECT_STAMP { 0xc4303b } else { 0x8a7a90 })
+                    world.quake(if warning.effect == EFFECT_SLAM { 0.7 } else { 0.35 })
+                }
+                world.sounds.push(SOUND_HIT)
+            }
+            _ => {}
+        }
+    }
+}
+
+pub fn World.run_zones(mut world: World) {
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    let pain: f32 = 0.0
+    let stuck = false
+    for zone in mut world.zones {
+        zone.left -= STEP_SECONDS
+        zone.angle += zone.spin * STEP_SECONDS
+        if !zone.holds(hero_x, hero_y, HERO_RADIUS * 0.5) { continue }
+        if zone.kind == ZONE_WEB { stuck = true } else { pain = std.f32.max(pain, zone.damage) }
+    }
+    world.zones.retain { zone => zone.left > 0.0 }
+    if stuck { world.web_left = 0.15 }
+    if pain > 0.0 { world.hurt(pain) }
+}
+
+/// Everything a settled attacker had planned is void.
+fn World.void_attacks(mut world: World, serial: u64) {
+    world.warnings.retain { warning => warning.owner != serial }
+    world.zones.retain { zone => zone.owner != serial }
+}

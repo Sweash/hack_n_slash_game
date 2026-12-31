@@ -171,6 +171,7 @@ pub fn World.decide_gear(mut world: World, choice: u64) {
                 if world.worn[item.slot].values[index] > 0.0 { world.worn[item.slot].values[index] = world.worn[item.slot].values[index] * factor }
             }
             world.worn[item.slot].merges += 1
+            world.count(COUNT_MERGES, 1)
         }
         2 => {
             if world.parcels == 0 || world.progress.item_count() >= LOCKER_LIMIT {

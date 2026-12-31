@@ -62,7 +62,7 @@ fn World.draw_sites(mut world: World, shift_x: f32, shift_y: f32) {
         let x = site.x + shift_x
         let y = site.y + shift_y
         if x < -160.0 || y < -160.0 || x > 1120.0 || y > 700.0 { continue }
-        let share = std.f32.min(site.charge / kind.seconds, 1.0)
+        let share = site.share()
         match site.kind {
             SITE_ALTAR => {
                 world.drawing.ring(x, y, kind.radius, 2.0, kind.color, 0.6)
@@ -72,6 +72,7 @@ fn World.draw_sites(mut world: World, shift_x: f32, shift_y: f32) {
                 world.drawing.ring(x, y, kind.radius, 2.0, PYLONS[world.progress.pylon].color, 0.6)
                 world.draw_pylon(x, y + 20.0, 1.1, PYLONS[world.progress.pylon].color)
             }
+            SITE_CHEST => world.drawing.rect(x, y, 34.0, 24.0, 0.0, 0xc08552, 1.0)
             _ => world.draw_circle_marks(x, y, kind.radius, kind.color, 0.8)
         }
         world.drawing.rect(x, y + 34.0, 64.0, 7.0, 0.0, 0x000000, 0.7)
@@ -124,6 +125,7 @@ fn World.draw_entries(mut world: World) {
         let label = match actions[index] {
             ACTION_CONTINUE => if world.phase == .Title { "Enter the registry" } else { "Continue" }
             ACTION_CHARACTER => "Character"
+            ACTION_CASES => "Case files"
             ACTION_GUIDE => "Guide"
             ACTION_END => "End this shift"
             _ => "Quit game"
@@ -434,11 +436,11 @@ fn World.draw_building(mut world: World) {
 /// Character: figure and equipment on the left, every value on the right.
 fn World.draw_character(mut world: World) {
     world.drawing.rect(480.0, 270.0, 960.0, 540.0, 0.0, 0x17101f, 1.0)
-    if world.page == 1 { world.draw_sheet() } else { world.draw_person() }
-    for index in 0..2 {
+    if world.page == 1 { world.draw_sheet() } else if world.page == 2 { world.draw_records() } else { world.draw_person() }
+    for index in 0..PAGE_COUNT {
         let area = page_area(index)
         world.drawing.rect(area.x, area.y, area.width, area.height, 0.0, if world.page == index { STAMP_RED } else { 0x3a2f45 }, 1.0)
-        world.drawing.text(if index == 0 { "Values and armor" } else { "Tools and seals" }, area.x, area.y + 1.0, 15.0, ALIGN_CENTER, LIGHT, 1.0)
+        world.drawing.text(if index == 0 { "Values and armor" } else if index == 1 { "Tools and seals" } else { "Records" }, area.x, area.y + 1.0, 15.0, ALIGN_CENTER, LIGHT, 1.0)
     }
     world.draw_button(BACK_AREA, "Back  Esc", true)
 }

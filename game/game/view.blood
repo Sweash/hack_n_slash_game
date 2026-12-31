@@ -47,6 +47,7 @@ pub fn World.draw(mut world: World) {
         .Guide => { world.draw_guide(); true }
         .Character => { world.draw_character(); true }
         .Paused => { world.draw_menu(); true }
+        .Cases => { world.draw_cases(); true }
         _ => false
     }
     if outside { return }
@@ -57,6 +58,7 @@ pub fn World.draw(mut world: World) {
         .Writs => world.draw_writs()
         .Gear => world.draw_gear()
         .Seals => world.draw_seals()
+        .Runes => world.draw_runes()
         .Over => {
             let title = if world.health > 0.0 { "SHIFT ENDED" } else { "CASE CLOSED" }
             let line = if world.health > 0.0 { "You left early. The fees are booked." } else { "The crowd won this round." }
@@ -68,10 +70,85 @@ pub fn World.draw(mut world: World) {
             else { world.draw_result("DEBT SETTLED", "The Auditor signed everything.", "Enter: overtime without end     Esc: back to the lobby") }
         _ => {}
     }
+    if world.walk_goal != GOAL_NONE && world.phase == .Playing { world.drawing.ring(480.0 + world.walk_goal_x - world.hero_x, 270.0 + world.walk_goal_y - world.hero_y, 20.0, 2.0, 0x8fd694, 0.7) }
+    if world.hint_left > 0.0 { world.drawing.text_within(HINTS[world.hint_open].text, 480.0, 494.0, 16.0, ALIGN_CENTER, 500.0, GOLD, 1.0) }
     if world.notice_left > 0.0 && world.phase == .Playing {
         let alpha = std.f32.min(world.notice_left, 1.0)
         world.drawing.rect(480.0, 112.0, 420.0, 28.0, 0.0, PANEL, 0.75 * alpha)
         world.drawing.text_within(world.notice, 480.0, 113.0, 15.0, ALIGN_CENTER, 400.0, LIGHT, alpha)
+    }
+}
+
+/// Plain shapes for props, warnings, zones and particles.
+fn World.draw_new_things(mut world: World, shift_x: f32, shift_y: f32) {
+    for prop in world.visible_props() {
+        if world.is_broken(prop) { continue }
+        world.drawing.rect(prop.x + shift_x, prop.y + shift_y, 24.0, 24.0, 0.0, if prop.breakable { 0x6b4630 } else { 0x4a4058 }, 0.8)
+    }
+    for warning in world.warnings {
+        let x = warning.x + shift_x
+        let y = warning.y + shift_y
+        let share = 1.0 - warning.left / warning.total
+        match warning.shape {
+            SHAPE_WARN_CIRCLE => {
+                world.drawing.ring(x, y, warning.size, 3.0, 0xff3b3b, 0.9)
+                world.drawing.circle(x, y, warning.size * share, 0xff3b3b, 0.3)
+            }
+            SHAPE_WARN_LINE => world.drawing.rect(x + std.f32.cos(warning.angle) * warning.size * 0.5, y + std.f32.sin(warning.angle) * warning.size * 0.5, warning.size, warning.width * 2.0, warning.angle, 0xff3b3b, 0.15 + 0.3 * share)
+            SHAPE_WARN_CONE => world.drawing.cone(x, y, warning.size, warning.width * 2.0, warning.angle, 0xff3b3b, 0.15 + 0.3 * share)
+            _ => world.drawing.cone(x, y, warning.size, std.f32.TAU - warning.width * 2.0, warning.angle + std.f32.PI, 0xff3b3b, 0.15 + 0.3 * share)
+        }
+    }
+    for zone in world.zones {
+        let x = zone.x + shift_x
+        let y = zone.y + shift_y
+        if zone.kind == ZONE_WEB || zone.kind == ZONE_FIRE { world.drawing.circle(x, y, zone.size, if zone.kind == ZONE_WEB { 0xd8cbe0 } else { 0xff7a33 }, 0.35) }
+        else if zone.kind == ZONE_WALL { world.drawing.rect(x, y, zone.size * 2.0, zone.width * 2.0, zone.angle, 0xff7a33, 0.8) }
+        else { world.drawing.rect(x + std.f32.cos(zone.angle) * zone.size * 0.5, y + std.f32.sin(zone.angle) * zone.size * 0.5, zone.size, zone.width * 2.0, zone.angle, 0xffe066, 0.8) }
+    }
+    for particle in world.particles { world.drawing.rect(particle.x + shift_x, particle.y + shift_y, particle.size, particle.size, particle.turn, particle.color, particle.left / particle.life) }
+}
+
+fn World.draw_runes(mut world: World) {
+    world.drawing.rect(480.0, 270.0, 960.0, 540.0, 0.0, 0x17101f, 0.85)
+    world.drawing.text("Carve a rune", 480.0, 60.0, 24.0, ALIGN_CENTER, GOLD, 1.0)
+    for index in 0..world.rune_offers.len() {
+        let area = rune_area(index)
+        let rune = RUNES[world.rune_offers[index]]
+        world.draw_paper(area, world.rune_chosen == index, rune.color)
+        world.drawing.text(rune.name, area.x, area.y - 20.0, 18.0, ALIGN_CENTER, INK, 1.0)
+        world.drawing.text_within(rune.about, area.x, area.y + 14.0, 13.0, ALIGN_CENTER, 196.0, INK, 1.0)
+    }
+    for row in 0..world.tools.len() {
+        let area = rune_tool_area(row)
+        let tool = world.tools[row]
+        let held = world.runes[tool]
+        world.draw_button(area, if held.level > 0 { "${TOOLS[tool].name}: ${RUNES[held.rune].name} ${held.level}" } else { TOOLS[tool].name.clone() }, world.selected == row)
+    }
+    world.draw_button(RUNE_SKIP_AREA, "Leave it  C", true)
+}
+
+fn World.draw_cases(mut world: World) {
+    world.drawing.rect(480.0, 270.0, 960.0, 540.0, 0.0, 0x17101f, 1.0)
+    world.drawing.text("Case files ${world.progress.cases.len()} of ${CASES.len()}", 480.0, 50.0, 22.0, ALIGN_CENTER, GOLD, 1.0)
+    for index in 0..CASES.len() {
+        let area = case_area(index)
+        let share = world.case_share(index)
+        world.drawing.rect(area.x, area.y, area.width, area.height, 0.0, if world.selected == index { STAMP_RED } else { PANEL }, 1.0)
+        world.drawing.rect(area.x - 35.0 * (1.0 - share), area.y + 32.0, 70.0 * share, 5.0, 0.0, if share >= 1.0 { GOLD } else { 0x8fd694 }, 1.0)
+    }
+    let chosen = CASES[std.num.min(world.selected, CASES.len() - 1)]
+    world.drawing.text("${chosen.name}: ${chosen.about}, ${chosen.fees} fees", 480.0, 420.0, 18.0, ALIGN_CENTER, LIGHT, 1.0)
+    world.drawing.text(GIFT_NAMES[chosen.gift], 480.0, 450.0, 15.0, ALIGN_CENTER, GOLD, 1.0)
+    world.draw_button(BACK_AREA, "Back  Esc", true)
+}
+
+fn World.draw_records(mut world: World) {
+    for index in 0..RECORDS.len() {
+        let x = 60.0 + (index % 2).to_f32() * 440.0
+        let y = 100.0 + (index / 2).to_f32() * 46.0
+        world.drawing.text(RECORDS[index].name, x, y, 17.0, ALIGN_LEFT, LIGHT, 1.0)
+        world.drawing.text(short_number(world.measure(RECORDS[index].measure).to_f32()), x + 380.0, y, 17.0, ALIGN_RIGHT, GOLD, 1.0)
     }
 }
 
@@ -108,6 +185,7 @@ fn World.draw_ground(mut world: World) {
 fn World.draw_field(mut world: World) {
     let shift_x = 480.0 - world.hero_x
     let shift_y = 270.0 - world.hero_y
+    world.draw_new_things(shift_x, shift_y)
     world.draw_sites(shift_x, shift_y)
     for fire in world.fires {
         let alpha = std.f32.min(fire.left, 1.0)
@@ -119,7 +197,9 @@ fn World.draw_field(mut world: World) {
         let x = drop.x + shift_x
         let y = drop.y + shift_y
         if x < -10.0 || y < -10.0 || x > 970.0 || y > 550.0 { continue }
-        if drop.prize >= 2 {
+        if drop.prize >= 4 {
+            world.drawing.circle(x, y, if drop.prize == 7 { 6.0 } else { 11.0 }, if drop.prize == 4 { 0xc9a7ff } else if drop.prize == 5 { 0x66c7f4 } else if drop.prize == 6 { STAMP_RED } else { GOLD }, 1.0)
+        } else if drop.prize >= 2 {
             world.drawing.glow(x, y, 30.0, if drop.prize == 2 { 0x5b8def } else { GOLD }, 0.8)
             world.drawing.sprite(if drop.prize == 2 { 21 } else { 22 }, x, y, 28.0, 0.0, 1.0)
         } else if drop.stamp {
@@ -138,6 +218,10 @@ fn World.draw_field(mut world: World) {
         let x = enemy.x + shift_x
         let y = enemy.y + shift_y
         if x < -60.0 || y < -60.0 || x > 1020.0 || y > 600.0 { continue }
+        if enemy.hidden {
+            world.drawing.rect(x, y, 34.0, 24.0, 0.0, 0xc08552, 1.0)
+            continue
+        }
         let kind = ENEMIES[enemy.kind]
         let size = if enemy.elite { kind.size * 1.55 } else { kind.size }
         // Offsets understood by the host: 100 mirrors a sprite, 200 paints it white.
