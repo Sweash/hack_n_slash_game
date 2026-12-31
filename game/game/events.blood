@@ -15,8 +15,8 @@ pub const EVENTS: [EventKind; 5] = [
     EventKind { name: "Closing Queue", about: "They line up all around you", from_minute: 1.5, icon: 16 },
     EventKind { name: "Lunch Rush", about: "A column runs straight through", from_minute: 2.5, icon: 12 },
     EventKind { name: "Runaway Swarm", about: "Small, fast and many", from_minute: 3.5, icon: 149 },
-    EventKind { name: "Heavy Cases", about: "Brutes and safes on parade", from_minute: 7.0, icon: 143 },
-    EventKind { name: "Candle Mass", about: "Monks bring their whole parish", from_minute: 9.0, icon: 8 },
+    EventKind { name: "Heavy Cases", about: "Brutes and safes on parade", from_minute: 9.0, icon: 143 },
+    EventKind { name: "Candle Mass", about: "Monks bring their whole parish", from_minute: 11.0, icon: 8 },
 ]
 
 /// Announces a crowd and lets it arrive three seconds later.

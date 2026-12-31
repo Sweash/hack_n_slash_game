@@ -245,8 +245,8 @@ fn World.choose_act(mut world: World, mut enemy: Enemy, away_x: f32, away_y: f32
         _ => {
             if distance < 150.0 || turn == 3 {
                 enemy.act = ACT_SLAM
-                enemy.act_full = 0.95 * pace
-                world.warn(Warning { shape: SHAPE_WARN_CONE, effect: EFFECT_SLAM, x: enemy.x, y: enemy.y, angle, size: 200.0, width: 0.62, left: enemy.act_full, total: enemy.act_full, damage: enemy.damage * 1.4, owner: enemy.serial })
+                enemy.act_full = 1.15 * pace
+                world.warn(Warning { shape: SHAPE_WARN_CONE, effect: EFFECT_SLAM, x: enemy.x, y: enemy.y, angle, size: 185.0, width: 0.52, left: enemy.act_full, total: enemy.act_full, damage: enemy.damage * 1.2, owner: enemy.serial })
             } else if turn % 2 == 0 { world.close_walls(mut enemy, angle, pace) }
             else {
                 enemy.act = ACT_KEYS
@@ -266,7 +266,7 @@ fn World.open_eye(mut world: World, mut enemy: Enemy, angle: f32, pace: f32) {
     let beams: u64 = if enemy.rage == 2 { 2 } else { 1 }
     for number in 0..beams {
         let start = angle - side * 0.75 + number.to_f32() * std.f32.PI
-        world.warn(Warning { shape: SHAPE_WARN_LINE, effect: EFFECT_BEAM, x: enemy.x, y: enemy.y, angle: start, size: 330.0, width: 13.0, left: seconds, total: seconds, damage: enemy.damage, owner: enemy.serial, spin: side * 0.58 })
+        world.warn(Warning { shape: SHAPE_WARN_LINE, effect: EFFECT_BEAM, x: enemy.x, y: enemy.y, angle: start, size: 330.0, width: 13.0, left: seconds, total: seconds, damage: enemy.damage * 0.75, owner: enemy.serial, spin: side * 0.5 })
     }
 }
 
@@ -288,7 +288,7 @@ fn World.plan_rings(mut world: World, mut enemy: Enemy, angle: f32, count: u64, 
     for number in 0..count {
         let seconds = (0.9 + 0.75 * number.to_f32()) * pace
         let gap = angle + world.rng.range_f32(-0.8, 0.8)
-        world.warn(Warning { shape: SHAPE_WARN_GAP, effect: EFFECT_PAPER, x: enemy.x, y: enemy.y, angle: gap, size: 90.0 + 26.0 * number.to_f32(), width: 0.45, left: seconds, total: seconds, damage: enemy.damage * 0.8, owner: enemy.serial })
+        world.warn(Warning { shape: SHAPE_WARN_GAP, effect: EFFECT_PAPER, x: enemy.x, y: enemy.y, angle: gap, size: 90.0 + 26.0 * number.to_f32(), width: 0.5, left: seconds, total: seconds, damage: enemy.damage * 0.55, owner: enemy.serial })
     }
 }
 

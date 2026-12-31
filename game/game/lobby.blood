@@ -356,13 +356,16 @@ pub fn hunt_boss(tier: u64) -> u64 {
 
 /// Boss hunt: enough forms for a build, then the boss arrives.
 fn World.prepare_hunt(mut world: World) {
-    world.level = 1 + HUNT_LEVELS
-    world.levels_open = HUNT_LEVELS
+    // Every tier brings two more forms.
+    let levels = HUNT_LEVELS + 2 * (world.boss_tier - 1)
+    world.level = 1 + levels
+    world.levels_open = levels
     world.runes_open += 2
     let kind = hunt_boss(world.boss_tier)
     world.add_enemy(kind, false)
     let last = world.enemies.len() - 1
-    world.enemies[last].health = world.enemies[last].health * HUNT_HEALTH
+    // The Auditor is big enough already.
+    world.enemies[last].health = world.enemies[last].health * (if kind == KIND_AUDITOR { 0.8 } else { HUNT_HEALTH })
     world.enemies[last].health_full = world.enemies[last].health
     world.tell("${ENEMIES[kind].name}, tier ${world.boss_tier}. Build first, then fight.")
 }

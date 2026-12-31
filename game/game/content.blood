@@ -111,7 +111,7 @@ pub const TOOLS: [ToolKind; 11] = [
     ToolKind { name: "Gavel", about: "Swings at the nearest debtor", damage: 24.0, cooldown: 0.85, radius: 88.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xe8b04a },
     ToolKind { name: "Red Letter", about: "Mail that pierces", damage: 17.0, cooldown: 0.75, radius: 11.0, count: 2.0, crit: 0.10, burn: 0.0, color: 0xe5484d },
     ToolKind { name: "Final Notice", about: "Lightning on random debtors", damage: 34.0, cooldown: 1.35, radius: 44.0, count: 2.0, crit: 0.10, burn: 0.0, color: 0x7fd1ff },
-    ToolKind { name: "Small Change", about: "Coins circle around you", damage: 11.0, cooldown: 0.32, radius: 82.0, count: 3.0, crit: 0.05, burn: 0.0, color: 0xffd75e },
+    ToolKind { name: "Small Change", about: "Coins circle around you", damage: 14.0, cooldown: 0.32, radius: 82.0, count: 3.0, crit: 0.05, burn: 0.0, color: 0xffd75e },
     ToolKind { name: "Burning Files", about: "Sets the ground on fire", damage: 9.0, cooldown: 2.3, radius: 54.0, count: 1.0, crit: 0.0, burn: 0.35, color: 0xff7a33 },
     ToolKind { name: "Closing Bell", about: "A wave that pushes back", damage: 28.0, cooldown: 2.8, radius: 135.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xc9a7ff },
     ToolKind { name: "Red Tape", about: "A long strike that slows", damage: 23.0, cooldown: 1.3, radius: 250.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xff6f91, slow: 0.6 },
@@ -280,7 +280,7 @@ pub const ENEMIES: [EnemyKind; 12] = [
     EnemyKind { name: "Lawyer", health: 32.0, speed: 44.0, radius: 10.0, damage: 7.0, xp: 2.0, from_minute: 5.0, weight: 0.8, sprite: 5, size: 34.0, figure: 13 },
     EnemyKind { name: "Old Debt", health: 48.0, speed: 68.0, radius: 10.0, damage: 10.0, xp: 2.0, from_minute: 8.0, weight: 6.0, sprite: 6, size: 34.0, figure: 14 },
     EnemyKind { name: "Mimic Box", health: 130.0, speed: 78.0, radius: 14.0, damage: 13.0, xp: 12.0, from_minute: 999.0, weight: 0.0, sprite: 4, size: 40.0, figure: 15 },
-    EnemyKind { name: "Brute", health: 190.0, speed: 30.0, radius: 18.0, damage: 14.0, xp: 9.0, from_minute: 6.0, weight: 0.45, sprite: 2, size: 58.0, figure: 16 },
+    EnemyKind { name: "Brute", health: 190.0, speed: 30.0, radius: 18.0, damage: 12.0, xp: 9.0, from_minute: 6.0, weight: 0.32, sprite: 2, size: 58.0, figure: 16 },
     EnemyKind { name: "Candle Monk", health: 44.0, speed: 40.0, radius: 10.0, damage: 8.0, xp: 4.0, from_minute: 7.0, weight: 0.45, sprite: 5, size: 36.0, figure: 17 },
     EnemyKind { name: "Loan Shark", health: 780.0, speed: 54.0, radius: 30.0, damage: 16.0, xp: 40.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 92.0, figure: 20 },
     EnemyKind { name: "The Auditor", health: 4200.0, speed: 52.0, radius: 38.0, damage: 22.0, xp: 150.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 120.0, figure: 21 },
@@ -433,7 +433,7 @@ pub const FOCUSES: [FocusKind; 5] = [
 
 /// Health factor of enemies after `minutes`.
 pub fn toughness(minutes: f32) -> f32 {
-    let early = 1.0 + 0.2 * minutes + 0.02 * minutes * minutes + 0.0125 * minutes * minutes * minutes
+    let early = 1.0 + 0.2 * minutes + 0.02 * minutes * minutes + 0.0145 * minutes * minutes * minutes
     if minutes > RUN_MINUTES { early * std.f32.pow(1.16, minutes - RUN_MINUTES) } else { early }
 }
 
@@ -490,7 +490,7 @@ pub const PLACES: [PlaceKind; 6] = [
     PlaceKind { name: "Boiler Room", about: "Fast debtors, hot steam", detail: "+45% experience, more equipment", crowd: 1.0, health: 1.1, speed: 1.15, xp: 1.45, vents: true, prize: 3, need_minutes: 14, need_wins: 0, floor: [0x3a201f, 0x3f2422, 0x341c1c], mix: [0.8, 1.9, 0.8, 0.6, 0.7, 1.0, 1.0, 2.6], bosses: [11, 8, 10], props: [66, 72, 65, 69, 71, 66] },
     PlaceKind { name: "Endless Archive", about: "A mass from the start", detail: "Weaker debtors, more stamps", crowd: 1.6, health: 0.8, speed: 1.0, xp: 0.85, vents: false, prize: 1, need_minutes: 0, need_wins: 1, floor: [0x2c2a1f, 0x302e22, 0x27251b], mix: [1.4, 0.8, 0.6, 1.8, 1.2, 2.0, 0.6, 1.2], bosses: [10, 11, 8], props: [68, 60, 61, 69, 73, 65] },
     PlaceKind { name: "Arena", about: "", detail: "", crowd: 0.8, health: 1.0, speed: 1.05, xp: 2.4, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x35281f, 0x3a2c22, 0x30241c] },
-    PlaceKind { name: "Boss Hunt", about: "", detail: "", crowd: 0.3, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x271c3a, 0x2b1f40, 0x231934] },
+    PlaceKind { name: "Boss Hunt", about: "", detail: "", crowd: 0.24, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x271c3a, 0x2b1f40, 0x231934] },
 ]
 
 pub const ARENA_RADIUS: f32 = 360.0

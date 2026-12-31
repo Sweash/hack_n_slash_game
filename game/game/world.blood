@@ -526,7 +526,7 @@ pub fn World.tell(mut world: World, message: str) {
 pub fn World.minutes(world: World) -> f32 {
     match world.mode {
         MODE_ARENA => world.seconds / 60.0 * ARENA_TEMPO
-        MODE_BOSS => 2.0 + 2.0 * world.boss_tier.to_f32() + world.seconds / 60.0
+        MODE_BOSS => 3.1 + 0.8 * world.boss_tier.to_f32() + world.seconds / 60.0
         _ => world.seconds / 60.0
     }
 }
@@ -697,6 +697,7 @@ fn World.move_hero(mut world: World, input: Input) {
     if !world.auto_walk { world.walk_goal = GOAL_NONE }
     let push_x = axis(input.held, KEY_LEFT, KEY_RIGHT)
     let push_y = axis(input.held, KEY_UP, KEY_DOWN)
+    let pace: f32 = 1.0
     // Finger or mouse button held: walk towards the pointer. The bailiff is always in the center.
     if push_x == 0.0 && push_y == 0.0 && input.held & KEY_POINTER != 0 {
         push_x = input.pointer_x - VIEW_WIDTH * 0.5
@@ -705,12 +706,13 @@ fn World.move_hero(mut world: World, input: Input) {
     }
     if push_x == 0.0 && push_y == 0.0 && world.auto_walk {
         world.plan_walk()
+        if !world.veteran { pace = STROLL }
         push_x = world.walk_x
         push_y = world.walk_y
     }
     let length = std.f32.hypot(push_x, push_y)
     if length < 0.01 { return }
-    let speed = if world.web_left > 0.0 { world.move_speed * 0.5 } else { world.move_speed }
+    let speed = pace * (if world.web_left > 0.0 { world.move_speed * 0.5 } else { world.move_speed })
     let reach = speed * STEP_SECONDS / length
     world.moving = true
     world.aim = direction_of(push_x, push_y)
