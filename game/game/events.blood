@@ -1,0 +1,251 @@
+/// What happens between the waves: guarded chests, finds, announced crowds and things that break.
+namespace game
+
+/// Numbers of the announced crowds. `event_kind` holds one of them while it is announced.
+pub const EVENT_RING: u64 = 0
+pub const EVENT_COLUMN: u64 = 1
+pub const EVENT_SWARM: u64 = 2
+pub const EVENT_PARADE: u64 = 3
+pub const EVENT_MASS: u64 = 4
+pub const EVENT_SECONDS: f32 = 3.0
+pub const CROWD_CAP: u64 = 1250
+
+pub struct EventKind { pub name: str, pub about: str, pub from_minute: f32, pub icon: u64 }
+pub const EVENTS: [EventKind; 5] = [
+    EventKind { name: "Closing Queue", about: "They line up all around you", from_minute: 1.5, icon: 16 },
+    EventKind { name: "Lunch Rush", about: "A column runs straight through", from_minute: 2.5, icon: 12 },
+    EventKind { name: "Runaway Swarm", about: "Small, fast and many", from_minute: 3.5, icon: 149 },
+    EventKind { name: "Heavy Cases", about: "Brutes and safes on parade", from_minute: 9.0, icon: 143 },
+    EventKind { name: "Candle Mass", about: "Monks bring their whole parish", from_minute: 11.0, icon: 8 },
+]
+
+/// Announces a crowd and lets it arrive three seconds later.
+pub fn World.run_events(mut world: World) {
+    if world.mode == MODE_BOSS { return }
+    if world.event_warning > 0.0 {
+        world.event_warning -= STEP_SECONDS
+        if world.event_warning <= 0.0 { world.start_event(world.event_kind) }
+        return
+    }
+    world.event_left -= STEP_SECONDS * (if world.mode == MODE_ARENA { 1.6 } else { 1.0 })
+    if world.event_left > 0.0 { return }
+    world.event_left = 62.0
+    let open: Vec<u64> = []
+    for kind in 0..EVENTS.len() { if EVENTS[kind].from_minute <= world.minutes() && kind != world.event_kind { open.push(kind) } }
+    if open.len() == 0 {
+        world.event_left = 10.0
+        return
+    }
+    world.event_kind = open[world.rng.below(open.len())]
+    world.event_warning = EVENT_SECONDS
+    world.tell("${EVENTS[world.event_kind].name}! ${EVENTS[world.event_kind].about}")
+    world.sounds.push(SOUND_BOSS)
+    if world.event_kind == EVENT_COLUMN {
+        world.event_angle = world.rng.range_f32(0.0, std.f32.TAU)
+        let way_x = std.f32.cos(world.event_angle)
+        let way_y = std.f32.sin(world.event_angle)
+        world.event_x = world.hero_x - way_x * 560.0
+        world.event_y = world.hero_y - way_y * 560.0
+        world.warn(Warning { shape: SHAPE_WARN_LINE, effect: EFFECT_COLUMN, x: world.event_x, y: world.event_y, angle: world.event_angle, size: 1120.0, width: 42.0, left: EVENT_SECONDS + 0.6, total: EVENT_SECONDS + 0.6 })
+    }
+}
+
+fn World.guest(mut world: World, kind: u64, x: f32, y: f32) {
+    if world.enemies.len() >= CROWD_CAP { return }
+    world.add_enemy(kind, false)
+    let last = world.enemies.len() - 1
+    world.enemies[last].x = x
+    world.enemies[last].y = y
+}
+
+pub fn World.start_event(mut world: World, kind: u64) {
+    let minutes = world.minutes()
+    let size = std.f32.min(minutes, 24.0)
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    world.count(COUNT_EVENTS, 1)
+    match kind {
+        EVENT_RING => {
+            let count = (20.0 + size * 2.6).to_u64()
+            // One gap stays open, whoever looks for it walks out.
+            let gap = world.rng.range_f32(0.0, std.f32.TAU)
+            for index in 0..count {
+                let angle = index.to_f32() * std.f32.TAU / count.to_f32()
+                if turn_between(angle, gap) < 0.35 { continue }
+                world.guest(if minutes > 9.0 && index % 2 == 0 { KIND_GHOST } else { KIND_DEBTOR }, hero_x + std.f32.cos(angle) * 350.0, hero_y + std.f32.sin(angle) * 350.0)
+            }
+        }
+        EVENT_COLUMN => {
+            let way_x = std.f32.cos(world.event_angle)
+            let way_y = std.f32.sin(world.event_angle)
+            let count = (12.0 + size * 2.0).to_u64()
+            for index in 0..count {
+                let back = (index / 3).to_f32() * 30.0
+                let beside = ((index % 3).to_f32() - 1.0) * 27.0
+                world.guest(KIND_RUNNER, world.event_x - way_x * back - way_y * beside, world.event_y - way_y * back + way_x * beside)
+                let last = world.enemies.len() - 1
+                world.enemies[last].rush_x = way_x * 285.0
+                world.enemies[last].rush_y = way_y * 285.0
+                world.enemies[last].rush_left = 4.2
+            }
+        }
+        EVENT_SWARM => {
+            let angle = world.rng.range_f32(0.0, std.f32.TAU)
+            for _ in 0..(16.0 + size * 3.6).to_u64() {
+                let way = angle + world.rng.range_f32(-0.5, 0.5)
+                let far = world.rng.range_f32(480.0, 640.0)
+                world.guest(KIND_RUNNER, hero_x + std.f32.cos(way) * far, hero_y + std.f32.sin(way) * far)
+            }
+        }
+        EVENT_PARADE => {
+            let angle = world.rng.range_f32(0.0, std.f32.TAU)
+            for index in 0..(4.0 + size * 0.5).to_u64() {
+                let way = angle + (index.to_f32() - 4.0) * 0.12
+                world.guest(if index % 3 == 0 { KIND_BRUTE } else { KIND_SAFE }, hero_x + std.f32.cos(way) * 500.0, hero_y + std.f32.sin(way) * 500.0)
+            }
+        }
+        _ => {
+            let angle = world.rng.range_f32(0.0, std.f32.TAU)
+            for index in 0..(14.0 + size).to_u64() {
+                let way = angle + world.rng.range_f32(-0.35, 0.35)
+                let far = world.rng.range_f32(470.0, 600.0)
+                world.guest(if index % 5 == 0 { KIND_MONK } else { KIND_GHOST }, hero_x + std.f32.cos(way) * far, hero_y + std.f32.sin(way) * far)
+            }
+        }
+    }
+}
+
+/// Every now and then something useful lies around: a sandwich, a magnet, a bomb, or a chest that bites.
+pub fn World.run_gifts(mut world: World) {
+    if world.mode == MODE_BOSS { return }
+    world.gift_left -= STEP_SECONDS
+    if world.gift_left > 0.0 { return }
+    world.gift_left = 44.0
+    let angle = world.rng.range_f32(0.0, std.f32.TAU)
+    let distance = if world.mode == MODE_ARENA { world.rng.range_f32(120.0, 200.0) } else { world.rng.range_f32(240.0, 420.0) }
+    let x = world.hero_x + std.f32.cos(angle) * distance
+    let y = world.hero_y + std.f32.sin(angle) * distance
+    let roll = world.rng.below(10)
+    if roll < 3 && world.minutes() > 2.5 {
+        world.guest(KIND_MIMIC, x, y)
+        world.enemies[world.enemies.len() - 1].hidden = true
+    } else if roll < 6 { world.drops.push(Drop { x, y, value: 0.0, prize: 5 }) }
+    else if roll < 8 { world.drops.push(Drop { x, y, value: 0.0, prize: 6 }) }
+    else if !world.dark { world.drops.push(Drop { x, y, value: 0.0, snack: true }) }
+}
+
+/// A mimic drops its disguise.
+fn World.reveal(mut world: World, mut enemy: Enemy) {
+    enemy.hidden = false
+    world.marks.push(Mark { kind: MARK_REVEAL, x: enemy.x, y: enemy.y, size: 60.0, angle: 0.0, left: 0.5, life: 0.5 })
+    world.burst(PARTICLE_PAPER, enemy.x, enemy.y, 14, 0xefe3c8)
+    world.tell("This chest has teeth")
+    world.quake(0.3)
+    world.count(COUNT_MIMICS, 1)
+}
+
+/// Contents of a chest: a rune, equipment, stamps or fees, and always some experience.
+pub fn World.open_chest(mut world: World, x: f32, y: f32) {
+    world.count(COUNT_CHESTS, 1)
+    let roll = world.rng.below(100)
+    if roll < 18 && world.minutes() > 2.0 {
+        world.guest(KIND_MIMIC, x, y)
+        let last = world.enemies.len() - 1
+        world.enemies[last].elite = true
+        world.enemies[last].health = world.enemies[last].health * 3.0
+        world.enemies[last].health_full = world.enemies[last].health
+        let enemy = world.enemies[last]
+        world.reveal(mut enemy)
+        world.enemies[last] = enemy
+        return
+    }
+    if roll < 48 { world.drops.push(Drop { x: x + 14.0, y, value: 0.0, prize: 4 }) }
+    else if roll < 72 { world.drops.push(Drop { x: x + 14.0, y, value: 0.0, prize: 3 }) }
+    else if roll < 88 { for number in 0..2 { world.drops.push(Drop { x: x + 14.0 - number.to_f32() * 28.0, y, value: 0.0, stamp: true, prize: 1 }) } }
+    else { for number in 0..6 { world.drops.push(Drop { x: x + (number.to_f32() - 2.5) * 11.0, y: y + 8.0, value: 0.0, prize: 7, fees: 4.0 + world.minutes() * 0.5 }) } }
+    world.drops.push(Drop { x, y: y - 12.0, value: 0.35 * xp_for(world.level) })
+    world.burst(PARTICLE_COIN, x, y, 22, 0xffd75e)
+    world.tell("The chest is yours")
+}
+
+/// The magnet calls all experience and coins, wherever they lie.
+fn World.use_magnet(mut world: World) {
+    for drop in mut world.drops { if drop.prize == 0 && !drop.snack || drop.prize == 7 { drop.pulled = true } }
+    world.add_mark(Mark { kind: MARK_PULL, x: world.hero_x, y: world.hero_y, size: 460.0, angle: 0.0, left: 0.6, life: 0.6 })
+    world.sounds.push(SOUND_BELL)
+}
+
+/// The bomb settles everybody in sight. Elites lose half, bosses a tenth of their health.
+fn World.explode_bomb(mut world: World) {
+    world.count(COUNT_BOMBS, 1)
+    for index in 0..world.enemies.len() {
+        let enemy = world.enemies[index]
+        if std.f32.abs(enemy.x - world.hero_x) > 480.0 || std.f32.abs(enemy.y - world.hero_y) > 290.0 { continue }
+        let share: f32 = if enemy.kind >= KIND_BOSS { 0.1 } else if enemy.elite { 0.5 } else { 1.0 }
+        world.enemies[index].health -= enemy.health_full * share + 0.1
+        world.enemies[index].flash = 0.12
+    }
+    world.shots.clear()
+    world.add_mark(Mark { kind: MARK_BOMB, x: world.hero_x, y: world.hero_y, size: 520.0, angle: 0.0, left: 0.6, life: 0.6 })
+    world.burst(PARTICLE_EMBER, world.hero_x, world.hero_y, 60, 0xffa94a)
+    world.burst(PARTICLE_SMOKE, world.hero_x, world.hero_y, 30, 0x8a7a90)
+    world.quake(1.0)
+    world.sounds.push(SOUND_KILL)
+}
+
+pub const PROP_CELL: f32 = 150.0
+
+/// A thing on the ground. `kind` is its figure number, `key` its name among the broken ones.
+@derive(Copy) pub struct Prop { pub kind: u64, pub x: f32, pub y: f32, pub breakable: bool, pub key: u64 }
+
+/// The same cell of the same department always holds the same thing, or nothing.
+pub fn prop_at(place: u64, column: i64, row: i64) -> Option<Prop> {
+    let key = std.rand.splitmix_mix((column * 7919 + row * 104729 + place.to_i64() * 15485863 + 5000000007).to_u64())
+    if key % 100 >= 42 || column == 0 && row == 0 { return .None }
+    let kind = PLACES[place].props[(key / 100) % 6]
+    let shift_x = ((key / 1000) % 100).to_f32() + 25.0
+    let shift_y = ((key / 100000) % 100).to_f32() + 25.0
+    let breakable = kind == 69 || kind == 72 || kind == 61 || kind == 68 || kind == 70
+    .Some(Prop { kind, x: column.to_f32() * PROP_CELL + shift_x, y: row.to_f32() * PROP_CELL + shift_y, breakable, key })
+}
+
+/// All things in the visible area, sorted from back to front by cell. Broken ones are listed in `world.broken`.
+pub fn World.visible_props(world: World) -> Vec<Prop> { world.props_within(560.0, 350.0) }
+
+fn World.props_within(world: World, wide: f32, high: f32) -> Vec<Prop> {
+    let found: Vec<Prop> = []
+    let place = world.place()
+    let last_column = std.f32.floor((world.hero_x + wide) / PROP_CELL).to_i64()
+    let last_row = std.f32.floor((world.hero_y + high) / PROP_CELL).to_i64()
+    let row = std.f32.floor((world.hero_y - high) / PROP_CELL).to_i64()
+    while row <= last_row {
+        let column = std.f32.floor((world.hero_x - wide) / PROP_CELL).to_i64()
+        while column <= last_column {
+            if prop_at(place, column, row) is .Some(prop) { found.push(prop) }
+            column += 1
+        }
+        row += 1
+    }
+    found
+}
+
+pub fn World.is_broken(world: World, prop: Prop) -> bool { prop.breakable && world.broken.contains(prop.key) }
+
+/// Whoever walks into a crate finds out what the damned hide in there.
+pub fn World.break_props(mut world: World) {
+    world.break_left -= STEP_SECONDS
+    if world.break_left > 0.0 { return }
+    world.break_left = 0.08
+    for prop in world.props_within(40.0, 40.0) {
+        if !prop.breakable || std.f32.hypot(prop.x - world.hero_x, prop.y - world.hero_y) > 32.0 || world.broken.contains(prop.key) { continue }
+        world.broken.push(prop.key)
+        world.count(COUNT_PROPS, 1)
+        world.add_mark(Mark { kind: MARK_BREAK, x: prop.x, y: prop.y, size: 24.0, angle: 0.0, left: 0.3, life: 0.3, info: prop.kind })
+        world.burst(if prop.kind == 61 || prop.kind == 68 { PARTICLE_PAPER } else { PARTICLE_SMOKE }, prop.x, prop.y, 9, if prop.kind == 61 || prop.kind == 68 { 0xefe3c8 } else { 0x8a6a4a })
+        world.sounds.push(SOUND_SHRED)
+        let roll = world.rng.below(100)
+        if roll < 5 && !world.dark { world.drops.push(Drop { x: prop.x, y: prop.y, value: 0.0, snack: true }) }
+        else if roll < 45 { world.drops.push(Drop { x: prop.x, y: prop.y, value: 0.0, prize: 7, fees: 1.0 }) }
+        else if roll < 70 { world.drops.push(Drop { x: prop.x, y: prop.y, value: 0.04 * xp_for(world.level) }) }
+    }
+}

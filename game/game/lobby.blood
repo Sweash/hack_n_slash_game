@@ -17,15 +17,15 @@ pub const BUILDING_LIBRARY: u64 = 8
 
 pub struct BuildingKind { pub name: str, pub about: str, pub x: f32, pub y: f32, pub color: u32 }
 pub const BUILDINGS: [BuildingKind; 9] = [
-    BuildingKind { name: "Dungeons", about: "Four departments of the underworld, 20 minutes each", x: 480.0, y: 140.0, color: 0xc4303b },
-    BuildingKind { name: "Arena", about: "Closed ring, double speed, endless waves", x: 295.0, y: 140.0, color: 0xff7a33 },
-    BuildingKind { name: "Boss Hunt", about: "One boss, one appointment, equipment for the winner", x: 665.0, y: 140.0, color: 0xc9a7ff },
-    BuildingKind { name: "Altar", about: "Sacrifice fees for permanent strength", x: 110.0, y: 140.0, color: 0xffd75e },
-    BuildingKind { name: "Pylons", about: "Attune the pylons that stand in the field", x: 850.0, y: 140.0, color: 0x66c7f4 },
-    BuildingKind { name: "Rituals", about: "Make every shift harder for a better reward", x: 160.0, y: 392.0, color: 0xff5fa2 },
-    BuildingKind { name: "Staff Room", about: "Choose who works the next shift", x: 370.0, y: 392.0, color: 0x9be564 },
+    BuildingKind { name: "Dungeons", about: "Four departments, 20 minutes each", x: 480.0, y: 140.0, color: 0xc4303b },
+    BuildingKind { name: "Arena", about: "Closed ring, endless waves", x: 295.0, y: 140.0, color: 0xff7a33 },
+    BuildingKind { name: "Boss Hunt", about: "One boss, one appointment", x: 665.0, y: 140.0, color: 0xc9a7ff },
+    BuildingKind { name: "Altar", about: "Fees for permanent strength", x: 110.0, y: 140.0, color: 0xffd75e },
+    BuildingKind { name: "Pylons", about: "Choose what pylons give", x: 850.0, y: 140.0, color: 0x66c7f4 },
+    BuildingKind { name: "Rituals", about: "Harder shifts, better pay", x: 160.0, y: 392.0, color: 0xff5fa2 },
+    BuildingKind { name: "Staff Room", about: "Choose who works tonight", x: 370.0, y: 392.0, color: 0x9be564 },
     BuildingKind { name: "Wardrobe", about: "Wear, store and scrap equipment", x: 590.0, y: 392.0, color: 0xc08552 },
-    BuildingKind { name: "Library", about: "The guide to everything in here", x: 800.0, y: 392.0, color: 0xbfeaf5 },
+    BuildingKind { name: "Library", about: "Everything explained", x: 800.0, y: 392.0, color: 0xbfeaf5 },
 ]
 
 pub const ACTION_CONTINUE: u64 = 0
@@ -33,6 +33,7 @@ pub const ACTION_CHARACTER: u64 = 1
 pub const ACTION_GUIDE: u64 = 2
 pub const ACTION_END: u64 = 3
 pub const ACTION_QUIT: u64 = 4
+pub const ACTION_CASES: u64 = 5
 
 pub fn Progress.place_open(progress: Progress, place: u64) -> bool {
     progress.best_seconds >= PLACES[place].need_minutes * 60 && progress.wins >= PLACES[place].need_wins
@@ -54,7 +55,7 @@ pub fn Progress.pylon_value(progress: Progress, pylon: u64) -> f32 {
 
 /// Entries of the start menu and of the menu behind Escape.
 pub fn World.menu_actions(world: World) -> Vec<u64> {
-    let actions: Vec<u64> = [ACTION_CONTINUE, ACTION_CHARACTER, ACTION_GUIDE]
+    let actions: Vec<u64> = [ACTION_CONTINUE, ACTION_CHARACTER, ACTION_GUIDE, ACTION_CASES]
     if world.phase == .Paused && world.menu_from == .Playing { actions.push(ACTION_END) }
     actions.push(ACTION_QUIT)
     actions
@@ -104,6 +105,11 @@ fn World.run_action(mut world: World, action: u64) {
             world.phase = .Character
         }
         ACTION_GUIDE => world.open_guide()
+        ACTION_CASES => {
+            world.page_from = world.phase
+            world.selected = 0
+            world.phase = .Cases
+        }
         ACTION_END => world.finish(false)
         _ => {
             // A running shift is booked before the game closes, so no fees are lost.
@@ -122,8 +128,9 @@ fn World.step_character(mut world: World, input: Input, pressed: u32) {
         world.selected = 0
         return
     }
-    if pressed & (KEY_LEFT | KEY_RIGHT) != 0 { world.page = 1 - world.page }
-    for index in 0..2 { if click && page_area(index).holds(input.pointer_x, input.pointer_y) { world.page = index } }
+    if pressed & KEY_RIGHT != 0 { world.page = (world.page + 1) % PAGE_COUNT }
+    if pressed & KEY_LEFT != 0 { world.page = (world.page + PAGE_COUNT - 1) % PAGE_COUNT }
+    for index in 0..PAGE_COUNT { if click && page_area(index).holds(input.pointer_x, input.pointer_y) { world.page = index } }
 }
 
 /// Building whose door the hero stands at, or 99.
@@ -342,14 +349,26 @@ fn World.apply_rules(mut world: World) {
     }
 }
 
+/// The four bosses take turns.
+pub fn hunt_boss(tier: u64) -> u64 {
+    match (tier - 1) % 4 { 0 => KIND_BOSS, 1 => KIND_NOTARY, 2 => KIND_LANDLORD, _ => KIND_AUDITOR }
+}
+
+/// Minute of a dungeon whose strength a tier has.
+pub fn hunt_minutes(tier: u64) -> f32 { 3.1 + 0.8 * tier.to_f32() }
+
 /// Boss hunt: enough forms for a build, then the boss arrives.
 fn World.prepare_hunt(mut world: World) {
-    world.level = 1 + HUNT_LEVELS
-    world.levels_open = HUNT_LEVELS
-    let kind = if world.boss_tier % 3 == 0 { KIND_AUDITOR } else { KIND_BOSS }
+    // Every tier brings two more forms.
+    let levels = HUNT_LEVELS + 2 * (world.boss_tier - 1)
+    world.level = 1 + levels
+    world.levels_open = levels
+    world.runes_open += 2
+    let kind = hunt_boss(world.boss_tier)
     world.add_enemy(kind, false)
     let last = world.enemies.len() - 1
-    world.enemies[last].health = world.enemies[last].health * HUNT_HEALTH
+    // The Auditor is big enough already.
+    world.enemies[last].health = world.enemies[last].health * (if kind == KIND_AUDITOR { 0.8 } else { HUNT_HEALTH })
     world.enemies[last].health_full = world.enemies[last].health
     world.tell("${ENEMIES[kind].name}, tier ${world.boss_tier}. Build first, then fight.")
 }

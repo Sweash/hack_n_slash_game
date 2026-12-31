@@ -35,6 +35,7 @@ pub fn World.press_seal(mut world: World, row: u64, place: u64) {
     let index = tool * SOCKETS + place
     if world.sockets[index].level > 0 && world.sockets[index].seal == seal { world.sockets[index].level += 1 } else { world.sockets[index] = Socket { seal, level: 1 } }
     world.refresh_sheets()
+    world.count(COUNT_SEALS, 1)
     let clause = world.clause_of(tool)
     if clause < CLAUSES.len() {
         world.tell("${CLAUSES[clause].name}: ${CLAUSES[clause].about}")

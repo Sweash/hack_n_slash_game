@@ -1,0 +1,116 @@
+/// Small visual particles. They have their own random numbers and never touch the rules.
+namespace game
+
+pub const PARTICLE_LIMIT: u64 = 1500
+pub const PARTICLE_SPARK: u64 = 0
+pub const PARTICLE_SMOKE: u64 = 1
+pub const PARTICLE_INK: u64 = 2
+pub const PARTICLE_PAPER: u64 = 3
+pub const PARTICLE_EMBER: u64 = 4
+pub const PARTICLE_COIN: u64 = 5
+pub const PARTICLE_MAGIC: u64 = 6
+
+/// Place in the field, `left` of `life` seconds, `size` in logical pixels, `turn` in radians.
+@derive(Copy) pub struct Particle {
+    pub x: f32
+    pub y: f32
+    pub speed_x: f32
+    pub speed_y: f32
+    pub left: f32
+    pub life: f32
+    pub size: f32
+    pub kind: u64
+    pub color: u32
+    pub turn: f32
+}
+
+/// Behavior per kind. Gravity in pixels per second squared, `keep` is the share of speed kept per step.
+@derive(Copy) pub struct ParticleKind { pub gravity: f32, pub keep: f32, pub life: f32, pub size: f32, pub speed: f32, pub spin: f32 }
+pub const PARTICLES: [ParticleKind; 7] = [
+    ParticleKind { gravity: 60.0, keep: 0.92, life: 0.32, size: 2.4, speed: 210.0, spin: 0.0 },
+    ParticleKind { gravity: -26.0, keep: 0.95, life: 0.8, size: 9.0, speed: 32.0, spin: 0.6 },
+    ParticleKind { gravity: 260.0, keep: 0.96, life: 0.5, size: 3.2, speed: 120.0, spin: 0.0 },
+    ParticleKind { gravity: 70.0, keep: 0.94, life: 1.1, size: 5.0, speed: 120.0, spin: 5.0 },
+    ParticleKind { gravity: -70.0, keep: 0.96, life: 0.8, size: 2.6, speed: 38.0, spin: 0.0 },
+    ParticleKind { gravity: 340.0, keep: 0.98, life: 0.65, size: 4.5, speed: 130.0, spin: 9.0 },
+    ParticleKind { gravity: -34.0, keep: 0.94, life: 0.75, size: 3.4, speed: 95.0, spin: 2.0 },
+]
+
+/// Throws `count` particles in all directions, or around `angle` when `spread` is small.
+pub fn World.spray(mut world: World, kind: u64, x: f32, y: f32, count: u64, angle: f32, spread: f32, color: u32) {
+    if std.f32.abs(x - world.hero_x) > 540.0 || std.f32.abs(y - world.hero_y) > 330.0 { return }
+    let rule = PARTICLES[kind]
+    for _ in 0..count {
+        if world.particles.len() >= PARTICLE_LIMIT { return }
+        let way = angle + world.dust.range_f32(-spread, spread)
+        let speed = rule.speed * world.dust.range_f32(0.25, 1.0)
+        let life = rule.life * world.dust.range_f32(0.6, 1.3)
+        let size = rule.size * world.dust.range_f32(0.7, 1.4)
+        world.particles.push(Particle {
+            x, y, speed_x: std.f32.cos(way) * speed, speed_y: std.f32.sin(way) * speed,
+            left: life, life, size, kind, color, turn: way,
+        })
+    }
+}
+
+/// A burst in all directions.
+pub fn World.burst(mut world: World, kind: u64, x: f32, y: f32, count: u64, color: u32) {
+    world.spray(kind, x, y, count, 0.0, std.f32.PI, color)
+}
+
+/// Particles scattered over a circle, for rings, fires and level ups.
+pub fn World.scatter(mut world: World, kind: u64, x: f32, y: f32, radius: f32, count: u64, color: u32) {
+    for _ in 0..count {
+        let angle = world.dust.range_f32(0.0, std.f32.TAU)
+        let away = radius * std.f32.sqrt(world.dust.unit_f32())
+        world.spray(kind, x + std.f32.cos(angle) * away, y + std.f32.sin(angle) * away, 1, angle, 0.6, color)
+    }
+}
+
+pub fn World.step_particles(mut world: World) {
+    let index: u64 = 0
+    while index < world.particles.len() {
+        let particle = world.particles[index]
+        particle.left -= STEP_SECONDS
+        if particle.left <= 0.0 {
+            let last = world.particles.len() - 1
+            world.particles[index] = world.particles[last]
+            world.particles.truncate(last)
+            continue
+        }
+        let rule = PARTICLES[particle.kind]
+        particle.speed_x = particle.speed_x * rule.keep
+        particle.speed_y = particle.speed_y * rule.keep + rule.gravity * STEP_SECONDS
+        particle.x += particle.speed_x * STEP_SECONDS
+        particle.y += particle.speed_y * STEP_SECONDS
+        particle.turn += rule.spin * STEP_SECONDS
+        world.particles[index] = particle
+        index += 1
+    }
+}
+
+/// Dust under the shoes, embers over fires, light around charged places.
+pub fn World.sprinkle(mut world: World) {
+    world.dust_left -= STEP_SECONDS
+    if world.dust_left > 0.0 { return }
+    world.dust_left = 0.1
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    if world.moving { world.spray(PARTICLE_SMOKE, hero_x, hero_y + 18.0, 1, -1.57, 0.8, 0x6b5b68) }
+    for number in 0..world.fires.len() {
+        let fire = world.fires[number]
+        world.scatter(PARTICLE_EMBER, fire.x, fire.y, fire.radius, 1, 0xffa94a)
+    }
+    for number in 0..world.zones.len() {
+        let zone = world.zones[number]
+        if zone.kind == ZONE_FIRE { world.scatter(PARTICLE_EMBER, zone.x, zone.y, zone.size, 1, 0xff7a33) }
+        if zone.kind != ZONE_WALL { continue }
+        let along = world.dust.range_f32(-zone.size, zone.size)
+        world.spray(PARTICLE_EMBER, zone.x + std.f32.cos(zone.angle) * along, zone.y + std.f32.sin(zone.angle) * along, 2, -1.57, 0.5, 0xff7a33)
+    }
+    if world.particles.len() > 900 { return }
+    for index in 0..std.num.min(world.enemies.len(), 1200) {
+        let enemy = world.enemies[index]
+        if enemy.burn_left > 0.0 && (enemy.serial + (world.blink * 10.0).to_u64()) % 6 == 0 { world.spray(PARTICLE_EMBER, enemy.x, enemy.y - 14.0, 1, -1.57, 0.6, 0xffa94a) }
+    }
+}

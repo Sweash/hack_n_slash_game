@@ -37,3 +37,22 @@ for (let seed = 1; seed <= seeds; seed += 1) {
     game.step(0)
   }
 }
+
+// Both switches on, through all modes, with every frame drawn now and then.
+for (const [mode, key] of [['dungeon', KEYS.choice1], ['arena', KEYS.choice2], ['boss', KEYS.choice3]]) {
+  const game = await loadGame(wasm, 5)
+  game.restore('{"office":[30,30,30,20,20,8],"best_seconds":1500,"best_level":60}')
+  for (const press of [KEYS.confirm, key, KEYS.confirm, KEYS.autoSign | KEYS.autoWalk]) {
+    game.step(press)
+    game.step(0)
+  }
+  const phases = new Set()
+  for (let step = 0; step < 90000 && game.stat(0) !== 5; step += 1) {
+    game.step(step % 900 === 0 && game.stat(0) === 6 ? KEYS.confirm : 0)
+    phases.add(game.stat(0))
+    if (step % 23 !== 0) continue
+    const { shapes } = game.frame()
+    if (!shapes.every(Number.isFinite)) throw new Error(`${mode}: NaN or Infinity in step ${step}`)
+  }
+  console.log(`${mode}: ${(game.stat(1) / 60).toFixed(1)} minutes ok, phases ${[...phases].sort((first, second) => first - second).join(' ')}`)
+}

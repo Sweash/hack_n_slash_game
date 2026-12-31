@@ -263,7 +263,7 @@ test "progress survives saving and loading" {
 
 test "the drawing list is complete in every view" {
     let world = at_forms(1)
-    for phase in [Phase.Title, Phase.Playing, Phase.Forms, Phase.Writs, Phase.Gear, Phase.Seals, Phase.Wardrobe, Phase.Paused, Phase.Over, Phase.Won, Phase.Lobby, Phase.Building, Phase.Character, Phase.Guide, Phase.Quit] {
+    for phase in [Phase.Title, Phase.Playing, Phase.Forms, Phase.Writs, Phase.Gear, Phase.Seals, Phase.Wardrobe, Phase.Paused, Phase.Over, Phase.Won, Phase.Lobby, Phase.Building, Phase.Character, Phase.Guide, Phase.Quit, Phase.Runes, Phase.Cases] {
         world.phase = phase
         world.draw()
         assert world.drawing.shapes.len() % DRAW_STRIDE == 0

@@ -2,7 +2,7 @@
 /// same run, so everything can be tested without a browser.
 namespace game
 
-@derive(Copy, Eq, Show) pub enum Phase { Title, Playing, Forms, Writs, Gear, Seals, Wardrobe, Paused, Over, Won, Lobby, Building, Character, Guide, Quit }
+@derive(Copy, Eq, Show) pub enum Phase { Title, Playing, Forms, Writs, Gear, Seals, Wardrobe, Paused, Over, Won, Lobby, Building, Character, Guide, Quit, Runes, Cases }
 
 pub const KEY_LEFT: u32 = 1
 pub const KEY_RIGHT: u32 = 2
@@ -24,6 +24,8 @@ pub const KEY_AUTO_WALK: u32 = 4194304
 pub const KEY_PAWN: u32 = 8388608
 pub const KEY_FOCUS: u32 = 16777216
 pub const KEY_WARDROBE: u32 = 33554432
+/// Not on any keyboard: tools/balance.mjs lets auto walk play like a veteran.
+pub const KEY_VETERAN: u32 = 536870912
 
 pub const SOUND_START: u32 = 1
 pub const SOUND_PICKUP: u32 = 2
@@ -71,6 +73,27 @@ pub const SOUND_DENY: u32 = 14
     pub push_y: f32 = 0.0
     pub slow_left: f32 = 0.0
     pub wait: f32 = 0.0
+    /// Direction 0 to 7, see `direction_of`.
+    pub face: u64 = 0
+    /// What a boss or a brute does right now, for how long, and how long it takes.
+    pub act: u64 = 0
+    pub act_time: f32 = 0.0
+    pub act_full: f32 = 0.0
+    pub aim: f32 = 0.0
+    /// 0, then 1 below 66% health and 2 below 33%.
+    pub rage: u64 = 0
+    pub combo: u64 = 0
+    /// A mimic that still pretends to be a chest.
+    pub hidden: bool = false
+    /// Stands beside a chest until somebody comes close.
+    pub guard: bool = false
+    pub frozen_left: f32 = 0.0
+    /// Blessed by a candle monk: faster for a moment.
+    pub zeal_left: f32 = 0.0
+    /// Members of a column run straight ahead for a while.
+    pub rush_x: f32 = 0.0
+    pub rush_y: f32 = 0.0
+    pub rush_left: f32 = 0.0
 }
 
 @derive(Copy) pub struct Letter {
@@ -82,16 +105,19 @@ pub const SOUND_DENY: u32 = 14
     pub pierce: i64
     pub last: u64
 }
-@derive(Copy) pub struct Shot { pub x: f32, pub y: f32, pub speed_x: f32, pub speed_y: f32, pub left: f32, pub damage: f32 }
+/// `look`: 0 paper ball, 1 coin, 2 key, 3 sheet of paper. `back` pulls keys home again.
+@derive(Copy) pub struct Shot { pub x: f32, pub y: f32, pub speed_x: f32, pub speed_y: f32, pub left: f32, pub damage: f32, pub look: u64 = 0, pub back_x: f32 = 0.0, pub back_y: f32 = 0.0 }
 @derive(Copy) pub struct Fire { pub x: f32, pub y: f32, pub radius: f32, pub left: f32, pub tick: f32 }
-/// Experience, sandwiches and prizes on the ground. Prize 1 is a stamp, 2 a seal, 3 equipment.
-@derive(Copy) pub struct Drop { pub x: f32, pub y: f32, pub value: f32, pub stamp: bool = false, pub snack: bool = false, pub prize: u64 = 0, pub pulled: bool = false }
+/// Experience, sandwiches and prizes on the ground. Prize 1 is a stamp, 2 a seal, 3 equipment,
+/// 4 a rune, 5 a magnet, 6 a bomb, 7 a coin worth `fees`.
+@derive(Copy) pub struct Drop { pub x: f32, pub y: f32, pub value: f32, pub stamp: bool = false, pub snack: bool = false, pub prize: u64 = 0, pub pulled: bool = false, pub fees: f32 = 0.0 }
 @derive(Copy) pub struct Dog { pub x: f32, pub y: f32, pub bite: f32, pub left: bool = false }
 @derive(Copy) pub struct Clip { pub x: f32, pub y: f32, pub way_x: f32, pub way_y: f32, pub age: f32, pub tick: f32 }
+@derive(Copy, Eq, Show) pub struct Rune { pub rune: u64 = 0, pub level: u64 = 0 }
 @derive(Copy) pub struct Socket { pub seal: u64 = 0, pub level: u64 = 0 }
 /// Repeated casts and explosions wait here for a moment.
 @derive(Copy) pub struct Pending { pub tool: u64, pub left: f32 }
-@derive(Copy) pub struct Blast { pub x: f32, pub y: f32, pub damage: f32 }
+@derive(Copy) pub struct Blast { pub x: f32, pub y: f32, pub damage: f32, pub ice: bool = false }
 
 pub const MARK_SWING: u64 = 0
 pub const MARK_ZAP: u64 = 1
@@ -100,7 +126,24 @@ pub const MARK_BLAST: u64 = 3
 pub const MARK_DEATH: u64 = 4
 pub const MARK_TAPE: u64 = 5
 pub const MARK_SPIKES: u64 = 6
-@derive(Copy) pub struct Mark { pub kind: u64, pub x: f32, pub y: f32, pub size: f32, pub angle: f32, pub left: f32, pub life: f32 }
+/// A hit at this place, `info` is the tool.
+pub const MARK_HIT: u64 = 7
+/// Something was picked up, `info` is its figure number.
+pub const MARK_PICKUP: u64 = 8
+pub const MARK_LEVEL: u64 = 9
+/// Line of a jumping hit: from the place along `angle` over `size`.
+pub const MARK_JUMP: u64 = 10
+pub const MARK_FREEZE: u64 = 11
+pub const MARK_SHATTER: u64 = 12
+pub const MARK_BOMB: u64 = 13
+pub const MARK_PULL: u64 = 14
+/// A prop broke, `info` is its figure number.
+pub const MARK_BREAK: u64 = 15
+/// Impact of a boss attack, `info` is the effect of its warning.
+pub const MARK_SLAM: u64 = 16
+pub const MARK_REVEAL: u64 = 17
+/// Death marks carry the figure number of the rival in `info` and its direction in `face`.
+@derive(Copy) pub struct Mark { pub kind: u64, pub x: f32, pub y: f32, pub size: f32, pub angle: f32, pub left: f32, pub life: f32, pub info: u64 = 0, pub face: u64 = 0, pub elite: bool = false }
 @derive(Copy) pub struct Figure { pub x: f32, pub y: f32, pub value: f32, pub left: f32, pub crit: bool }
 
 /// Finished values of a tool, recalculated only when something changes.
@@ -115,6 +158,9 @@ pub const MARK_SPIKES: u64 = 6
     pub burn: f32 = 0.0
     pub slow: f32 = 0.0
     pub clause: u64 = 99
+    pub rune: u64 = 0
+    /// 0 means that the tool has no rune.
+    pub rune_level: u64 = 0
 }
 
 /// What stays after a run. The host stores it as JSON. New fields need a default so that old
@@ -144,6 +190,11 @@ pub const MARK_SPIKES: u64 = 6
     pub pylons: Vec<u64> = []
     pub boss_best: u64 = 0
     pub wave_best: u64 = 0
+    /// Sums over all shifts, see the `COUNT` numbers.
+    pub counts: Vec<u64> = []
+    /// Closed case files and hints that were already shown.
+    pub cases: Vec<u64> = []
+    pub hints: Vec<u64> = []
 }
 
 /// Unreadable saves count as empty.
@@ -155,6 +206,7 @@ pub fn Progress.parse(saved: str) -> Progress {
     if progress.place >= PLACE_COUNT { progress.place = 0 }
     if progress.pylon >= PYLONS.len() { progress.pylon = 0 }
     progress.rituals.retain { ritual => ritual < RITUALS.len() }
+    progress.cases.retain { number => number < CASES.len() }
     progress.repair_locker()
     progress
 }
@@ -210,6 +262,26 @@ pub struct World {
     pub site_left: f32 = 0.0
     pub site_count: u64 = 0
     pub sites_done: u64 = 0
+    /// Announced crowd: its number and the seconds until it arrives, 0 when none is on the way.
+    pub event_kind: u64 = 99
+    pub event_warning: f32 = 0.0
+    pub event_left: f32 = 0.0
+    pub event_angle: f32 = 0.0
+    pub event_x: f32 = 0.0
+    pub event_y: f32 = 0.0
+    pub gift_left: f32 = 0.0
+    /// Keys of broken props.
+    pub broken: Vec<u64> = []
+    pub break_left: f32 = 0.0
+    /// Counters of this shift, see the `COUNT` numbers.
+    pub tally: Vec<u64> = []
+    pub check_left: f32 = 0.0
+    /// Case file closed last, shown for a moment.
+    pub case_news: u64 = 0
+    pub case_news_left: f32 = 0.0
+    /// Hint on the screen while `hint_left` is above 0.
+    pub hint_open: u64 = 0
+    pub hint_left: f32 = 0.0
     pub vents: Vec<Vent> = []
     pub vent_left: f32 = 0.0
     pub mailed: Vec<Item> = []
@@ -218,11 +290,27 @@ pub struct World {
     pub hero_x: f32 = 0.0
     pub hero_y: f32 = 0.0
     pub face_left: bool = false
+    /// Direction 0 to 7 of the hero, see `direction_of`.
+    pub aim: u64 = 0
+    pub moving: bool = false
+    /// Walk phase: grows by 1 per frame of the walk, 8 frames are one round.
+    pub walk_phase: f32 = 0.0
+    /// Seconds for which the hero is stuck in a web.
+    pub web_left: f32 = 0.0
     pub health: f32 = 0.0
     pub hurt_left: f32 = 0.0
+    /// What hit the hero last: kind of a rival, 100 plus an effect, 200 plus a zone, 300 a shot, 400 steam.
+    pub hurt_by: u64 = 0
     pub walk_x: f32 = 0.0
     pub walk_y: f32 = 0.0
     pub walk_left: f32 = 0.0
+    /// Where auto walk heads for. `walk_goal` is one of the `GOAL` numbers, 0 means nowhere.
+    pub walk_goal: u64 = 0
+    pub walk_goal_x: f32 = 0.0
+    pub walk_goal_y: f32 = 0.0
+    pub walk_goal_left: f32 = 0.0
+    /// Only for balance runs: auto walk plays like a veteran.
+    pub veteran: bool = false
 
     pub level: u64 = 1
     pub xp: f32 = 0.0
@@ -249,6 +337,18 @@ pub struct World {
     pub seals_open: u64 = 0
     pub seal_offers: Vec<u64> = []
     pub seal_chosen: u64 = 0
+    /// One rune per tool, level 0 means empty.
+    pub runes: Vec<Rune> = []
+    pub runes_open: u64 = 0
+    pub rune_offers: Vec<u64> = []
+    pub rune_chosen: u64 = 0
+    /// Casts per tool, for the echo rune.
+    pub casts: Vec<u64> = []
+    /// Center of the running attack, for the magnet rune.
+    pub impact_x: f32 = 0.0
+    pub impact_y: f32 = 0.0
+    /// Extra hits that runes may still cause in this step.
+    pub rune_budget: u64 = 0
     pub tool_kills: Vec<f32> = []
     pub dogs: Vec<Dog> = []
     pub clips: Vec<Clip> = []
@@ -273,6 +373,15 @@ pub struct World {
     pub blasts: Vec<Blast> = []
     pub marks: Vec<Mark> = []
     pub figures: Vec<Figure> = []
+    pub warnings: Vec<Warning> = []
+    pub zones: Vec<Zone> = []
+    pub particles: Vec<Particle> = []
+    pub dust: std.rand.Rng = std.rand.seeded(77)
+    pub dust_left: f32 = 0.0
+    /// Strength of the screen shake, 0 to 1.
+    pub shake: f32 = 0.0
+    /// Seconds left of the light around the hero after a new level.
+    pub level_glow: f32 = 0.0
     pub cooldowns: Vec<f32> = []
     pub orbit: f32 = 0.0
     pub spawn_left: f32 = 0.0
@@ -334,6 +443,10 @@ fn World.reset_run(mut world: World) {
     world.sockets = Vec.filled(TOOL_COUNT * SOCKETS, Socket {})
     world.seals_open = 0
     world.seal_offers.clear()
+    world.runes = Vec.filled(TOOL_COUNT, Rune {})
+    world.runes_open = 0
+    world.rune_offers.clear()
+    world.casts = Vec.filled(TOOL_COUNT, 0)
     world.tool_kills = Vec.filled(TOOL_COUNT, 0.0)
     world.dogs.clear()
     world.clips.clear()
@@ -341,6 +454,13 @@ fn World.reset_run(mut world: World) {
     world.site_left = 18.0
     world.site_count = world.rng.below(3)
     world.sites_done = 0
+    world.event_kind = 99
+    world.event_warning = 0.0
+    world.event_left = 85.0
+    world.gift_left = 40.0
+    world.broken.clear()
+    world.tally = Vec.filled(COUNT_TOTAL, 0)
+    world.hint_left = 0.0
     world.vents.clear()
     world.vent_left = 6.0
     world.mailed.clear()
@@ -355,6 +475,15 @@ fn World.reset_run(mut world: World) {
     world.blasts.clear()
     world.marks.clear()
     world.figures.clear()
+    world.warnings.clear()
+    world.zones.clear()
+    world.particles.clear()
+    world.shake = 0.0
+    world.level_glow = 0.0
+    world.web_left = 0.0
+    world.walk_goal = GOAL_NONE
+    world.walk_goal_left = 0.0
+    world.walk_left = 0.0
     world.cooldowns = Vec.filled(TOOL_COUNT, 0.3)
     world.dealt = Vec.filled(TOOL_COUNT, 0.0)
     world.spawn_left = 0.0
@@ -374,6 +503,7 @@ pub fn World.start_run(mut world: World) {
         return
     }
     world.reset_run()
+    world.unpack_gifts()
     world.phase = .Playing
     match world.mode {
         MODE_ARENA => {
@@ -396,7 +526,7 @@ pub fn World.tell(mut world: World, message: str) {
 pub fn World.minutes(world: World) -> f32 {
     match world.mode {
         MODE_ARENA => world.seconds / 60.0 * ARENA_TEMPO
-        MODE_BOSS => 2.0 + 2.0 * world.boss_tier.to_f32() + world.seconds / 60.0
+        MODE_BOSS => hunt_minutes(world.boss_tier) + world.seconds / 60.0
         _ => world.seconds / 60.0
     }
 }
@@ -408,6 +538,10 @@ pub fn World.step(mut world: World, input: Input) {
     let pressed = input.held & ~world.previous_held
     world.previous_held = input.held
     world.notice_left = std.f32.max(world.notice_left - STEP_SECONDS, 0.0)
+    if world.phase == .Playing || world.phase == .Forms { world.hint_left = std.f32.max(world.hint_left - STEP_SECONDS, 0.0) }
+    world.case_news_left = std.f32.max(world.case_news_left - STEP_SECONDS, 0.0)
+    world.shake = std.f32.max(world.shake - STEP_SECONDS * 2.4, 0.0)
+    world.level_glow = std.f32.max(world.level_glow - STEP_SECONDS, 0.0)
     if pressed & KEY_AUTO_SIGN != 0 {
         world.auto_sign = !world.auto_sign
         world.tell(if world.auto_sign { "Auto sign on" } else { "Auto sign off" })
@@ -416,6 +550,7 @@ pub fn World.step(mut world: World, input: Input) {
         world.auto_walk = !world.auto_walk
         world.tell(if world.auto_walk { "Auto walk on" } else { "Auto walk off" })
     }
+    if pressed & KEY_VETERAN != 0 { world.veteran = true }
     if pressed & KEY_FOCUS != 0 {
         world.progress.focus = (world.progress.focus + 1) % FOCUSES.len()
         world.save_pending = true
@@ -437,6 +572,8 @@ pub fn World.step(mut world: World, input: Input) {
         .Gear => world.step_gear(input, pressed)
         .Seals => world.step_seals(input, pressed)
         .Wardrobe => world.step_wardrobe(input, pressed)
+        .Runes => world.step_runes(input, pressed)
+        .Cases => world.step_cases(input, pressed)
         .Over => if confirm || click { world.to_lobby() }
         .Won => {
             if world.mode == MODE_BOSS && (confirm || click || pause) { world.to_lobby() }
@@ -492,6 +629,9 @@ pub fn World.finish(mut world: World, won: bool) {
     world.booked = (world.fees * world.fee_factor * (1.0 + 0.4 * world.case_level.to_f32())).to_u64()
     world.progress.fees += world.booked
     world.fees = 0.0
+    world.count(COUNT_FEES, world.booked)
+    world.book_tally()
+    world.check_cases()
     world.save_pending = true
     world.sounds.push(if won { SOUND_BOSS } else { SOUND_OVER })
 }
@@ -505,12 +645,19 @@ fn axis(held: u32, negative: u32, positive: u32) -> f32 {
 fn World.play(mut world: World, input: Input) {
     world.seconds += STEP_SECONDS
     world.hurt_left = std.f32.max(world.hurt_left - STEP_SECONDS, 0.0)
+    world.web_left = std.f32.max(world.web_left - STEP_SECONDS, 0.0)
     world.health = std.f32.min(world.health + world.regen * STEP_SECONDS, world.health_full)
+    world.rune_budget = 40
     world.move_hero(input)
+    world.break_props()
     world.run_sites()
+    world.run_gifts()
+    world.run_events()
     world.fill_crowd()
     world.sort_cells()
     world.move_crowd()
+    world.run_warnings()
+    world.run_zones()
     world.use_tools()
     world.move_letters()
     world.burn_fires()
@@ -522,6 +669,15 @@ fn World.play(mut world: World, input: Input) {
     world.collect_drops()
     world.move_shots()
     world.age_marks()
+    world.sprinkle()
+    world.step_particles()
+    world.watch_hints()
+    world.check_left -= STEP_SECONDS
+    if world.check_left <= 0.0 {
+        world.check_left = 1.0
+        world.count(COUNT_SECONDS, 1)
+        world.check_cases()
+    }
     world.most_enemies = std.num.max(world.most_enemies, world.enemies.len())
     if world.health <= 0.0 {
         world.health = 0.0
@@ -531,13 +687,17 @@ fn World.play(mut world: World, input: Input) {
     if world.phase != .Playing { return }
     if world.writs_open > 0 { world.open_writs() }
     else if world.found.len() > 0 { world.open_gear() }
+    else if world.runes_open > 0 { world.open_runes() }
     else if world.seals_open > 0 { world.open_seals() }
     else if world.levels_open > 0 { world.open_forms() }
 }
 
 fn World.move_hero(mut world: World, input: Input) {
+    world.moving = false
+    if !world.auto_walk { world.walk_goal = GOAL_NONE }
     let push_x = axis(input.held, KEY_LEFT, KEY_RIGHT)
     let push_y = axis(input.held, KEY_UP, KEY_DOWN)
+    let pace: f32 = 1.0
     // Finger or mouse button held: walk towards the pointer. The bailiff is always in the center.
     if push_x == 0.0 && push_y == 0.0 && input.held & KEY_POINTER != 0 {
         push_x = input.pointer_x - VIEW_WIDTH * 0.5
@@ -546,12 +706,17 @@ fn World.move_hero(mut world: World, input: Input) {
     }
     if push_x == 0.0 && push_y == 0.0 && world.auto_walk {
         world.plan_walk()
+        if !world.veteran { pace = STROLL }
         push_x = world.walk_x
         push_y = world.walk_y
     }
     let length = std.f32.hypot(push_x, push_y)
     if length < 0.01 { return }
-    let reach = world.move_speed * STEP_SECONDS / length
+    let speed = pace * (if world.web_left > 0.0 { world.move_speed * 0.5 } else { world.move_speed })
+    let reach = speed * STEP_SECONDS / length
+    world.moving = true
+    world.aim = direction_of(push_x, push_y)
+    world.walk_phase = std.f32.rem_euclid(world.walk_phase + speed * STEP_SECONDS / 13.0, 8.0)
     world.hero_x += push_x * reach
     world.hero_y += push_y * reach
     if world.mode == MODE_ARENA {
@@ -566,9 +731,14 @@ fn World.move_hero(mut world: World, input: Input) {
 }
 
 /// Damage to the bailiff. Armor subtracts, at least one fifth always gets through.
-pub fn World.hurt(mut world: World, damage: f32) {
+pub fn World.hurt(mut world: World, damage: f32, source: u64) {
     if world.hurt_left > 0.0 { return }
-    world.health -= std.f32.max(damage - world.armor, damage * 0.2)
+    world.hurt_by = source
+    let glass: f32 = 1.0
+    for tool in world.tools { if world.runes[tool].level > 0 && world.runes[tool].rune == RUNE_GLASS { glass += 0.15 } }
+    world.health -= std.f32.max(damage - world.armor, damage * 0.2) * glass
+    world.quake(0.45)
+    world.burst(PARTICLE_INK, world.hero_x, world.hero_y - 10.0, 8, 0xe5484d)
     world.hurt_left = HURT_SECONDS
     if world.has_tool(TOOL_CLAIM) { world.pending.push(Pending { tool: TOOL_CLAIM, left: 0.0 }) }
     world.sounds.push(SOUND_HURT)

@@ -58,7 +58,7 @@ pub fn socket_area(row: u64, place: u64) -> Area {
 pub const SEAL_SKIP_AREA: Area = Area { x: 280.0, y: 500.0, width: 300.0, height: 32.0 }
 
 pub fn menu_area(index: u64) -> Area {
-    Area { x: 480.0, y: 240.0 + index.to_f32() * 50.0, width: 320.0, height: 42.0 }
+    Area { x: 480.0, y: 222.0 + index.to_f32() * 48.0, width: 320.0, height: 42.0 }
 }
 
 /// Cards inside a building, three per row.
@@ -68,6 +68,25 @@ pub fn card_area(index: u64) -> Area {
     Area { x: 196.0 + column * 284.0, y: 184.0 + row * 126.0, width: 272.0, height: 114.0 }
 }
 
-pub fn page_area(index: u64) -> Area { Area { x: 370.0 + index.to_f32() * 220.0, y: 36.0, width: 210.0, height: 32.0 } }
-pub fn guide_tab_area(index: u64) -> Area { Area { x: 92.0 + index.to_f32() * 97.0, y: 76.0, width: 93.0, height: 30.0 } }
+/// Pages of the character view: person, tools, statistics.
+pub const PAGE_COUNT: u64 = 3
+pub fn page_area(index: u64) -> Area { Area { x: 260.0 + index.to_f32() * 220.0, y: 36.0, width: 210.0, height: 32.0 } }
+pub fn guide_tab_area(index: u64) -> Area { Area { x: 84.0 + index.to_f32() * 88.0, y: 76.0, width: 84.0, height: 30.0 } }
 pub fn guide_entry_area(index: u64) -> Area { Area { x: 160.0, y: 116.0 + index.to_f32() * 23.0, width: 230.0, height: 22.0 } }
+
+/// Three runes on offer above, the tools below.
+pub fn rune_area(index: u64) -> Area {
+    Area { x: VIEW_WIDTH * 0.5 + (index.to_f32() - 1.0) * 230.0, y: 150.0, width: 214.0, height: 120.0 }
+}
+pub fn rune_tool_area(row: u64) -> Area {
+    Area { x: VIEW_WIDTH * 0.5, y: 256.0 + row.to_f32() * 46.0, width: 520.0, height: 42.0 }
+}
+pub const RUNE_SKIP_AREA: Area = Area { x: 480.0, y: 506.0, width: 300.0, height: 32.0 }
+
+/// Case files, ten columns and three rows.
+pub const CASE_COLUMNS: u64 = 10
+pub fn case_area(index: u64) -> Area {
+    let column = (index % CASE_COLUMNS).to_f32()
+    let row = (index / CASE_COLUMNS).to_f32()
+    Area { x: 84.0 + column * 88.0, y: 132.0 + row * 88.0, width: 80.0, height: 80.0 }
+}

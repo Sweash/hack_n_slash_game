@@ -18,7 +18,7 @@ The lobby is a walkable office with nine buildings.
 | Wardrobe | 28 pieces of equipment that stay |
 | Library | The guide with all rules, values, tools, seals and rivals |
 
-Altars, pylons and ritual circles also stand in the field during a shift. Arrows at the edge show the way.
+Altars, pylons, ritual circles, guarded chests and rune stones also stand in the field during a shift. Arrows at the edge show the way. About once a minute a special crowd is announced. Bosses, brutes and monks warn on the ground before they strike.
 
 ## Play
 
@@ -29,13 +29,15 @@ Build the game and open `dist/index.html`. It is one file and runs offline in a 
 | WASD, arrows, held mouse button or finger | Walk. Tools work by themselves |
 | 1 to 9 or click | Sign a form |
 | H, T, X, R | Shelve, sign twice, shred, redraw |
-| C | Skip a level for a snack, or leave a seal |
+| C | Skip a level for a snack, or leave a seal or a rune |
 | Q, F, E | Auto sign, what it prefers, auto walk |
 | G | Wardrobe, in the lobby |
 | Esc | Menu: character with values and armor, guide, end the shift, quit |
 | M | Mute. The slider sets the volume |
 
 Shelved forms gain 15% per level until you sign them. Signing an older form does not raise the tier of its owner. Every fifth tier counts double.
+
+Every tool holds one rune, which changes what its hits do. Thirty case files pay fees, and some give a gift at every start.
 
 ## Build and test
 
@@ -47,9 +49,10 @@ node tools/build.mjs
 node tools/smoke.mjs
 node tools/balance.mjs 6
 node tools/balance.mjs 6 auto 12 '' arena
+node tools/balance.mjs 6 veteran
 ```
 
-`balance.mjs` plays whole runs with both switches on and prints how they end. For late parts of a run in the browser, add `#tempo=20` to the address.
+`balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. For late parts of a run in the browser, add `#tempo=20` to the address.
 
 ## Structure
 
@@ -62,8 +65,14 @@ node tools/balance.mjs 6 auto 12 '' arena
 | `game/sites.blood` | Altars, pylons and circles in the field, steam vents |
 | `game/gear.blood`, `game/seals.blood` | Equipment and wardrobe, seals and clauses |
 | `game/guide.blood` | Texts and pages of the guide |
-| `game/tools.blood` | Tools and hits |
-| `game/crowd.blood` | Enemies, grid, drops, auto walk |
+| `game/tools.blood`, `game/runes.blood` | Tools and hits, runes |
+| `game/crowd.blood` | Enemies, grid, drops |
+| `game/bosses.blood` | Attacks of bosses, brutes and monks with their warnings |
+| `game/events.blood` | Announced crowds, chests, finds, things that break |
+| `game/walk.blood` | Auto walk |
+| `game/cases.blood` | Case files, statistics, hints |
+| `game/particles.blood` | Visual particles with their own random numbers |
+| `game/icons.blood` | Icon and figure numbers, directions |
 | `game/view.blood`, `game/draw.blood`, `game/layout.blood` | Drawing and places of buttons |
 | `web/` | Browser host, figures and sounds |
 

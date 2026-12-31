@@ -1,0 +1,475 @@
+/// Runes, boss attacks, events, case files, hints, particles and auto walk.
+namespace game
+
+fn on_shift(seed: u64) -> World {
+    let world = World.new(seed)
+    world.start_mode(MODE_DUNGEON)
+    world
+}
+
+/// Puts a rival at a place and returns its index.
+fn World.place_rival(mut world: World, kind: u64, x: f32, y: f32) -> u64 {
+    world.add_enemy(kind, false)
+    let last = world.enemies.len() - 1
+    world.enemies[last].x = x
+    world.enemies[last].y = y
+    world.sort_cells()
+    last
+}
+
+/// A step of the shift that skips all choices and keeps the hero healthy.
+fn World.keep_going(mut world: World, input: Input) {
+    world.health = world.health_full
+    world.levels_open = 0
+    world.writs_open = 0
+    world.runes_open = 0
+    world.seals_open = 0
+    world.found.clear()
+    world.phase = .Playing
+    world.step(input)
+}
+
+test "directions go clockwise from south" {
+    let ways: [(f32, f32); 8] = [(0.0, 1.0), (-1.0, 1.0), (-1.0, 0.0), (-1.0, -1.0), (0.0, -1.0), (1.0, -1.0), (1.0, 0.0), (1.0, 1.0)]
+    for index in 0..8 {
+        let (way_x, way_y) = ways[index]
+        assert direction_of(way_x * 3.0, way_y * 3.0) == index
+    }
+    let world = on_shift(1)
+    world.step(Input { held: KEY_LEFT })
+    assert world.aim == 2
+    assert world.moving
+    assert world.walk_phase > 0.0
+    world.step(Input {})
+    assert world.aim == 2
+    assert !world.moving
+}
+
+test "particles stay few and never change the shift" {
+    let first = on_shift(4)
+    let second = on_shift(4)
+    for _ in 0..1500 {
+        first.keep_going(Input { held: KEY_RIGHT })
+        second.keep_going(Input { held: KEY_RIGHT })
+        second.particles.clear()
+        assert first.particles.len() <= PARTICLE_LIMIT
+    }
+    assert first.kills > 0
+    assert first.kills == second.kills
+    assert first.hero_x == second.hero_x
+    for _ in 0..20 { first.burst(PARTICLE_SPARK, first.hero_x, first.hero_y, 200, 0xffffff) }
+    assert first.particles.len() == PARTICLE_LIMIT
+}
+
+test "the hero can leave every warning in time" {
+    for kind in [KIND_BOSS, KIND_AUDITOR, KIND_NOTARY, KIND_LANDLORD, KIND_BRUTE] {
+        for share in [1.0f32, 0.5, 0.2] {
+            let world = on_shift(3)
+            world.tools.clear()
+            let boss = world.place_rival(kind, 180.0, 0.0)
+            let seen: u64 = 0
+            for _ in 0..1800 {
+                world.enemies.truncate(1)
+                world.enemies[boss].health = world.enemies[boss].health_full * share
+                let before = world.warnings.len()
+                world.sort_cells()
+                world.move_crowd()
+                for index in before..world.warnings.len() {
+                    let warning = world.warnings[index]
+                    seen += 1
+                    assert warning.total >= 0.5
+                    // Way out: over the edge of a circle, or sideways out of a line.
+                    let way = if warning.shape == SHAPE_WARN_CIRCLE { warning.size } else if warning.shape == SHAPE_WARN_LINE { warning.width } else { 0.0 }
+                    assert (way + HERO_RADIUS * 0.6) / HERO_SPEED < warning.total
+                }
+                world.run_warnings()
+                world.run_zones()
+                if world.shots.len() > 100 { world.shots.clear() }
+            }
+            assert seen > 3
+        }
+    }
+}
+
+test "a warning hurts whoever stays and spares whoever leaves" {
+    let world = on_shift(1)
+    let stamp = Warning { shape: SHAPE_WARN_CIRCLE, effect: EFFECT_STAMP, x: 0.0, y: 0.0, size: 46.0, left: 0.01, total: 1.0, damage: 20.0 }
+    world.warnings = [stamp]
+    world.run_warnings()
+    assert world.health < world.health_full
+    assert world.warnings.len() == 0
+    let health = world.health
+    world.hurt_left = 0.0
+    world.hero_x = 60.0
+    world.warnings = [stamp]
+    world.run_warnings()
+    assert world.health == health
+}
+
+test "shapes hold what they show" {
+    let line = Warning { shape: SHAPE_WARN_LINE, effect: EFFECT_DASH, x: 0.0, y: 0.0, size: 100.0, width: 10.0, left: 1.0, total: 1.0 }
+    assert line.holds(50.0, 5.0, 0.0)
+    assert !line.holds(50.0, 15.0, 0.0)
+    assert !line.holds(-20.0, 0.0, 0.0)
+    let cone = Warning { shape: SHAPE_WARN_CONE, effect: EFFECT_SLAM, x: 0.0, y: 0.0, size: 100.0, width: 0.5, left: 1.0, total: 1.0 }
+    assert cone.holds(80.0, 10.0, 0.0)
+    assert !cone.holds(0.0, 80.0, 0.0)
+    let ring = Warning { shape: SHAPE_WARN_GAP, effect: EFFECT_PAPER, x: 0.0, y: 0.0, size: 100.0, width: 0.4, left: 1.0, total: 1.0 }
+    assert !ring.holds(80.0, 0.0, 0.0)
+    assert ring.holds(-80.0, 0.0, 0.0)
+}
+
+test "a web slows, a fire line hurts and a settled boss takes both along" {
+    let world = on_shift(1)
+    world.zones = [Zone { kind: ZONE_WEB, x: 0.0, y: 0.0, size: 60.0, left: 3.0, total: 3.0, owner: 7 }]
+    world.run_zones()
+    assert world.web_left > 0.0
+    world.move_hero(Input { held: KEY_RIGHT })
+    assert world.hero_x < HERO_SPEED * STEP_SECONDS * 0.6
+    world.zones.push(Zone { kind: ZONE_WALL, x: 0.0, y: 0.0, size: 100.0, width: 10.0, left: 3.0, total: 3.0, damage: 10.0, owner: 7 })
+    world.run_zones()
+    assert world.health < world.health_full
+    world.void_attacks(7)
+    assert world.zones.len() == 0
+}
+
+test "a boss gets angry at two thirds and at one third" {
+    let world = on_shift(1)
+    let boss = world.place_rival(KIND_NOTARY, 200.0, 0.0)
+    world.move_crowd()
+    assert world.enemies[boss].rage == 0
+    world.enemies[boss].health = world.enemies[boss].health_full * 0.5
+    world.move_crowd()
+    assert world.enemies[boss].rage == 1
+    world.enemies[boss].health = world.enemies[boss].health_full * 0.2
+    world.move_crowd()
+    assert world.enemies[boss].rage == 2
+}
+
+test "departments and the hunt bring different bosses" {
+    for tier in 1..5 { assert hunt_boss(tier) == hunt_boss(tier + 4) }
+    for tier in 2..5 { assert hunt_boss(tier) != hunt_boss(tier - 1) }
+    for place in 0..PLACE_COUNT {
+        assert PLACES[place].bosses[0] != PLACES[place].bosses[1]
+        assert PLACES[place].bosses[1] != PLACES[place].bosses[2]
+        let world = World.new(1)
+        world.progress.best_seconds = 9000
+        world.progress.wins = 1
+        world.progress.place = place
+        world.start_mode(MODE_DUNGEON)
+        world.seconds = 301.0
+        world.fill_crowd()
+        assert world.enemies[0].kind == PLACES[place].bosses[0]
+    }
+}
+
+test "every rune works on every tool" {
+    for rune in 0..RUNES.len() {
+        for tool in 0..TOOL_COUNT {
+            let world = on_shift(5)
+            world.tools = [tool]
+            let plain = world.sheets[tool]
+            world.rune_offers = [rune]
+            world.rune_chosen = 0
+            world.carve_rune(0)
+            assert world.runes[tool].level == 1
+            world.bonus[tool * STAT_WIDTH + STAT_CRIT] = 0.5
+            world.refresh_sheets()
+            let sheet = world.sheets[tool]
+            match rune {
+                RUNE_GIANT => {
+                    assert sheet.area > plain.area * 1.3
+                    assert sheet.damage > plain.damage * 1.6
+                    assert sheet.cooldown > plain.cooldown * 1.3
+                    continue
+                }
+                RUNE_SWARM => {
+                    assert sheet.count >= plain.count + 2
+                    assert sheet.damage < plain.damage
+                    continue
+                }
+                RUNE_GLASS => {
+                    assert sheet.damage > plain.damage * 1.9
+                    continue
+                }
+                _ => {}
+            }
+            let seen = false
+            for step in 0..2400 {
+                // A fresh crowd now and then, because coins miss whoever stands too close.
+                if step % 90 == 0 { world.enemies.clear() }
+                while world.enemies.len() < 14 {
+                    let angle = world.enemies.len().to_f32()
+                    let far = 40.0 + 6.0 * (world.serial % 9).to_f32()
+                    let index = world.place_rival(KIND_DEBTOR, std.f32.cos(angle) * far, std.f32.sin(angle) * far)
+                    if rune == RUNE_MIDAS { world.enemies[index].health = 6.0 }
+                }
+                world.keep_going(Input {})
+                match rune {
+                    RUNE_FROST => for mark in world.marks { if mark.kind == MARK_FREEZE { seen = true } }
+                    RUNE_VAMPIRE => if world.rune_budget < 40 { seen = true }
+                    RUNE_ECHO => if world.casts[tool] >= 4 { seen = true }
+                    RUNE_MIDAS => for drop in world.drops { if drop.prize == 7 { seen = true } }
+                    RUNE_MAGNET => for mark in world.marks { if mark.kind == MARK_PULL { seen = true } }
+                    RUNE_THUNDER => for mark in world.marks { if mark.kind == MARK_ZAP && mark.size >= 46.0 { seen = true } }
+                    _ => for mark in world.marks { if mark.kind == MARK_JUMP { seen = true } }
+                }
+                if seen { break }
+            }
+            assert seen
+        }
+    }
+}
+
+test "equal runes raise the level, others replace" {
+    let world = on_shift(1)
+    world.rune_offers = [RUNE_GLASS, RUNE_FROST]
+    world.rune_chosen = 0
+    world.carve_rune(0)
+    let once = world.sheets[0].damage
+    world.carve_rune(0)
+    assert world.runes[0].level == 2
+    assert world.sheets[0].damage > once
+    world.rune_chosen = 1
+    world.carve_rune(0)
+    assert world.runes[0] == Rune { rune: RUNE_FROST, level: 1 }
+}
+
+test "the choice of runes works by keys, clicks and auto sign" {
+    for way in 0..3 {
+        let world = on_shift(2)
+        world.runes_open = 1
+        world.open_runes()
+        world.open_seconds = 1.0
+        world.auto_sign = way == 2
+        if way == 0 {
+            world.step(Input { held: KEY_CHOICE_1 << 1 })
+            assert world.rune_chosen == 1
+            world.step(Input { held: KEY_CONFIRM })
+        } else if way == 1 {
+            let area = rune_tool_area(0)
+            world.step(Input { held: KEY_POINTER, pointer_x: area.x, pointer_y: area.y })
+        } else { world.step(Input {}) }
+        assert world.phase == .Playing
+        assert world.runes[0].level == 1
+        assert world.runes_open == 0
+    }
+}
+
+test "glass breaks easier" {
+    let world = on_shift(1)
+    world.hurt(20.0, 0)
+    let plain = world.health_full - world.health
+    world.runes[0] = Rune { rune: RUNE_GLASS, level: 1 }
+    world.health = world.health_full
+    world.hurt_left = 0.0
+    world.hurt(20.0, 0)
+    assert std.f32.abs(world.health_full - world.health - plain * 1.15) < 0.01
+}
+
+test "a frozen debtor breaks and hurts its neighbors" {
+    let world = on_shift(1)
+    let first = world.place_rival(KIND_DEBTOR, 40.0, 0.0)
+    let second = world.place_rival(KIND_SAFE, 60.0, 0.0)
+    world.enemies[first].health = 1.0
+    world.enemies[first].frozen_left = 1.0
+    world.strike(first, TOOL_GAVEL)
+    assert world.blasts.len() == 1
+    let before = world.enemies[second].health
+    world.run_blasts()
+    assert world.enemies[second].health < before
+    assert world.blasts.len() == 0
+}
+
+test "guards keep a chest closed" {
+    let world = on_shift(1)
+    world.sites = [Site { kind: SITE_CHEST, x: 0.0, y: 0.0 }]
+    world.post_guards(0.0, 0.0)
+    for _ in 0..100 { world.run_sites() }
+    assert world.sites.len() == 1
+    world.enemies.clear()
+    for _ in 0..60 { world.run_sites() }
+    assert world.sites.len() == 0
+    assert world.drops.len() + world.enemies.len() > 0
+}
+
+test "a rune stone counts debtors settled in its ring" {
+    let world = on_shift(1)
+    world.sites = [Site { kind: SITE_TRIAL, x: 0.0, y: 0.0, need: 3.0 }]
+    for _ in 0..3 {
+        let index = world.place_rival(KIND_DEBTOR, 30.0, 0.0)
+        world.enemies[index].health = 0.0
+        world.bury_dead()
+    }
+    assert world.sites[0].share() == 1.0
+    world.run_sites()
+    assert world.runes_open == 1
+}
+
+test "a mimic waits until somebody comes close" {
+    let world = on_shift(1)
+    let index = world.place_rival(KIND_MIMIC, 200.0, 0.0)
+    world.enemies[index].hidden = true
+    world.move_crowd()
+    assert world.enemies[index].figure() == 53
+    assert world.enemies[index].x == 200.0
+    assert world.enemies_near(200.0, 0.0, 30.0).len() == 0
+    world.hero_x = 140.0
+    world.move_crowd()
+    assert !world.enemies[index].hidden
+}
+
+test "a monk helps its neighbors and explodes" {
+    let world = on_shift(1)
+    let monk = world.place_rival(KIND_MONK, 300.0, 0.0)
+    let debtor = world.place_rival(KIND_DEBTOR, 330.0, 0.0)
+    world.enemies[monk].wait = 0.0
+    world.enemies[debtor].health = 5.0
+    world.move_crowd()
+    assert world.enemies[debtor].health > 5.0
+    world.enemies[monk].health = 0.0
+    world.bury_dead()
+    assert world.warnings.len() == 1
+    world.sort_cells()
+    for _ in 0..60 { world.run_warnings() }
+    assert world.zones.len() == 1
+}
+
+test "magnet and bomb do what they promise" {
+    let world = on_shift(1)
+    world.drops = [Drop { x: 300.0, y: 0.0, value: 2.0 }, Drop { x: 0.0, y: 0.0, value: 0.0, prize: 5 }]
+    world.collect_drops()
+    assert world.drops.len() == 1
+    assert world.drops[0].pulled
+    for number in 0..5 { world.place_rival(KIND_SAFE, 100.0 + number.to_f32() * 20.0, 0.0) }
+    let boss = world.place_rival(KIND_BOSS, 200.0, 0.0)
+    world.drops = [Drop { x: 0.0, y: 0.0, value: 0.0, prize: 6 }]
+    world.collect_drops()
+    world.bury_dead()
+    assert world.enemies.len() == 1
+    assert world.enemies[0].health > world.enemies[0].health_full * 0.8
+    assert boss == 5
+}
+
+test "every announced crowd arrives after its warning" {
+    for kind in 0..EVENTS.len() {
+        let world = on_shift(6)
+        world.seconds = 720.0
+        world.start_event(kind)
+        assert world.enemies.len() > 8
+    }
+    let world = on_shift(6)
+    world.seconds = 400.0
+    world.event_left = 0.0
+    world.run_events()
+    assert world.event_warning > 2.5
+    assert world.enemies.len() == 0
+    for _ in 0..200 { world.run_events() }
+    assert world.enemies.len() > 0
+}
+
+test "things stand still and break once" {
+    let world = on_shift(1)
+    let first = world.visible_props()
+    assert first.len() > 5
+    let again = world.visible_props()
+    for index in 0..first.len() { assert first[index].key == again[index].key }
+    let done = false
+    for column in 0..40 {
+        if prop_at(0, column.to_i64(), 3) is .Some(prop) {
+            if !prop.breakable || done { continue }
+            world.hero_x = prop.x
+            world.hero_y = prop.y
+            world.break_left = 0.0
+            world.break_props()
+            assert world.is_broken(prop)
+            world.break_left = 0.0
+            world.break_props()
+            assert world.tally[COUNT_PROPS] == 1
+            done = true
+        }
+    }
+    assert done
+}
+
+test "a case file pays once and its gift lasts" {
+    let world = on_shift(1)
+    world.tally[COUNT_KILLS] = 100000
+    world.check_cases()
+    assert world.progress.cases == [0, 1, 2]
+    let fees = world.progress.fees
+    assert fees == CASES[0].fees + CASES[1].fees + CASES[2].fees
+    world.check_cases()
+    assert world.progress.fees == fees
+    world.finish(false)
+    assert world.progress.measure(COUNT_KILLS) == 100000
+    assert Progress.parse(std.json.encode(world.progress)) == world.progress
+    let next = World.new(2)
+    next.progress = world.progress.clone()
+    next.start_mode(MODE_DUNGEON)
+    assert next.stamps[STAMP_REDRAW] == STAMP_START[STAMP_REDRAW] + 1
+}
+
+test "a hint is shown once in a lifetime" {
+    let world = on_shift(1)
+    world.hint(HINT_SHELF)
+    assert world.hint_left > 0.0
+    world.hint_left = 0.0
+    world.hint(HINT_SHELF)
+    assert world.hint_left == 0.0
+}
+
+test "saves from before the runes still load" {
+    let old = Progress.parse("{\"best_seconds\":700,\"best_level\":31,\"runs\":4,\"wins\":1,\"fees\":88,\"office\":[2,1],\"pawned\":true,\"hero\":1,\"focus\":2,\"case_level\":1,\"case_best\":1,\"locker\":[],\"dressed\":[0,0,0,0,0],\"clauses\":[3],\"place\":1,\"rituals\":[2],\"pylon\":1,\"pylons\":[0,4],\"boss_best\":2,\"wave_best\":9}")
+    assert old.fees == 88
+    assert old.pylons == [0, 4]
+    assert old.cases.len() == 0
+    assert old.measure(COUNT_KILLS) == 0
+    assert Progress.parse("{\"cases\":[2,99]}").cases == [2]
+}
+
+test "auto walk picks a place, keeps it and gets there" {
+    let world = on_shift(9)
+    world.auto_walk = true
+    world.sites = [Site { kind: SITE_PYLON, x: 500.0, y: 120.0 }]
+    world.keep_going(Input {})
+    assert world.walk_goal == GOAL_SITE
+    assert world.walk_goal_x == 500.0
+    let done = false
+    for _ in 0..900 {
+        world.keep_going(Input {})
+        if world.sites_done > 0 { done = true }
+    }
+    assert done
+    world.auto_walk = false
+    world.keep_going(Input { held: KEY_LEFT })
+    assert world.walk_goal == GOAL_NONE
+}
+
+test "a hungry auto walk looks for lunch" {
+    let world = on_shift(9)
+    world.auto_walk = true
+    world.health = world.health_full * 0.3
+    world.drops = [Drop { x: 200.0, y: 0.0, value: 0.0, snack: true }, Drop { x: -200.0, y: 0.0, value: 1.0 }]
+    world.plan_walk()
+    assert world.walk_goal == GOAL_SNACK
+    assert world.walk_x > 0.5
+}
+
+test "short texts stay short and have icons" {
+    let limit: u64 = 40
+    for kind in TOOLS { assert kind.about.len() <= limit }
+    for kind in WRITS { assert kind.about.len() + kind.detail.len() <= limit }
+    for kind in RUNES { assert kind.about.len() <= limit }
+    for kind in CLAUSES { assert kind.about.len() <= limit }
+    for kind in PLACES { assert kind.about.len() <= limit && kind.detail.len() <= limit }
+    for kind in HEROES { assert kind.about.len() <= limit }
+    for kind in RITUALS { assert kind.price.len() <= limit && kind.gain.len() <= limit }
+    for kind in SITES { assert kind.about.len() <= limit }
+    for kind in BUILDINGS { assert kind.about.len() <= limit }
+    for kind in EVENTS { assert kind.about.len() <= limit }
+    for kind in CASES { assert kind.about.len() <= limit }
+    for kind in HINTS { assert kind.text.len() <= limit + 4 }
+    for line in 0..LINES.len() { assert Form { line, tier: 1 }.icon() < 17 }
+    for tab in 0..GUIDE_TABS.len() { for index in 0..guide_count(tab) { assert guide_icon(tab, index) < 156 } }
+}

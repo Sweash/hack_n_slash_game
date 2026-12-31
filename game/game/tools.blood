@@ -10,7 +10,7 @@ fn World.nearest_enemy(world: World, limit: f32) -> Option<u64> {
         let away_x = world.enemies[index].x - world.hero_x
         let away_y = world.enemies[index].y - world.hero_y
         let square = away_x * away_x + away_y * away_y
-        if world.enemies[index].health > 0.0 && square < best_square {
+        if world.enemies[index].health > 0.0 && square < best_square && !world.enemies[index].hidden {
             best = .Some(index)
             best_square = square
         }
@@ -25,7 +25,7 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
     if world.writs[WRIT_PANIC] > 0 && world.health < world.health_full * 0.5 {
         damage = damage * (1.0 + 0.5 * world.writs[WRIT_PANIC].to_f32())
     }
-    let slowed = world.enemies[index].slow_left > 0.0
+    let slowed = world.enemies[index].slow_left > 0.0 || world.enemies[index].frozen_left > 0.0
     if slowed { damage = damage * (if sheet.clause == CLAUSE_FROZEN { 2.4 } else { 1.2 }) }
     if sheet.clause == CLAUSE_FEE { damage = damage * (1.0 + 0.001 * world.tool_kills[tool]) }
     if world.rng.unit_f32() < sheet.slow { world.enemies[index].slow_left = 1.6 * std.f32.max(sheet.slow, 1.0) }
@@ -49,6 +49,15 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
         let y = world.enemies[index].y
         world.blasts.push(Blast { x, y, damage: damage * 0.6 })
     }
+    if sheet.rune_level > 0 { world.run_rune(index, tool, damage, crit) }
+    world.touch_hit(index, tool, crit)
+    // A frozen debtor breaks into pieces that hurt its neighbors.
+    if world.enemies[index].health <= 0.0 && world.enemies[index].frozen_left > 0.0 && world.blasts.len() < 24 {
+        let x = world.enemies[index].x
+        let y = world.enemies[index].y
+        world.blasts.push(Blast { x, y, damage: damage * 0.5 + world.enemies[index].health_full * 0.12, ice: true })
+        world.enemies[index].frozen_left = 0.0
+    }
     if world.enemies[index].health <= 0.0 && world.writs[WRIT_CHAIN] > 0 {
         let chance = 0.15 * world.writs[WRIT_CHAIN].to_f32()
         if world.rng.unit_f32() < chance && world.blasts.len() < 24 {
@@ -57,6 +66,16 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
             world.blasts.push(Blast { x, y, damage: damage * 0.6 })
         }
     }
+}
+
+/// Visible trace of a hit. Only a few per step, the crowd is large.
+fn World.touch_hit(mut world: World, index: u64, tool: u64, crit: bool) {
+    if world.marks.len() > 120 || world.particles.len() > 1100 && !crit { return }
+    let x = world.enemies[index].x
+    let y = world.enemies[index].y - 8.0
+    world.marks.push(Mark { kind: MARK_HIT, x, y, size: if crit { 16.0 } else { 9.0 }, angle: 0.0, left: 0.12, life: 0.12, info: tool })
+    let angle = std.f32.atan2(y - world.hero_y, x - world.hero_x)
+    world.spray(PARTICLE_SPARK, x, y, if crit { 5 } else { 2 }, angle, 0.9, TOOLS[tool].color)
 }
 
 fn World.wound(mut world: World, index: u64, damage: f32, crit: bool) {
@@ -73,7 +92,8 @@ fn World.wound(mut world: World, index: u64, damage: f32, crit: bool) {
 pub fn World.run_blasts(mut world: World) {
     for number in 0..world.blasts.len() {
         let blast = world.blasts[number]
-        world.marks.push(Mark { kind: MARK_BLAST, x: blast.x, y: blast.y, size: 66.0, angle: 0.0, left: 0.3, life: 0.3 })
+        world.marks.push(Mark { kind: if blast.ice { MARK_SHATTER } else { MARK_BLAST }, x: blast.x, y: blast.y, size: 66.0, angle: 0.0, left: 0.3, life: 0.3 })
+        if blast.ice { world.burst(PARTICLE_MAGIC, blast.x, blast.y, 9, 0xbfeaf5) } else { world.burst(PARTICLE_EMBER, blast.x, blast.y, 8, 0xff7a33) }
         for index in world.enemies_near(blast.x, blast.y, 66.0) { world.wound(index, blast.damage, false) }
         world.sounds.push(SOUND_KILL)
     }
@@ -96,6 +116,7 @@ pub fn World.use_tools(mut world: World) {
         for repeat in 0..std.num.min(repeats, 8) {
             world.pending.push(Pending { tool, left: 0.09 * (repeat.to_f32() + 1.0) })
         }
+        if world.echoes(tool) { for repeat in 0..1 + world.runes[tool].level { world.pending.push(Pending { tool, left: 0.14 * (repeat.to_f32() + 1.0) }) } }
     }
     let ready: Vec<u64> = []
     for entry in mut world.pending {
@@ -104,6 +125,12 @@ pub fn World.use_tools(mut world: World) {
     }
     world.pending.retain { entry => entry.left > 0.0 }
     for tool in ready { world.cast(tool) }
+}
+
+/// Counts an attack. True on every fourth one with an echo rune.
+fn World.echoes(mut world: World, tool: u64) -> bool {
+    world.casts[tool] += 1
+    world.runes[tool].level > 0 && world.runes[tool].rune == RUNE_ECHO && world.casts[tool] % 4 == 0
 }
 
 pub fn World.cast(mut world: World, tool: u64) {
@@ -131,6 +158,7 @@ fn World.swing_gavel(mut world: World) {
     let hero_x = world.hero_x
     let hero_y = world.hero_y
     let angle = std.f32.atan2(world.enemies[target].y - hero_y, world.enemies[target].x - hero_x)
+    world.set_impact(hero_x + std.f32.cos(angle) * radius * 0.6, hero_y + std.f32.sin(angle) * radius * 0.6)
     let half = std.f32.min(1.1 + 0.5 * (sheet.count.to_f32() - 1.0), std.f32.PI)
     for index in world.enemies_near(hero_x, hero_y, radius) {
         let toward = std.f32.atan2(world.enemies[index].y - hero_y, world.enemies[index].x - hero_x)
@@ -157,7 +185,7 @@ fn World.send_letters(mut world: World) {
         world.letters.push(Letter {
             x: world.hero_x, y: world.hero_y,
             speed_x: std.f32.cos(direction) * 380.0, speed_y: std.f32.sin(direction) * 380.0,
-            left: 1.3, pierce: 3, last: 0,
+            left: 1.3, pierce: 6, last: 0,
         })
     }
 }
@@ -169,6 +197,7 @@ pub fn World.move_letters(mut world: World) {
         letter.x += letter.speed_x * STEP_SECONDS
         letter.y += letter.speed_y * STEP_SECONDS
         letter.left -= STEP_SECONDS
+        world.set_impact(letter.x, letter.y)
         for index in world.enemies_near(letter.x, letter.y, radius) {
             let serial = world.enemies[index].serial
             if letter.pierce <= 0 || serial == letter.last { continue }
@@ -196,6 +225,7 @@ fn World.call_lightning(mut world: World) {
         let x = world.enemies[target].x
         let y = world.enemies[target].y
         world.marks.push(Mark { kind: MARK_ZAP, x, y, size: radius, angle: world.rng.range_f32(-20.0, 20.0), left: 0.2, life: 0.2 })
+        world.set_impact(x, y)
         for index in world.enemies_near(x, y, radius) { world.strike(index, TOOL_NOTICE) }
     }
     world.sounds.push(SOUND_ZAP)
@@ -212,6 +242,7 @@ fn World.circle_coins(mut world: World) {
     let sheet = world.sheets[TOOL_CHANGE]
     for coin in 0..sheet.count {
         let (x, y) = world.coin_place(coin)
+        world.set_impact(x, y)
         for index in world.enemies_near(x, y, 19.0 * sheet.area) { world.strike(index, TOOL_CHANGE) }
     }
 }
@@ -241,6 +272,7 @@ pub fn World.burn_fires(mut world: World) {
         fire.tick -= STEP_SECONDS
         if fire.tick <= 0.0 {
             fire.tick = 0.4
+            world.set_impact(fire.x, fire.y)
             for index in world.enemies_near(fire.x, fire.y, fire.radius) { world.strike(index, TOOL_PAPER) }
         }
         world.fires[number] = fire
@@ -251,6 +283,7 @@ pub fn World.burn_fires(mut world: World) {
 fn World.ring_bell(mut world: World) {
     let sheet = world.sheets[TOOL_BELL]
     let radius = TOOLS[TOOL_BELL].radius * sheet.area
+    world.set_impact(world.hero_x, world.hero_y)
     // Extra bells strike as additional waves with the same reach.
     for _ in 0..std.num.min(sheet.count, 8) {
         for index in world.enemies_near(world.hero_x, world.hero_y, radius) {
@@ -284,6 +317,7 @@ fn World.stretch_tape(mut world: World) {
         let angle = first + line.to_f32() * std.f32.TAU / count.to_f32()
         let way_x = std.f32.cos(angle)
         let way_y = std.f32.sin(angle)
+        world.set_impact(hero_x + way_x * length * 0.45, hero_y + way_y * length * 0.45)
         for index in near {
             let away_x = world.enemies[index].x - hero_x
             let away_y = world.enemies[index].y - hero_y
@@ -333,6 +367,7 @@ pub fn World.fly_clips(mut world: World) {
         }
         if clip.tick <= 0.0 {
             clip.tick = 0.13
+            world.set_impact(clip.x, clip.y)
             for index in world.enemies_near(clip.x, clip.y, radius) { world.strike(index, TOOL_CLIP) }
         }
         world.clips[number] = clip
@@ -344,6 +379,7 @@ pub fn World.fly_clips(mut world: World) {
 fn World.raise_spikes(mut world: World) {
     let sheet = world.sheets[TOOL_CLAIM]
     let radius = TOOLS[TOOL_CLAIM].radius * sheet.area
+    world.set_impact(world.hero_x, world.hero_y)
     for _ in 0..std.num.min(sheet.count, 8) {
         for index in world.enemies_near(world.hero_x, world.hero_y, radius) { world.strike(index, TOOL_CLAIM) }
     }
@@ -394,6 +430,8 @@ pub fn World.run_dogs(mut world: World) {
             dog.bite = sheet.cooldown
             let bites = 1 + sheet.multi.to_u64()
             if world.rng.unit_f32() < std.f32.fract(sheet.multi) { bites += 1 }
+            if world.echoes(TOOL_DOG) { bites += 1 + world.runes[TOOL_DOG].level }
+            world.set_impact(dog.x, dog.y)
             // A bite also reaches whoever stands right next to the prey.
             for index in world.enemies_near(dog.x, dog.y, 20.0 * sheet.area) {
                 for _ in 0..std.num.min(bites, 8) { world.strike(index, TOOL_DOG) }
