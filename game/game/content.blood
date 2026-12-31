@@ -226,13 +226,13 @@ pub struct WritKind { pub name: str, pub about: str, pub detail: str }
 
 /// Boss rewards. All of them stack.
 pub const WRITS: [WritKind; 8] = [
-    WritKind { name: "Arson Clause", about: "+20% burn chance", detail: "for every tool" },
-    WritKind { name: "Chain Letter", about: "15% of kills explode", detail: "for 60% of the hit" },
-    WritKind { name: "Compound Interest", about: "Shelf interest +15%", detail: "per level waited" },
-    WritKind { name: "Iron Collar", about: "1.5% more damage", detail: "for each point of armor" },
-    WritKind { name: "Night Shift", about: "25% more damage", detail: "multiplies everything" },
-    WritKind { name: "Extra Staff", about: "+1 amount", detail: "for every tool" },
-    WritKind { name: "Bigger Shelf", about: "+1 shelf slot", detail: "and 3 shelve stamps" },
+    WritKind { name: "Arson Clause", about: "+20% burn chance", detail: "every tool" },
+    WritKind { name: "Chain Letter", about: "15% of kills explode", detail: "60% of the hit" },
+    WritKind { name: "Compound Interest", about: "+15% shelf interest", detail: "per level waited" },
+    WritKind { name: "Iron Collar", about: "Armor adds damage", detail: "1.5% per point" },
+    WritKind { name: "Night Shift", about: "25% more damage", detail: "multiplies" },
+    WritKind { name: "Extra Staff", about: "+1 amount", detail: "every tool" },
+    WritKind { name: "Bigger Shelf", about: "+1 shelf slot", detail: "and 3 stamps" },
     WritKind { name: "Panic Clause", about: "50% more damage", detail: "below half health" },
 ]
 
@@ -280,12 +280,12 @@ pub const ENEMIES: [EnemyKind; 12] = [
     EnemyKind { name: "Lawyer", health: 32.0, speed: 44.0, radius: 10.0, damage: 7.0, xp: 2.0, from_minute: 5.0, weight: 0.8, sprite: 5, size: 34.0, figure: 13 },
     EnemyKind { name: "Old Debt", health: 48.0, speed: 68.0, radius: 10.0, damage: 10.0, xp: 2.0, from_minute: 8.0, weight: 6.0, sprite: 6, size: 34.0, figure: 14 },
     EnemyKind { name: "Mimic Box", health: 130.0, speed: 78.0, radius: 14.0, damage: 13.0, xp: 12.0, from_minute: 999.0, weight: 0.0, sprite: 4, size: 40.0, figure: 15 },
-    EnemyKind { name: "Brute", health: 190.0, speed: 30.0, radius: 18.0, damage: 17.0, xp: 9.0, from_minute: 6.0, weight: 0.45, sprite: 2, size: 58.0, figure: 16 },
+    EnemyKind { name: "Brute", health: 190.0, speed: 30.0, radius: 18.0, damage: 14.0, xp: 9.0, from_minute: 6.0, weight: 0.45, sprite: 2, size: 58.0, figure: 16 },
     EnemyKind { name: "Candle Monk", health: 44.0, speed: 40.0, radius: 10.0, damage: 8.0, xp: 4.0, from_minute: 7.0, weight: 0.45, sprite: 5, size: 36.0, figure: 17 },
-    EnemyKind { name: "Loan Shark", health: 900.0, speed: 58.0, radius: 30.0, damage: 20.0, xp: 40.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 92.0, figure: 20 },
-    EnemyKind { name: "The Auditor", health: 5200.0, speed: 52.0, radius: 38.0, damage: 28.0, xp: 150.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 120.0, figure: 21 },
-    EnemyKind { name: "The Notary", health: 1000.0, speed: 50.0, radius: 34.0, damage: 19.0, xp: 45.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 100.0, figure: 22 },
-    EnemyKind { name: "The Landlord", health: 1150.0, speed: 44.0, radius: 36.0, damage: 22.0, xp: 50.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 108.0, figure: 23 },
+    EnemyKind { name: "Loan Shark", health: 900.0, speed: 54.0, radius: 30.0, damage: 16.0, xp: 40.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 92.0, figure: 20 },
+    EnemyKind { name: "The Auditor", health: 4200.0, speed: 52.0, radius: 38.0, damage: 22.0, xp: 150.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 120.0, figure: 21 },
+    EnemyKind { name: "The Notary", health: 1000.0, speed: 50.0, radius: 34.0, damage: 16.0, xp: 45.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 100.0, figure: 22 },
+    EnemyKind { name: "The Landlord", health: 1150.0, speed: 44.0, radius: 36.0, damage: 17.0, xp: 50.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 108.0, figure: 23 },
 ]
 
 pub struct OfficeKind { pub name: str, pub about: str, pub stat: u64, pub value: f32, pub price: f32 }
@@ -329,10 +329,10 @@ pub const CLAUSE_MORE: f32 = 1.3
 pub struct ClauseKind { pub name: str, pub seals: [u64; 3], pub about: str }
 pub const CLAUSES: [ClauseKind; 8] = [
     ClauseKind { name: "Scorched Earth", seals: [2, 2, 0], about: "10% of hits explode" },
-    ClauseKind { name: "Frozen Assets", seals: [3, 3, 5], about: "double damage to slowed debtors" },
+    ClauseKind { name: "Frozen Assets", seals: [3, 3, 5], about: "Double damage to slowed debtors" },
     ClauseKind { name: "Fine Print", seals: [1, 6, 1], about: "+2 amount" },
-    ClauseKind { name: "Blood Money", seals: [7, 0, 5], about: "kills restore 0.4 health" },
-    ClauseKind { name: "Foreclosure", seals: [0, 3, 7], about: "settles anyone below 15% health" },
+    ClauseKind { name: "Blood Money", seals: [7, 0, 5], about: "Kills heal 0.4" },
+    ClauseKind { name: "Foreclosure", seals: [0, 3, 7], about: "Settles anyone below 15% health" },
     ClauseKind { name: "Compound Fee", seals: [4, 7, 6], about: "+0.1% damage per kill, no limit" },
     ClauseKind { name: "Open House", seals: [4, 4, 1], about: "60% more area" },
     ClauseKind { name: "Rush Order", seals: [1, 1, 5], about: "35% shorter cooldown" },
@@ -415,10 +415,10 @@ pub struct HeroKind {
     pub need_minutes: u64
 }
 pub const HEROES: [HeroKind; 4] = [
-    HeroKind { name: "Bailiff", about: "Gavel. No strengths, no weaknesses", tool: 0, sprite: 0, stat_a: 15, value_a: 0.0, stat_b: 15, value_b: 0.0, stat_c: 15, value_c: 0.0, need_level: 0, need_minutes: 0 },
-    HeroKind { name: "Postwoman", about: "Red Letter. Fast, but fragile", tool: 1, sprite: 13, stat_a: 12, value_a: 0.15, stat_b: 1, value_b: 0.12, stat_c: 9, value_c: -20.0, need_level: 15, need_minutes: 0 },
-    HeroKind { name: "Night Watchman", about: "Guard Dog. Sturdy and slow to anger", tool: 7, sprite: 14, stat_a: 9, value_a: 40.0, stat_b: 10, value_b: 3.0, stat_c: 0, value_c: -0.08, need_level: 0, need_minutes: 10 },
-    HeroKind { name: "Archivist", about: "Burning Files. Loves a warm office", tool: 4, sprite: 15, stat_a: 8, value_a: 0.20, stat_b: 2, value_b: 0.15, stat_c: 9, value_c: -15.0, need_level: 0, need_minutes: 15 },
+    HeroKind { name: "Bailiff", about: "Gavel. Good at nothing, bad at nothing", tool: 0, sprite: 0, stat_a: 15, value_a: 0.0, stat_b: 15, value_b: 0.0, stat_c: 15, value_c: 0.0, need_level: 0, need_minutes: 0 },
+    HeroKind { name: "Postwoman", about: "Red Letter. Fast but fragile", tool: 1, sprite: 13, stat_a: 12, value_a: 0.15, stat_b: 1, value_b: 0.12, stat_c: 9, value_c: -20.0, need_level: 15, need_minutes: 0 },
+    HeroKind { name: "Night Watchman", about: "Guard Dog. Sturdy and calm", tool: 7, sprite: 14, stat_a: 9, value_a: 40.0, stat_b: 10, value_b: 3.0, stat_c: 0, value_c: -0.08, need_level: 0, need_minutes: 10 },
+    HeroKind { name: "Archivist", about: "Burning Files. Likes it warm", tool: 4, sprite: 15, stat_a: 8, value_a: 0.20, stat_b: 2, value_b: 0.15, stat_c: 9, value_c: -15.0, need_level: 0, need_minutes: 15 },
 ]
 
 /// Preferences for auto sign, as factors for damage, reach and status, survival, and growth.
@@ -433,13 +433,13 @@ pub const FOCUSES: [FocusKind; 5] = [
 
 /// Health factor of enemies after `minutes`.
 pub fn toughness(minutes: f32) -> f32 {
-    let early = 1.0 + 0.22 * minutes + 0.034 * minutes * minutes
+    let early = 1.0 + 0.2 * minutes + 0.02 * minutes * minutes + 0.0125 * minutes * minutes * minutes
     if minutes > RUN_MINUTES { early * std.f32.pow(1.16, minutes - RUN_MINUTES) } else { early }
 }
 
 /// Damage factor of enemies after `minutes`.
 pub fn menace(minutes: f32) -> f32 {
-    let early = 1.0 + 0.06 * minutes
+    let early = 1.0 + 0.08 * minutes + 0.005 * minutes * minutes
     if minutes > RUN_MINUTES { early * std.f32.pow(1.10, minutes - RUN_MINUTES) } else { early }
 }
 
@@ -450,7 +450,7 @@ pub fn crowd_target(minutes: f32) -> f32 {
 
 pub fn xp_for(level: u64) -> f32 {
     let step = level.to_f32()
-    4.0 + 3.6 * step + 0.42 * step * step
+    4.0 + 3.6 * step + 0.6 * step * step
 }
 
 pub fn is_payday(tier: u64) -> bool { tier % PAYDAY_EVERY == 0 }
@@ -485,10 +485,10 @@ pub struct PlaceKind {
     pub props: [u64; 6] = [69, 72, 63, 70, 65, 64]
 }
 pub const PLACES: [PlaceKind; 6] = [
-    PlaceKind { name: "Front Office", about: "Where every case begins", detail: "no special rules", crowd: 1.0, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x2b2136, 0x2e243a, 0x281f33], mix: [1.0, 1.0, 1.0, 1.2, 0.8, 1.0, 0.8, 0.6], bosses: [8, 10, 11], props: [60, 62, 61, 69, 73, 68] },
+    PlaceKind { name: "Front Office", about: "Where every case begins", detail: "No special rules", crowd: 1.0, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x2b2136, 0x2e243a, 0x281f33], mix: [1.0, 1.0, 1.0, 1.2, 0.8, 1.0, 0.8, 0.6], bosses: [8, 10, 11], props: [60, 62, 61, 69, 73, 68] },
     PlaceKind { name: "Cold Cellar", about: "Slow and tough debtors", detail: "+40% experience, more seals", crowd: 1.0, health: 1.45, speed: 0.85, xp: 1.4, vents: false, prize: 2, need_minutes: 8, need_wins: 0, floor: [0x1c2c40, 0x1f3046, 0x192739], mix: [1.0, 0.5, 1.8, 0.8, 1.6, 1.0, 1.6, 0.6], bosses: [10, 8, 11], props: [67, 64, 69, 70, 63, 72] },
-    PlaceKind { name: "Boiler Room", about: "Fast debtors, bursting steam", detail: "+45% experience, more equipment", crowd: 1.0, health: 1.1, speed: 1.15, xp: 1.45, vents: true, prize: 3, need_minutes: 14, need_wins: 0, floor: [0x3a201f, 0x3f2422, 0x341c1c], mix: [0.8, 1.9, 0.8, 0.6, 0.7, 1.0, 1.0, 2.6], bosses: [11, 8, 10], props: [66, 72, 65, 69, 71, 66] },
-    PlaceKind { name: "Endless Archive", about: "60% more debtors, each weaker", detail: "more stamps, a mass from the start", crowd: 1.6, health: 0.8, speed: 1.0, xp: 0.85, vents: false, prize: 1, need_minutes: 0, need_wins: 1, floor: [0x2c2a1f, 0x302e22, 0x27251b], mix: [1.4, 0.8, 0.6, 1.8, 1.2, 2.0, 0.6, 1.2], bosses: [10, 11, 8], props: [68, 60, 61, 69, 73, 65] },
+    PlaceKind { name: "Boiler Room", about: "Fast debtors, hot steam", detail: "+45% experience, more equipment", crowd: 1.0, health: 1.1, speed: 1.15, xp: 1.45, vents: true, prize: 3, need_minutes: 14, need_wins: 0, floor: [0x3a201f, 0x3f2422, 0x341c1c], mix: [0.8, 1.9, 0.8, 0.6, 0.7, 1.0, 1.0, 2.6], bosses: [11, 8, 10], props: [66, 72, 65, 69, 71, 66] },
+    PlaceKind { name: "Endless Archive", about: "A mass from the start", detail: "Weaker debtors, more stamps", crowd: 1.6, health: 0.8, speed: 1.0, xp: 0.85, vents: false, prize: 1, need_minutes: 0, need_wins: 1, floor: [0x2c2a1f, 0x302e22, 0x27251b], mix: [1.4, 0.8, 0.6, 1.8, 1.2, 2.0, 0.6, 1.2], bosses: [10, 11, 8], props: [68, 60, 61, 69, 73, 65] },
     PlaceKind { name: "Arena", about: "", detail: "", crowd: 0.8, health: 1.0, speed: 1.05, xp: 2.4, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x35281f, 0x3a2c22, 0x30241c] },
     PlaceKind { name: "Boss Hunt", about: "", detail: "", crowd: 0.3, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x271c3a, 0x2b1f40, 0x231934] },
 ]
@@ -521,10 +521,10 @@ pub const RITUAL_SILENT: u64 = 5
 pub struct RitualKind { pub name: str, pub price: str, pub gain: str, pub fees: f32 }
 /// Voluntary difficulties. `fees` is added to the fee factor.
 pub const RITUALS: [RitualKind; 6] = [
-    RitualKind { name: "Pawned Uniform", price: "half health, boxer shorts", gain: "35% more damage", fees: 0.1 },
+    RitualKind { name: "Pawned Uniform", price: "Half health, boxer shorts", gain: "35% more damage", fees: 0.1 },
     RitualKind { name: "Rush Hour", price: "50% larger crowd", gain: "+15% experience", fees: 0.25 },
-    RitualKind { name: "Paper Cuts", price: "debtors hit 40% harder", gain: "+1 of every stamp", fees: 0.2 },
-    RitualKind { name: "Lights Out", price: "no sandwiches, no regeneration", gain: "two seals at the start", fees: 0.25 },
-    RitualKind { name: "Red Moon", price: "twice the elites, 10% faster", gain: "twice the prizes", fees: 0.15 },
-    RitualKind { name: "Silent Office", price: "only three tools", gain: "40% more damage", fees: 0.15 },
+    RitualKind { name: "Paper Cuts", price: "Debtors hit 40% harder", gain: "+1 of every stamp", fees: 0.2 },
+    RitualKind { name: "Lights Out", price: "No sandwiches, no healing", gain: "Two seals at the start", fees: 0.25 },
+    RitualKind { name: "Red Moon", price: "Twice the elites, 10% faster", gain: "Twice the prizes", fees: 0.15 },
+    RitualKind { name: "Silent Office", price: "Only three tools", gain: "40% more damage", fees: 0.15 },
 ]

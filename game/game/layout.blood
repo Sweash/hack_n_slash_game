@@ -71,7 +71,7 @@ pub fn card_area(index: u64) -> Area {
 /// Pages of the character view: person, tools, statistics.
 pub const PAGE_COUNT: u64 = 3
 pub fn page_area(index: u64) -> Area { Area { x: 260.0 + index.to_f32() * 220.0, y: 36.0, width: 210.0, height: 32.0 } }
-pub fn guide_tab_area(index: u64) -> Area { Area { x: 92.0 + index.to_f32() * 97.0, y: 76.0, width: 93.0, height: 30.0 } }
+pub fn guide_tab_area(index: u64) -> Area { Area { x: 84.0 + index.to_f32() * 88.0, y: 76.0, width: 84.0, height: 30.0 } }
 pub fn guide_entry_area(index: u64) -> Area { Area { x: 160.0, y: 116.0 + index.to_f32() * 23.0, width: 230.0, height: 22.0 } }
 
 /// Three runes on offer above, the tools below.

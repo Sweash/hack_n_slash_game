@@ -299,6 +299,8 @@ pub struct World {
     pub web_left: f32 = 0.0
     pub health: f32 = 0.0
     pub hurt_left: f32 = 0.0
+    /// What hit the hero last: kind of a rival, 100 plus an effect, 200 plus a zone, 300 a shot, 400 steam.
+    pub hurt_by: u64 = 0
     pub walk_x: f32 = 0.0
     pub walk_y: f32 = 0.0
     pub walk_left: f32 = 0.0
@@ -727,8 +729,9 @@ fn World.move_hero(mut world: World, input: Input) {
 }
 
 /// Damage to the bailiff. Armor subtracts, at least one fifth always gets through.
-pub fn World.hurt(mut world: World, damage: f32) {
+pub fn World.hurt(mut world: World, damage: f32, source: u64) {
     if world.hurt_left > 0.0 { return }
+    world.hurt_by = source
     let glass: f32 = 1.0
     for tool in world.tools { if world.runes[tool].level > 0 && world.runes[tool].rune == RUNE_GLASS { glass += 0.15 } }
     world.health -= std.f32.max(damage - world.armor, damage * 0.2) * glass

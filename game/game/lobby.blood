@@ -17,15 +17,15 @@ pub const BUILDING_LIBRARY: u64 = 8
 
 pub struct BuildingKind { pub name: str, pub about: str, pub x: f32, pub y: f32, pub color: u32 }
 pub const BUILDINGS: [BuildingKind; 9] = [
-    BuildingKind { name: "Dungeons", about: "Four departments of the underworld, 20 minutes each", x: 480.0, y: 140.0, color: 0xc4303b },
-    BuildingKind { name: "Arena", about: "Closed ring, double speed, endless waves", x: 295.0, y: 140.0, color: 0xff7a33 },
-    BuildingKind { name: "Boss Hunt", about: "One boss, one appointment, equipment for the winner", x: 665.0, y: 140.0, color: 0xc9a7ff },
-    BuildingKind { name: "Altar", about: "Sacrifice fees for permanent strength", x: 110.0, y: 140.0, color: 0xffd75e },
-    BuildingKind { name: "Pylons", about: "Attune the pylons that stand in the field", x: 850.0, y: 140.0, color: 0x66c7f4 },
-    BuildingKind { name: "Rituals", about: "Make every shift harder for a better reward", x: 160.0, y: 392.0, color: 0xff5fa2 },
-    BuildingKind { name: "Staff Room", about: "Choose who works the next shift", x: 370.0, y: 392.0, color: 0x9be564 },
+    BuildingKind { name: "Dungeons", about: "Four departments, 20 minutes each", x: 480.0, y: 140.0, color: 0xc4303b },
+    BuildingKind { name: "Arena", about: "Closed ring, endless waves", x: 295.0, y: 140.0, color: 0xff7a33 },
+    BuildingKind { name: "Boss Hunt", about: "One boss, one appointment", x: 665.0, y: 140.0, color: 0xc9a7ff },
+    BuildingKind { name: "Altar", about: "Fees for permanent strength", x: 110.0, y: 140.0, color: 0xffd75e },
+    BuildingKind { name: "Pylons", about: "Choose what pylons give", x: 850.0, y: 140.0, color: 0x66c7f4 },
+    BuildingKind { name: "Rituals", about: "Harder shifts, better pay", x: 160.0, y: 392.0, color: 0xff5fa2 },
+    BuildingKind { name: "Staff Room", about: "Choose who works tonight", x: 370.0, y: 392.0, color: 0x9be564 },
     BuildingKind { name: "Wardrobe", about: "Wear, store and scrap equipment", x: 590.0, y: 392.0, color: 0xc08552 },
-    BuildingKind { name: "Library", about: "The guide to everything in here", x: 800.0, y: 392.0, color: 0xbfeaf5 },
+    BuildingKind { name: "Library", about: "Everything explained", x: 800.0, y: 392.0, color: 0xbfeaf5 },
 ]
 
 pub const ACTION_CONTINUE: u64 = 0

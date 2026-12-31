@@ -127,7 +127,7 @@ pub fn World.fill_crowd(mut world: World) {
     if world.spawn_left > 0.0 { return }
     world.spawn_left = 0.25
     let target = std.f32.min(crowd_target(minutes) * world.crowd_factor, CROWD_LIMIT * 1.25).to_u64()
-    let batch = ((2.0 + minutes * 1.6) * world.crowd_factor + 0.99).to_u64()
+    let batch = ((2.0 + minutes * 2.6) * world.crowd_factor + 0.99).to_u64()
     for _ in 0..batch {
         if world.enemies.len() >= target { return }
         let kind = world.pick_kind()
@@ -139,6 +139,7 @@ pub fn World.move_crowd(mut world: World) {
     let hero_x = world.hero_x
     let hero_y = world.hero_y
     let touch: f32 = 0.0
+    let toucher: u64 = 0
     let tick = (world.seconds * 60.0).to_u64()
     for index in 0..world.enemies.len() {
         let enemy = world.enemies[index]
@@ -195,7 +196,11 @@ pub fn World.move_crowd(mut world: World) {
             else { enemy.face = direction_of(away_x, away_y) }
         }
         if distance < radius + HERO_RADIUS && enemy.frozen_left <= 0.0 {
-            touch = std.f32.max(touch, enemy.damage * (if dashing { 1.3 } else { 1.0 }))
+            let blow = enemy.damage * (if dashing { 1.3 } else { 1.0 })
+            if blow > touch {
+                touch = blow
+                toucher = kind
+            }
             if enemy.rush_left <= 0.0 {
                 way_x = 0.0
                 way_y = 0.0
@@ -246,7 +251,7 @@ pub fn World.move_crowd(mut world: World) {
         }
         world.enemies[index] = enemy
     }
-    if touch > 0.0 { world.hurt(touch) }
+    if touch > 0.0 { world.hurt(touch, toucher) }
 }
 
 pub fn World.move_shots(mut world: World) {
@@ -265,7 +270,7 @@ pub fn World.move_shots(mut world: World) {
         }
     }
     world.shots.retain { shot => shot.left > 0.0 }
-    if damage > 0.0 { world.hurt(damage) }
+    if damage > 0.0 { world.hurt(damage, 300) }
 }
 
 /// Removes the dead and leaves experience, stamps, fees and explosions behind.
@@ -314,7 +319,7 @@ pub fn World.bury_dead(mut world: World) {
 fn World.leave_prize(mut world: World, x: f32, y: f32) {
     let roll = world.rng.below(100)
     let favorite = PLACES[world.place()].prize
-    let usual: u64 = if roll < 36 { 1 } else if roll < 68 { 2 } else if roll < 92 { 3 } else { 4 }
+    let usual: u64 = if roll < 36 { 1 } else if roll < 68 { 2 } else if roll < 96 { 3 } else { 4 }
     let prize = if favorite > 0 && world.rng.below(3) == 0 { favorite } else { usual }
     world.drops.push(Drop { x, y, value: 0.0, stamp: prize == 1, prize })
 }

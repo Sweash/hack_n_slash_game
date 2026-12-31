@@ -393,7 +393,7 @@ pub fn World.run_warnings(mut world: World) {
                 world.zones.push(Zone { kind: ZONE_WALL, x: x + std.f32.cos(angle) * half, y: y + std.f32.sin(angle) * half, angle, size: half, width: warning.width, left: 3.6, total: 3.6, damage: warning.damage, owner: warning.owner })
             }
             EFFECT_BITE | EFFECT_STAMP | EFFECT_STOMP | EFFECT_SLAM | EFFECT_CANDLE => {
-                if warning.holds(hero_x, hero_y, HERO_RADIUS * 0.6) { world.hurt(warning.damage) }
+                if warning.holds(hero_x, hero_y, HERO_RADIUS * 0.6) { world.hurt(warning.damage, 100 + warning.effect) }
                 world.marks.push(Mark { kind: MARK_SLAM, x, y, size: warning.size, angle, left: 0.3, life: 0.3, info: warning.effect })
                 if warning.effect == EFFECT_CANDLE {
                     for index in world.enemies_near(x, y, warning.size) { world.wound(index, warning.damage * 4.0, false) }
@@ -414,16 +414,20 @@ pub fn World.run_zones(mut world: World) {
     let hero_x = world.hero_x
     let hero_y = world.hero_y
     let pain: f32 = 0.0
+    let pain_kind: u64 = 0
     let stuck = false
     for zone in mut world.zones {
         zone.left -= STEP_SECONDS
         zone.angle += zone.spin * STEP_SECONDS
         if !zone.holds(hero_x, hero_y, HERO_RADIUS * 0.5) { continue }
-        if zone.kind == ZONE_WEB { stuck = true } else { pain = std.f32.max(pain, zone.damage) }
+        if zone.kind == ZONE_WEB { stuck = true } else if zone.damage > pain {
+            pain = zone.damage
+            pain_kind = zone.kind
+        }
     }
     world.zones.retain { zone => zone.left > 0.0 }
     if stuck { world.web_left = 0.15 }
-    if pain > 0.0 { world.hurt(pain) }
+    if pain > 0.0 { world.hurt(pain, 200 + pain_kind) }
 }
 
 /// Everything a settled attacker had planned is void.

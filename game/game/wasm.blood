@@ -83,6 +83,7 @@ namespace game.wasm
             9 => world.fees
             10 => world.particles.len().to_f32()
             11 => { let level: u64 = 0; for rune in world.runes { level += rune.level }; level.to_f32() }
+            12 => world.hurt_by.to_f32()
             _ => 0.0
         }
     }

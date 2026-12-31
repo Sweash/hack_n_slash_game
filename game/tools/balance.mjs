@@ -1,4 +1,5 @@
 // Plays whole runs with auto sign and prints how they end. No browser needed.
+// The variable FIRST sets the first seed, so several processes can share the work.
 // Usage: node tools/balance.mjs [seeds] [auto|veteran|idle] [minutes] [saved progress as JSON] [dungeon|arena|boss]
 import { readFileSync } from 'node:fs'
 import { performance } from 'node:perf_hooks'
@@ -10,8 +11,9 @@ const minutes = Number(process.argv[4] ?? 24)
 const place = process.argv[6] ?? 'dungeon'
 const wasm = readFileSync(new URL('../dist/game.wasm', import.meta.url))
 
+const first = Number(process.env.FIRST ?? 1)
 const results = []
-for (let seed = 1; seed <= seeds; seed += 1) {
+for (let seed = first; seed < first + seeds; seed += 1) {
   const game = await loadGame(wasm, seed)
   game.restore(process.argv[5] ?? '')
   // Start menu, lobby, building, start.
@@ -44,7 +46,7 @@ for (let seed = 1; seed <= seeds; seed += 1) {
   }
   results.push({ won, minutes: game.stat(1) / 60, wave: game.stat(7), level: game.stat(2), crowd: game.stat(4), step: (performance.now() - begin) / steps })
   const average = (performance.now() - begin) / steps
-  console.log(`seed ${seed}: ${won ? 'WON' : 'lost'} ${(game.stat(1) / 60).toFixed(1)}m L${game.stat(2)} kills ${game.stat(5)} crowd ${game.stat(4)} sites ${game.stat(8)} runes ${game.stat(11)} fees ${Math.round(game.stat(9))} wave ${game.stat(7)} | step ${average.toFixed(3)} ms, slowest ${slowest.toFixed(1)} ms\n   ${marks.join(' | ')}`)
+  console.log(`seed ${seed}: ${won ? 'WON' : 'lost'} ${(game.stat(1) / 60).toFixed(1)}m L${game.stat(2)} kills ${game.stat(5)} crowd ${game.stat(4)} sites ${game.stat(8)} runes ${game.stat(11)} by ${game.stat(12)} fees ${Math.round(game.stat(9))} wave ${game.stat(7)} | step ${average.toFixed(3)} ms, slowest ${slowest.toFixed(1)} ms\n   ${marks.join(' | ')}`)
 }
 
 // Summary over all seeds.

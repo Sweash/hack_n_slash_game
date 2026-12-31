@@ -124,7 +124,8 @@ pub fn World.plan_walk(mut world: World) {
                 let away_x = world.enemies[rival].x - x
                 let away_y = world.enemies[rival].y - y
                 let square = away_x * away_x + away_y * away_y
-                if square < 8100.0 { score -= (1.0 - square / 8100.0) * (if world.enemies[rival].kind >= KIND_BOSS { 6.0 } else { 1.6 }) * weight }
+                let wide: f32 = if world.enemies[rival].kind >= KIND_BOSS { 19600.0 } else { 8100.0 }
+                if square < wide { score -= (1.0 - square / wide) * (if world.enemies[rival].kind >= KIND_BOSS { 6.0 } else { 1.6 }) * weight }
             }
             for shot in world.shots {
                 if std.f32.hypot(shot.x + shot.speed_x * 0.25 - x, shot.y + shot.speed_y * 0.25 - y) < 34.0 { score -= 0.8 }
