@@ -1,0 +1,74 @@
+/// Zeichenliste: Das Spiel beschreibt pro Bild nur Formen, gezeichnet wird im Host.
+namespace game
+
+/// Zahlen pro Eintrag. Muss zu `STRIDE` in `web/host.js` passen.
+pub const DRAW_STRIDE: u64 = 8
+
+pub const SHAPE_RECT: f32 = 0.0
+pub const SHAPE_CIRCLE: f32 = 1.0
+pub const SHAPE_TEXT: f32 = 2.0
+pub const SHAPE_RING: f32 = 3.0
+pub const SHAPE_SPRITE: f32 = 4.0
+pub const SHAPE_GLOW: f32 = 5.0
+pub const SHAPE_CONE: f32 = 6.0
+
+pub const ALIGN_LEFT: f32 = 0.0
+pub const ALIGN_CENTER: f32 = 1.0
+pub const ALIGN_RIGHT: f32 = 2.0
+
+/// `shapes` hält je Eintrag [Form, x, y, Größe A, Größe B, Extra, Farbe 0xRRGGBB, Deckkraft].
+/// `texts` hält die Zeilen der Texteinträge, getrennt durch `\n`, in derselben Reihenfolge.
+pub struct DrawList {
+    pub shapes: Vec<f32> = []
+    pub texts: str = ""
+}
+
+pub fn DrawList.clear(mut list: DrawList) {
+    list.shapes.clear()
+    list.texts = ""
+}
+
+fn DrawList.entry(mut list: DrawList, values: [f32; 8]) {
+    for value in values { list.shapes.push(value) }
+}
+
+/// Rechteck um seinen Mittelpunkt, `angle` in Radiant.
+pub fn DrawList.rect(mut list: DrawList, x: f32, y: f32, width: f32, height: f32, angle: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_RECT, x, y, width, height, angle, color.to_f32(), alpha])
+}
+
+pub fn DrawList.circle(mut list: DrawList, x: f32, y: f32, radius: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_CIRCLE, x, y, radius, 0.0, 0.0, color.to_f32(), alpha])
+}
+
+pub fn DrawList.ring(mut list: DrawList, x: f32, y: f32, radius: f32, thickness: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_RING, x, y, radius, thickness, 0.0, color.to_f32(), alpha])
+}
+
+/// Weicher Lichtfleck, der nach außen verblasst. Gut für Feuer, Magie und Treffer.
+pub fn DrawList.glow(mut list: DrawList, x: f32, y: f32, radius: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_GLOW, x, y, radius, 0.0, 0.0, color.to_f32(), alpha])
+}
+
+/// Kreisausschnitt mit Öffnung `spread` um die Richtung `angle`, beides in Radiant.
+pub fn DrawList.cone(mut list: DrawList, x: f32, y: f32, radius: f32, spread: f32, angle: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_CONE, x, y, radius, spread, angle, color.to_f32(), alpha])
+}
+
+/// Bild Nummer `sprite` aus `SPRITES` in `web/host.js`, um den Mittelpunkt, `angle` in Radiant.
+pub fn DrawList.sprite(mut list: DrawList, sprite: u32, x: f32, y: f32, size: f32, angle: f32, alpha: f32) {
+    list.entry([SHAPE_SPRITE, x, y, size, sprite.to_f32(), angle, 0.0, alpha])
+}
+
+/// Eine Zeile Text. `label` darf kein `\n` enthalten.
+pub fn DrawList.text(mut list: DrawList, label: str, x: f32, y: f32, size: f32, align: f32, color: u32, alpha: f32) {
+    list.text_within(label, x, y, size, align, 0.0, color, alpha)
+}
+
+/// Wie `text`, aber der Host verkleinert die Schrift, bis die Zeile in `max_width` passt. Blood
+/// kennt keine Textbreiten, deshalb für Karten, Knöpfe und Listen immer diese Form nehmen.
+pub fn DrawList.text_within(mut list: DrawList, label: str, x: f32, y: f32, size: f32, align: f32, max_width: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_TEXT, x, y, size, align, max_width, color.to_f32(), alpha])
+    list.texts.push(label)
+    list.texts.push("\n")
+}

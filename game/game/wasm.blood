@@ -1,0 +1,64 @@
+/// Schnittstelle zum Browser. Der Zustand liegt in einer `std.hot` Box, JavaScript kennt nur die Nummer.
+namespace game.wasm
+
+@export("game_new") pub fn game_new(seed: u64) -> u64 {
+    std.hot.box_new(game.World.new(seed))
+}
+
+@export("game_step") pub fn game_step(handle: u64, held: u32, pointer_x: f32, pointer_y: f32) {
+    let input = game.Input { held, pointer_x, pointer_y }
+    std.hot.with_box_mut<game.World, ()>(handle) { mut world => world.step(input) }
+}
+
+/// Schreibt die Zeichenliste und liefert die Anzahl der Zahlen. Passt sie nicht in `out`, kommt nur
+/// die benötigte Länge zurück und der Host ruft mit größerem Puffer erneut auf.
+@export("game_draw") pub fn game_draw(handle: u64, mut out: [f32]) -> u32 {
+    std.hot.with_box_mut<game.World, u32>(handle) { mut world =>
+        world.draw()
+        let count = world.drawing.shapes.len()
+        if count <= out.len() {
+            for index in 0..count { out[index] = world.drawing.shapes[index] }
+        }
+        count.to_u32()
+    }
+}
+
+/// Texte zur letzten Zeichenliste, UTF-8, je Zeile ein Eintrag. Rückgabe wie `game_draw`.
+@export("game_texts") pub fn game_texts(handle: u64, mut out: [u8]) -> u32 {
+    std.hot.with_box<game.World, u32>(handle) { world =>
+        let count = world.drawing.texts.len()
+        if count <= out.len() {
+            for index in 0..count { out[index] = world.drawing.texts.byte(index) }
+        }
+        count.to_u32()
+    }
+}
+
+/// Klänge des letzten Zeitschritts, höchstens `out.len()` Stück.
+@export("game_sounds") pub fn game_sounds(handle: u64, mut out: [u32]) -> u32 {
+    std.hot.with_box<game.World, u32>(handle) { world =>
+        let count = std.num.min(world.sounds.len(), out.len())
+        for index in 0..count { out[index] = world.sounds[index] }
+        count.to_u32()
+    }
+}
+
+/// Spielstand als JSON, aber nur, wenn es etwas zu speichern gibt, sonst 0. Rückgabe wie `game_draw`.
+@export("game_progress") pub fn game_progress(handle: u64, mut out: [u8]) -> u32 {
+    std.hot.with_box_mut<game.World, u32>(handle) { mut world =>
+        if !world.save_pending { return 0 }
+        let saved = std.json.encode(world.progress)
+        let count = saved.len()
+        if count <= out.len() {
+            for index in 0..count { out[index] = saved.byte(index) }
+            world.save_pending = false
+        }
+        count.to_u32()
+    }
+}
+
+@export("game_restore") pub fn game_restore(handle: u64, saved: [u8]) {
+    let text = std.text.from_utf8_slice(saved) catch { std.Malformed { .. } => return }
+    let progress = game.Progress.parse(text)
+    std.hot.with_box_mut<game.World, ()>(handle) { mut world => world.progress = progress }
+}

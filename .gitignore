@@ -13,3 +13,7 @@ __pycache__/
 Thumbs.db
 .idea/
 .vscode/
+
+# Game build
+dist/
+.blood/

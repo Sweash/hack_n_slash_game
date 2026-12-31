@@ -1,0 +1,28 @@
+/// Alle Werte aus der Planung an einer Stelle. Was aus der Planung stammt, trägt die Quelldatei
+/// als Kommentar, was ergänzt wurde, trägt `ANNAHME`.
+namespace game
+
+pub const VIEW_WIDTH: f32 = 960.0
+pub const VIEW_HEIGHT: f32 = 540.0
+/// Fester Zeitschritt. Der Host ruft `step` genau 60 mal pro Sekunde Spielzeit auf.
+pub const STEP_SECONDS: f32 = 0.016666668
+
+pub const HERO_SPEED: f32 = 240.0
+pub const HERO_RADIUS: f32 = 14.0
+pub const HERO_HEALTH: i64 = 3
+pub const HURT_SECONDS: f32 = 1.0
+
+/// Eine Gegnerart. Neue Arten sind neue Einträge in `ENEMY_KINDS`, kein neuer Code.
+pub struct EnemyKind {
+    pub name: str
+    pub speed: f32
+    pub radius: f32
+    pub color: u32
+    /// Ab dieser Laufzeit in Sekunden darf die Art erscheinen.
+    pub from_seconds: f32
+}
+
+pub const ENEMY_KINDS: [EnemyKind; 2] = [
+    EnemyKind { name: "Läufer", speed: 90.0, radius: 12.0, color: 0xe4572e, from_seconds: 0.0 },
+    EnemyKind { name: "Sprinter", speed: 150.0, radius: 8.0, color: 0xf3a712, from_seconds: 20.0 },
+]

@@ -1,0 +1,8 @@
+/// Spiel in Blood. `game` ist die reine Simulation, `game.wasm` die Schnittstelle zum Browser.
+Package {
+    name: "game"
+    version: "0.1.0"
+    toolchain: "0.0.28"
+    caps: []
+    ffi: Ffi { symbols: ["game_*"] }
+}

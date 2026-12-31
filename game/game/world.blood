@@ -1,0 +1,199 @@
+/// Spielzustand und Regeln. Rein und deterministisch: gleicher Seed und gleiche Eingaben ergeben
+/// denselben Verlauf, deshalb lässt sich alles ohne Browser testen.
+namespace game
+
+@derive(Copy, Eq, Show) pub enum Phase { Title, Playing, Paused, Over }
+
+pub const KEY_LEFT: u32 = 1
+pub const KEY_RIGHT: u32 = 2
+pub const KEY_UP: u32 = 4
+pub const KEY_DOWN: u32 = 8
+pub const KEY_CONFIRM: u32 = 16
+pub const KEY_PAUSE: u32 = 32
+/// Linke Maustaste oder Finger.
+pub const KEY_POINTER: u32 = 64
+pub const KEY_ACTION: u32 = 128
+pub const KEY_CHOICE_1: u32 = 256
+pub const KEY_CHOICE_2: u32 = 512
+pub const KEY_CHOICE_3: u32 = 1024
+
+pub const SOUND_START: u32 = 1
+pub const SOUND_PICKUP: u32 = 2
+pub const SOUND_HURT: u32 = 3
+pub const SOUND_OVER: u32 = 4
+
+/// Eingaben eines Zeitschritts: gehaltene Tasten als Bits, Zeiger in Spielkoordinaten.
+@derive(Copy) pub struct Input {
+    pub held: u32 = 0
+    pub pointer_x: f32 = 0.0
+    pub pointer_y: f32 = 0.0
+}
+
+@derive(Copy) pub struct Enemy { pub kind: u64, pub x: f32, pub y: f32 }
+@derive(Copy) pub struct Pickup { pub x: f32, pub y: f32 }
+
+/// Was über einen Lauf hinaus bleibt. Der Host legt es als JSON im Browser ab. Neue Felder
+/// brauchen einen Vorgabewert, damit alte Spielstände lesbar bleiben.
+@derive(std.Json, Copy, Eq, Show) pub struct Progress {
+    pub best: u64 = 0
+    pub runs: u64 = 0
+}
+
+/// Unlesbare Spielstände zählen als leer, sonst käme niemand mehr ins Spiel.
+pub fn Progress.parse(saved: str) -> Progress {
+    std.json.decode<Progress>(saved) catch { std.json.Bad { .. } => Progress {} }
+}
+
+pub struct World {
+    pub phase: Phase = .Title
+    pub rng: std.rand.Rng
+    pub previous_held: u32 = 0
+    pub seconds: f32 = 0.0
+    pub score: u64 = 0
+    pub progress: Progress = Progress {}
+    /// Gesetzt, wenn der Host `progress` neu speichern soll.
+    pub save_pending: bool = false
+    pub hero_x: f32 = 480.0
+    pub hero_y: f32 = 270.0
+    pub health: i64 = 0
+    pub hurt_left: f32 = 0.0
+    pub spawn_left: f32 = 0.0
+    pub enemies: Vec<Enemy> = []
+    pub pickups: Vec<Pickup> = []
+    /// Klänge dieses Zeitschritts, der Host holt sie ab.
+    pub sounds: Vec<u32> = []
+    pub drawing: DrawList = DrawList {}
+}
+
+pub fn World.new(seed: u64) -> World {
+    World { rng: std.rand.seeded(seed) }
+}
+
+fn World.start_run(mut world: World) {
+    world.phase = .Playing
+    world.seconds = 0.0
+    world.score = 0
+    world.hero_x = VIEW_WIDTH * 0.5
+    world.hero_y = VIEW_HEIGHT * 0.5
+    world.health = HERO_HEALTH
+    world.hurt_left = 0.0
+    world.spawn_left = 1.0
+    world.enemies.clear()
+    world.pickups.clear()
+    world.place_pickup()
+    world.sounds.push(SOUND_START)
+}
+
+fn World.place_pickup(mut world: World) {
+    let x = world.rng.range_f32(40.0, VIEW_WIDTH - 40.0)
+    let y = world.rng.range_f32(60.0, VIEW_HEIGHT - 40.0)
+    world.pickups.push(Pickup { x, y })
+}
+
+/// Ein Zeitschritt von `STEP_SECONDS`.
+pub fn World.step(mut world: World, input: Input) {
+    world.sounds.clear()
+    let pressed = input.held & ~world.previous_held
+    world.previous_held = input.held
+    let confirm = pressed & (KEY_CONFIRM | KEY_POINTER | KEY_ACTION) != 0
+    let pause = pressed & KEY_PAUSE != 0
+    match world.phase {
+        .Title => if confirm { world.start_run() }
+        .Playing => if pause { world.phase = .Paused } else { world.play(input) }
+        .Paused => if pause || confirm { world.phase = .Playing }
+        .Over => if confirm { world.start_run() }
+    }
+}
+
+fn axis(held: u32, negative: u32, positive: u32) -> f32 {
+    let low: f32 = if held & negative != 0 { -1.0 } else { 0.0 }
+    let high: f32 = if held & positive != 0 { 1.0 } else { 0.0 }
+    low + high
+}
+
+fn World.play(mut world: World, input: Input) {
+    world.seconds += STEP_SECONDS
+    world.hurt_left = std.f32.max(world.hurt_left - STEP_SECONDS, 0.0)
+    world.move_hero(input)
+    world.spawn_enemies()
+    world.move_enemies()
+    world.collect_pickups()
+    world.take_damage()
+}
+
+fn World.move_hero(mut world: World, input: Input) {
+    let push_x = axis(input.held, KEY_LEFT, KEY_RIGHT)
+    let push_y = axis(input.held, KEY_UP, KEY_DOWN)
+    // Finger oder Maustaste gedrückt: zum Zeiger laufen, damit das Spiel auch am Handy geht.
+    if push_x == 0.0 && push_y == 0.0 && input.held & KEY_POINTER != 0 {
+        push_x = input.pointer_x - world.hero_x
+        push_y = input.pointer_y - world.hero_y
+    }
+    let length = std.f32.hypot(push_x, push_y)
+    if length < 4.0 && input.held & KEY_POINTER != 0 || length == 0.0 { return }
+    let reach = HERO_SPEED * STEP_SECONDS / length
+    world.hero_x = std.f32.clamp(world.hero_x + push_x * reach, HERO_RADIUS, VIEW_WIDTH - HERO_RADIUS)
+    world.hero_y = std.f32.clamp(world.hero_y + push_y * reach, HERO_RADIUS, VIEW_HEIGHT - HERO_RADIUS)
+}
+
+fn World.spawn_enemies(mut world: World) {
+    world.spawn_left -= STEP_SECONDS
+    if world.spawn_left > 0.0 { return }
+    world.spawn_left = std.f32.max(1.6 - world.seconds * 0.02, 0.35)
+    let open: u64 = 0
+    for kind in ENEMY_KINDS {
+        if kind.from_seconds <= world.seconds { open += 1 }
+    }
+    if open == 0 { return }
+    let kind = world.rng.below(open)
+    let angle = world.rng.range_f32(0.0, std.f32.TAU)
+    let x = VIEW_WIDTH * 0.5 + std.f32.cos(angle) * VIEW_WIDTH * 0.62
+    let y = VIEW_HEIGHT * 0.5 + std.f32.sin(angle) * VIEW_WIDTH * 0.62
+    world.enemies.push(Enemy { kind, x, y })
+}
+
+fn World.move_enemies(mut world: World) {
+    let goal_x = world.hero_x
+    let goal_y = world.hero_y
+    for enemy in mut world.enemies {
+        let away_x = goal_x - enemy.x
+        let away_y = goal_y - enemy.y
+        let length = std.f32.max(std.f32.hypot(away_x, away_y), 0.001)
+        let reach = ENEMY_KINDS[enemy.kind].speed * STEP_SECONDS / length
+        enemy.x += away_x * reach
+        enemy.y += away_y * reach
+    }
+}
+
+fn World.collect_pickups(mut world: World) {
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    let before = world.pickups.len()
+    world.pickups.retain { pickup => std.f32.hypot(pickup.x - hero_x, pickup.y - hero_y) > HERO_RADIUS + 10.0 }
+    let collected = before - world.pickups.len()
+    for _ in 0..collected {
+        world.score += 1
+        world.sounds.push(SOUND_PICKUP)
+        world.place_pickup()
+    }
+}
+
+fn World.take_damage(mut world: World) {
+    if world.hurt_left > 0.0 { return }
+    let touched = false
+    for enemy in world.enemies {
+        let distance = std.f32.hypot(enemy.x - world.hero_x, enemy.y - world.hero_y)
+        if distance < ENEMY_KINDS[enemy.kind].radius + HERO_RADIUS { touched = true }
+    }
+    if !touched { return }
+    world.health -= 1
+    world.hurt_left = HURT_SECONDS
+    world.sounds.push(SOUND_HURT)
+    if world.health <= 0 {
+        world.phase = .Over
+        world.progress.best = std.num.max(world.progress.best, world.score)
+        world.progress.runs += 1
+        world.save_pending = true
+        world.sounds.push(SOUND_OVER)
+    }
+}

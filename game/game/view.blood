@@ -1,0 +1,33 @@
+/// Baut aus dem Spielzustand die Zeichenliste. Verändert keine Spielwerte.
+namespace game
+
+pub fn World.draw(mut world: World) {
+    world.drawing.clear()
+    let center_x = VIEW_WIDTH * 0.5
+    if world.phase != .Title {
+        for pickup in world.pickups {
+            world.drawing.glow(pickup.x, pickup.y, 26.0, 0x7bd389, 0.35)
+            world.drawing.rect(pickup.x, pickup.y, 14.0, 14.0, world.seconds * 2.0, 0x7bd389, 1.0)
+        }
+        for enemy in world.enemies {
+            let kind = ENEMY_KINDS[enemy.kind]
+            world.drawing.circle(enemy.x, enemy.y, kind.radius, kind.color, 1.0)
+        }
+        let alpha: f32 = if world.hurt_left > 0.0 { 0.45 } else { 1.0 }
+        world.drawing.circle(world.hero_x, world.hero_y, HERO_RADIUS, 0x4ea8de, alpha)
+        world.drawing.text("Punkte ${world.score}", 16.0, 28.0, 20.0, ALIGN_LEFT, 0xf1f1f1, 1.0)
+        world.drawing.text("Leben ${world.health}", VIEW_WIDTH - 16.0, 28.0, 20.0, ALIGN_RIGHT, 0xf1f1f1, 1.0)
+    }
+    match world.phase {
+        .Title => {
+            world.drawing.text("Startprojekt", center_x, 230.0, 48.0, ALIGN_CENTER, 0xf1f1f1, 1.0)
+            world.drawing.text("Enter oder Klick zum Starten, WASD, Pfeile oder Zeiger zum Bewegen", center_x, 290.0, 20.0, ALIGN_CENTER, 0xa9b4c2, 1.0)
+        }
+        .Paused => world.drawing.text("Pause", center_x, 260.0, 48.0, ALIGN_CENTER, 0xf1f1f1, 1.0)
+        .Over => {
+            world.drawing.text("Vorbei", center_x, 230.0, 48.0, ALIGN_CENTER, 0xf1f1f1, 1.0)
+            world.drawing.text("Bestwert ${world.progress.best}, Enter für einen neuen Lauf", center_x, 290.0, 20.0, ALIGN_CENTER, 0xa9b4c2, 1.0)
+        }
+        .Playing => {}
+    }
+}
