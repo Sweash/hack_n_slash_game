@@ -48,6 +48,7 @@ blood check && blood lint && blood test
 node tools/build.mjs
 node tools/smoke.mjs
 node tools/menus.mjs forms,gear heavy
+node tools/sounds.mjs
 node tools/balance.mjs 6
 node tools/balance.mjs 6 auto 12 '' arena
 node tools/balance.mjs 6 veteran

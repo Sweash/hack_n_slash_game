@@ -144,7 +144,7 @@ pub fn World.open_gear(mut world: World) {
     world.phase = .Gear
     world.open_seconds = 0.0
     world.selected = 0
-    world.sounds.push(SOUND_LEVEL)
+    world.sounds.push(SOUND_GEAR)
 }
 
 fn World.close_gear(mut world: World) {
@@ -235,7 +235,7 @@ pub fn World.toggle_item(mut world: World, place: u64) {
     let slot = world.progress.item(place).slot
     world.progress.dressed[slot] = if world.progress.dressed[slot] == place + 1 { 0 } else { place + 1 }
     world.save_pending = true
-    world.sounds.push(SOUND_SIGN)
+    world.sounds.push(SOUND_GEAR)
     world.dress()
 }
 

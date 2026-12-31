@@ -97,7 +97,7 @@ fn World.step_menu(mut world: World, input: Input, pressed: u32) {
 }
 
 fn World.run_action(mut world: World, action: u64) {
-    world.sounds.push(SOUND_SIGN)
+    world.sounds.push(SOUND_CLICK)
     match action {
         ACTION_CONTINUE => if world.phase == .Title { world.to_lobby() } else { world.phase = world.menu_from }
         ACTION_CHARACTER => {
@@ -209,7 +209,7 @@ fn World.step_lobby(mut world: World, input: Input, pressed: u32) {
 pub fn World.enter_building(mut world: World, building: u64) {
     world.building = building
     world.selected = 0
-    world.sounds.push(SOUND_SHELVE)
+    world.sounds.push(SOUND_DOOR)
     if building == BUILDING_WARDROBE {
         world.phase = .Wardrobe
         return

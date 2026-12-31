@@ -137,8 +137,12 @@ pub fn World.finish_site(mut world: World, site: Site) {
             world.refresh_sheets()
             world.tell("${PYLONS[pylon].name} charged: ${effect_text(PYLONS[pylon].stat, value)}")
         }
-        SITE_CHEST => world.open_chest(site.x, site.y)
+        SITE_CHEST => {
+            world.hear(SOUND_CHEST)
+            world.open_chest(site.x, site.y)
+        }
         SITE_TRIAL => {
+            world.hear(SOUND_RUNE)
             world.runes_open += 1
             world.hint(HINT_RUNE)
             world.tell("The stone gives up a rune")
@@ -169,6 +173,7 @@ pub fn World.run_vents(mut world: World) {
     world.vents.retain { vent => vent.left > 0.0 }
     for vent in bursts {
         world.marks.push(Mark { kind: MARK_BLAST, x: vent.x, y: vent.y, size: VENT_RADIUS, angle: 0.0, left: 0.35, life: 0.35 })
+        world.hear(SOUND_STEAM)
         for index in world.enemies_near(vent.x, vent.y, VENT_RADIUS) { world.enemies[index].health -= 45.0 * toughness(world.minutes()) }
         if std.f32.hypot(vent.x - world.hero_x, vent.y - world.hero_y) < VENT_RADIUS { world.hurt(14.0 * menace(world.minutes()), 400) }
     }
