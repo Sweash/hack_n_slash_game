@@ -557,7 +557,7 @@ fn scorch_decal(mut scene: Scene, root: Joint, pose: Pose) {
         let turn = step.to_f32() * std.f32.TAU / 13.0 + jitter(step, 23) * 0.15
         let near = 11.0 + chance(step, 24) * 4.0
         let far = 24.0 + chance(step, 25) * 13.0
-        scene.egg(root.yaw(turn).go(0.0, 1.0, (near + far) * 0.5), 4.6, 0.3, (far - near) * 0.62, burnt)
+        scene.crate(root.yaw(turn).go(0.0, 1.0, (near + far) * 0.5), 4.6, 0.3, (far - near) * 0.62, 0.0, burnt)
     }
     for step in 0..8u64 {
         let turn = step.to_f32() * 0.83

@@ -688,3 +688,98 @@ fn brazier(mut scene: Scene, root: Joint, pose: Pose) {
     scene.fire_bowl(root.go(0.0, 24.0, 0.0), 13.0, iron, flame, core, pose)
     for step in 0..6u64 { scene.limb(root.yaw(step.to_f32() * 1.047), vec(0.0, 36.0, 12.6), vec(0.0, 43.0, 15.0), 1.6, 0.3, iron) }
 }
+
+/// Merchant: a raven in a patched coat who carries a whole shop of seized goods on his back.
+fn merchant(mut scene: Scene, ground: Joint, pose: Pose) {
+    let coat = scene.paint(Paint { color: 0x2c6c64, other: 0x143c3c, pattern: .Folds, size: 10.0, relief: 0.5 })
+    let trim = scene.paint(Paint { color: 0xd89c38, other: 0x8c5418, pattern: .Bands, size: 5.0, relief: 0.2 })
+    let feather = scene.paint(Paint { color: 0x4c4468, other: 0x282240, pattern: .Fur, size: 4.0, relief: 0.6, gloss: 0.3 })
+    let beak = scene.paint(Paint { color: 0xe8b04c, other: 0xa86c24, relief: 0.2, gloss: 0.5 })
+    let white = scene.paint(Paint { color: 0xfff4d0, glow: 0.3 })
+    let dark = scene.paint(Paint { color: 0x140e1c, gloss: 0.9 })
+    let hat = scene.paint(Paint { color: 0x8c2c44, other: 0x541428, relief: 0.3 })
+    let gold = scene.paint(gold_paint())
+    let sack = scene.paint(Paint { color: 0xb88c58, other: 0x745030, pattern: .Folds, size: 12.0, relief: 0.5 })
+    let wood = scene.paint(wood_paint(0x8c5c38, 0x4c2c1c))
+    let iron = scene.paint(iron_paint(0x5c5c74))
+    let glass = scene.paint(halo_paint(0xffec9c, 0xf08a24))
+    let paper = scene.paint(Paint { color: 0xf4e8cc, other: 0x5c4c68, pattern: .Writing, size: 3.0, relief: 0.0 })
+    let page = scene.paint(Paint { color: 0xf0e0bc, other: 0xb09870, pattern: .Bands, size: 1.6 })
+    let covers = [scene.paint(leather_paint(0x9c2c34)), scene.paint(leather_paint(0x2c5c8c)), scene.paint(leather_paint(0x7c3c84))]
+    let red = scene.paint(Paint { color: 0xd82c44, gloss: 0.6 })
+    let root = ground.yaw(-0.25)
+    // Pack on the back, wider than the raven.
+    let pack = root.go(0.0, 34.0, -20.0).pitch(-0.08)
+    scene.body(3.0)
+    scene.egg(pack.go(0.0, 10.0, 0.0), 28.0, 27.0, 15.0, sack)
+    scene.egg(pack.go(0.0, -10.0, 0.0), 25.0, 17.0, 14.0, sack)
+    scene.body(0.0)
+    scene.crate(pack.go(0.0, 36.0, 0.0), 30.0, 1.8, 13.0, 0.8, wood)
+    for side in [-1.0f32, 1.0] { scene.limb(pack, vec(side * 26.0, -20.0, 2.0), vec(side * 28.0, 46.0, 2.0), 1.8, 1.5, wood) }
+    let pile = scene.books(pack.go(-15.0, 38.0, 0.0), 9.0, 4, 32, covers, page)
+    scene.body(0.0)
+    scene.crate(pile.go(0.0, 4.0, 0.0).yaw(0.3), 6.0, 4.0, 5.0, 0.6, wood)
+    scene.ball(pile.go(0.0, 9.0, 0.0), 1.6, gold)
+    // Candle holder, rolls of paper and a clock on the shelf.
+    for step in 0..4u64 { scene.limb(pack.go(5.0 + step.to_f32() * 4.6, 38.0, -3.0 + (step % 2).to_f32() * 4.0), vec(0.0, 0.0, 0.0), vec(jitter(step, 251) * 4.0 + 2.0, 15.0 + chance(step, 252) * 9.0, 0.0), 2.2, 2.2, if step == 2 { covers[0] } else { paper }) }
+    let clock = pack.go(17.0, 47.0, 9.0)
+    scene.cone(clock.pitch(1.5708), 2.0, 8.4, 8.4, gold, .{ round: 0.8 })
+    scene.cone(clock.go(0.0, 0.0, 1.6).pitch(1.5708), 0.8, 6.8, 6.8, white, .{ round: 0.2 })
+    scene.limb(clock, vec(0.0, 0.0, 2.8), vec(0.0, 5.0, 2.8), 0.7, 0.6, dark)
+    scene.limb(clock, vec(0.0, 0.0, 2.8), vec(-3.4, 2.0, 2.8), 0.7, 0.6, dark)
+    // Things that hang on the frame.
+    scene.lantern(pack.go(30.0, 34.0, 8.0), 5.4, iron, glass)
+    scene.limb(pack, vec(-28.0, 24.0, 8.0), vec(-30.0, 10.0, 9.0), 0.8, 0.8, iron)
+    scene.cone(pack.go(-31.0, 4.0, 10.0).pitch(1.3), 1.4, 8.0, 8.0, iron, .{ round: 0.8 })
+    scene.limb(pack, vec(-31.0, 12.0, 11.0), vec(-30.0, 22.0, 9.0), 1.2, 1.2, iron)
+    // Body with a long coat.
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.6)
+        for toe in 0..3u64 { scene.limb(root, vec(side * 8.0, 3.0, 4.0), vec(side * 8.0 + (toe.to_f32() - 1.0) * 5.0, 1.0, 13.0), 2.2, 1.0, beak) }
+    }
+    scene.body(2.0)
+    scene.cone(root.go(0.0, 23.0, 0.0), 20.0, 20.0, 12.0, coat, .{ round: 1.6, squash: 0.85, waves: 9.0, depth: 1.8 })
+    scene.egg(root.go(0.0, 42.0, 0.0), 16.0, 11.0, 12.0, coat)
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 24.0, 14.0).pitch(-0.24), 1.6, 19.0, 1.2, 0.6, trim)
+    for step in 0..3u64 { scene.ball(root.go(4.0, 18.0 + step.to_f32() * 8.0, 16.4 - step.to_f32() * 1.6), 1.6, gold) }
+    scene.crate(root.go(-10.0, 17.0, 13.6).yaw(-0.5).roll(0.1), 4.4, 4.4, 1.0, 0.6, covers[2])
+    scene.ring(root.go(0.0, 49.0, 1.0), 11.0, 4.0, trim, .{ squash: 0.9 })
+    // One hand offers a coin, the other holds a price list.
+    scene.body(1.5)
+    scene.limb(root, vec(14.0, 42.0, 2.0), vec(23.0, 32.0, 11.0), 5.4, 5.0, coat)
+    scene.limb(root, vec(23.0, 32.0, 11.0), vec(20.0, 33.0, 22.0), 4.8, 6.0, coat)
+    scene.limb(root, vec(-14.0, 42.0, 2.0), vec(-22.0, 30.0, 10.0), 5.4, 5.0, coat)
+    scene.limb(root, vec(-22.0, 30.0, 10.0), vec(-15.0, 32.0, 21.0), 4.8, 6.0, coat)
+    scene.body(1.0)
+    scene.egg(root.go(20.0, 34.0, 27.0), 4.4, 3.4, 4.6, feather)
+    scene.egg(root.go(-14.0, 32.0, 25.0), 4.4, 4.0, 4.4, feather)
+    scene.body(0.0)
+    scene.cone(root.go(20.0, 41.0, 28.0).pitch(1.2).yaw(0.3), 1.2, 4.8, 4.8, gold, .{ round: 0.7 })
+    scene.sheet(root.go(-15.0, 26.0, 29.4).pitch(-0.2), 6.4, 11.0, 0.5, paper, .{ round: 0.3, waves: 1.2 })
+    scene.ball(root.go(-12.0, 17.6, 32.0), 2.0, red)
+    // Head: long beak, one monocle and a crooked hat.
+    let head = root.go(0.0, 62.0, 5.0).pitch(-0.12).roll(0.07)
+    scene.body(2.5)
+    scene.egg(head, 12.4, 12.6, 12.0, feather)
+    for step in 0..3u64 { scene.limb(head, vec(jitter(step, 253) * 6.0, 2.0, -9.0), vec(jitter(step, 254) * 12.0, 6.0, -18.0), 3.0, 0.6, feather) }
+    scene.body(1.0)
+    scene.bent(head, vec(0.0, 0.0, 9.0), vec(0.0, 2.0, 25.0), vec(0.0, -9.0, 29.0), 5.4, 1.0, beak)
+    scene.limb(head, vec(0.0, -4.6, 9.0), vec(0.0, -7.6, 21.0), 3.6, 1.0, beak)
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.egg(head.go(side * 6.4, 3.6, 9.4), 4.2, 4.6, 3.0, white)
+        scene.ball(head.go(side * 5.8, 3.2, 11.6), 2.1, dark)
+        scene.limb(head, vec(side * 2.0, 7.6, 11.4), vec(side * 11.0, 9.0 + side * 1.6, 8.6), 1.8, 1.2, feather)
+    }
+    scene.ring(head.go(6.4, 3.6, 11.6).pitch(1.45), 5.2, 0.8, gold, .{})
+    scene.bent(head, vec(11.4, 2.0, 11.0), vec(15.0, -8.0, 11.0), vec(12.0, -14.0, 9.0), 0.5, 0.5, gold)
+    let brim = head.go(0.0, 10.0, -2.0).pitch(-0.14).roll(-0.1)
+    scene.body(0.6)
+    scene.cone(brim, 1.4, 18.0, 17.0, hat, .{ round: 0.9 })
+    scene.cone(brim.go(0.0, 9.0, 0.0), 9.0, 10.4, 9.0, hat, .{ round: 1.4 })
+    scene.cone(brim.go(2.0, 21.0, 0.0).roll(0.35), 6.0, 9.2, 6.0, hat, .{ round: 1.6 })
+    scene.body(0.0)
+    scene.cone(brim.go(0.0, 4.0, 0.0), 2.2, 11.0, 10.8, trim, .{ round: 0.6 })
+    scene.crate(brim.go(8.0, 9.0, 8.6).yaw(0.7).roll(0.25), 3.4, 5.0, 0.4, 0.2, paper)
+}

@@ -235,7 +235,7 @@ fn bomb(mut scene: Scene, root: Joint, pose: Pose) {
 
 fn rune_stone(mut scene: Scene, root: Joint, pose: Pose) {
     let stone = scene.paint(Paint { color: 0x787f9c, other: 0x474c66, pattern: .Bone, size: 12.0, relief: 0.6 })
-    let moss = scene.paint(Paint { color: 0x5f8a4a, other: 0x34582c, pattern: .Fur, size: 3.0, relief: 0.6 })
+    let moss = scene.paint(Paint { color: 0x5f8a4a, other: 0x34582c, pattern: .Coins, size: 1.8, relief: 0.8 })
     let rune = scene.paint(glow_paint(0x57f0ff))
     let slab = root.go(0.0, 0.0, 0.0).roll(-0.07).pitch(-0.08)
     scene.body(3.0)

@@ -54,4 +54,4 @@ World: x to the right, y up, z towards the viewer. The ground is y = 0, the orig
 
 ## Size and time
 
-77 figures with about 990 frames need 5.5 MB on four pages and roughly six minutes with four processes. Buildings use a `unit` of 0.65, bosses 0.8 and the brute 0.6 to keep the atlas small. The quality of the pages is set in `pack.py` (color 80, alpha 85, normal 55).
+78 figures with about 990 frames need 5.5 MB on four pages and roughly six minutes with four processes. Buildings use a `unit` of 0.65, bosses 0.8 and the brute 0.6 to keep the atlas small. The quality of the pages is set in `pack.py` (color 80, alpha 85, normal 55).

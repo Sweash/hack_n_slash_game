@@ -62,6 +62,7 @@ pub fn table() -> Vec<Model> {
         Model { number: 52, name: "ritual candle", build: ritual_candle, height: 18.0 },
         Model { number: 53, name: "chest", build: chest_closed, height: 36.0 },
         Model { number: 54, name: "broken chest", build: chest_broken, height: 34.0 },
+        Model { number: 55, name: "merchant", build: merchant, height: 74.0 },
         Model { number: 60, name: "filing cabinet", build: cabinet, height: 48.0 },
         Model { number: 61, name: "pile of paper", build: paper_pile, height: 34.0 },
         Model { number: 62, name: "desk", build: desk, height: 44.0 },
