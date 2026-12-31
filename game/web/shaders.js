@@ -182,7 +182,7 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
     result += base * glow * 1.9;
     if ((flags & 2) != 0) {
       float tongue = cloth(vec2(share.x * 0.35 + details.w, share.y * 0.4 + seconds * 0.55)).r;
-      result = mix(result, vec3(1.9, 0.5, 0.07) * (0.12 + 1.3 * grey(result) + 0.55 * tongue), 0.22 + 0.4 * smoothstep(0.4, 0.75, tongue) * (0.35 + 0.65 * share.y));
+      result = mix(result, vec3(1.7, 0.42, 0.05) * (0.1 + 0.8 * min(grey(result), 0.5) + 0.5 * tongue), 0.1 + 0.42 * smoothstep(0.4, 0.75, tongue) * (0.35 + 0.65 * share.y));
     }
     if ((flags & 4) != 0) result = mix(result, vec3(0.32, 0.72, 1.15) * (grey(result) * 1.5 + 0.09), 0.6) + vec3(0.1, 0.24, 0.36) * pow(1.0 - normal.z, 2.0);
     if ((flags & 1) != 0) result = mix(result, vec3(0.95, 0.62, 0.4) * (0.2 + 0.55 * normal.z) + result * 0.8, 0.4);

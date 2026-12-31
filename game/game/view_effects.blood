@@ -23,8 +23,8 @@ fn World.draw_effects_over(mut world: World, shift_x: f32, shift_y: f32) {
     }
     world.draw_flying(shift_x, shift_y)
     for index in 0..world.marks.len() { world.draw_mark(world.marks[index], shift_x, shift_y, hero_x, hero_y) }
-    // The hero shines through, so that nobody loses sight of him under all the tools.
-    if world.stage.calm < 0.75 { world.draw_hero(shift_x, shift_y, std.f32.min((0.75 - world.stage.calm) * 2.0, 0.7)) }
+    // In a storm of tools the hero stands above them, so that nobody loses sight of him.
+    if world.stage.calm < 0.6 { world.draw_hero(shift_x, shift_y, 1.0) }
     if world.level_glow > 0.0 { world.drawing.beam(hero_x, hero_y + 14.0, 230.0, 30.0 * world.level_glow, -std.f32.PI * 0.5, 0xffe2a0, 0.8 * world.level_glow) }
     if world.health < world.health_full {
         let share = std.f32.max(world.health / world.health_full, 0.0)

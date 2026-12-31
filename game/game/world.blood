@@ -248,8 +248,8 @@ pub struct World {
     pub tool_limit: u64 = 5
     pub dark: bool = false
 
-    pub lobby_x: f32 = 480.0
-    pub lobby_y: f32 = 256.0
+    pub lobby_x: f32 = 550.0
+    pub lobby_y: f32 = 266.0
     pub building: u64 = 0
     /// Views to return to from the menu and from its pages.
     pub menu_from: Phase = .Title

@@ -140,7 +140,7 @@ pub fn World.near_building(world: World) -> u64 {
     for index in 0..BUILDINGS.len() {
         let away_x = std.f32.abs(world.lobby_x - BUILDINGS[index].x)
         let away_y = std.f32.abs(world.lobby_y - BUILDINGS[index].y)
-        if away_x > 76.0 || away_y > 100.0 || away_x + away_y > best_distance { continue }
+        if away_x > 96.0 || away_y > 112.0 || away_x + away_y > best_distance { continue }
         best = index
         best_distance = away_x + away_y
     }
@@ -149,7 +149,7 @@ pub fn World.near_building(world: World) -> u64 {
 
 fn blocked(x: f32, y: f32) -> bool {
     for building in BUILDINGS {
-        if std.f32.abs(x - building.x) < 66.0 && y > building.y - 66.0 && y < building.y + 76.0 { return true }
+        if std.f32.abs(x - building.x) < 82.0 && y > building.y - 66.0 && y < building.y + 104.0 { return true }
     }
     // The fountain in the middle.
     std.f32.abs(x - 480.0) < 46.0 && y > 284.0 && y < 316.0
