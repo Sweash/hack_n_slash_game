@@ -226,7 +226,15 @@ fn shade(scene: Scene, view: View, list: [u32], wide_list: [u32], spot: Vec3) ->
     let rim = vec(0.42, 0.46, 0.72).mix(base.times(1.6), 0.5).times(edge)
     let glowing = base.times(0.72 + 0.42 * front)
     let color = polished.add(shine).add(rim).mix(glowing, clamp01(ink.glow))
-    Shade { color: color, normal: vec(normal.x, height, ink.glow), opacity: ink.opacity }
+    let opacity = if ink.fade > 0.0 { ink.opacity * border(ink, part, place) } else { ink.opacity }
+    Shade { color: color, normal: vec(normal.x, height, ink.glow), opacity: opacity }
+}
+
+/// Ragged soft border of a stain.
+fn border(ink: Ink, part: Part, place: Vec3) -> f32 {
+    let inner = 1.0 - pair_length(place.x / part.size.x, place.z / part.size.z)
+    let ragged = rough_noise(vec(place.x / ink.size + 7.0, 3.5, place.z / ink.size)) - 0.5
+    ramp(0.02, ink.fade, inner + ragged * 1.1 * clamp01(inner * 4.0))
 }
 
 /// Renders the scene. The ground point is the origin of the model.
