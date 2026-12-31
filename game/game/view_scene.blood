@@ -106,10 +106,10 @@ fn World.draw_lobby(mut world: World) {
     let turn = (world.blink / 5.0).to_u64()
     let moment = world.blink - turn.to_f32() * 5.0
     if moment < 3.6 {
-        let (x, y) = queue_place(turn % QUEUE_LENGTH)
+        let (spot_x, spot_y) = queue_place(turn % QUEUE_LENGTH)
         let alpha = std.f32.min(std.f32.min(moment * 5.0, (3.6 - moment) * 3.0), 1.0)
-        world.drawing.panel(x - 60.0, y + 24.0, 212.0, 26.0, PANEL_PAPER, 0, alpha)
-        world.drawing.text_within(GOSSIP[turn % GOSSIP.len()], x - 60.0, y + 24.5, 13.5, ALIGN_CENTER, 194.0, 0x2a2030, alpha)
+        world.drawing.panel(spot_x - 60.0, spot_y + 24.0, 212.0, 26.0, PANEL_PAPER, 0, alpha)
+        world.drawing.text_within(GOSSIP[turn % GOSSIP.len()], spot_x - 60.0, spot_y + 24.5, 13.5, ALIGN_CENTER, 194.0, 0x2a2030, alpha)
     }
     world.draw_top_bar()
 }
@@ -134,10 +134,10 @@ fn World.draw_lobby_help(mut world: World) {
         return
     }
     let door = BUILDINGS[BUILDING_DUNGEONS]
-    let y = 38.0 + 5.0 * std.f32.sin(world.blink * 5.0)
-    world.drawing.glow(door.x, y, 60.0, GOLD, 0.5)
-    world.draw_chevron(door.x, y, 34.0, false, 0x1a1020)
-    world.draw_chevron(door.x, y, 28.0, false, GOLD)
+    let spot_y = 38.0 + 5.0 * std.f32.sin(world.blink * 5.0)
+    world.drawing.glow(door.x, spot_y, 60.0, GOLD, 0.5)
+    world.draw_chevron(door.x, spot_y, 34.0, false, 0x1a1020)
+    world.draw_chevron(door.x, spot_y, 28.0, false, GOLD)
     world.draw_hints(326.0, 512.0, [("WASD", "walk")])
     world.drawing.icon(153, 434.0, 512.0, 24.0, 1.0)
     world.drawing.text("click", 450.0, 512.0, 14.0, ALIGN_LEFT, QUIET, 1.0)
@@ -148,12 +148,12 @@ fn World.draw_lobby_help(mut world: World) {
 /// Name plate in front of a building. The near one also says what waits inside.
 fn World.draw_nameplate(mut world: World, index: u64, near: bool) {
     let building = BUILDINGS[index]
-    let y = building.y + FOOT + 16.0
+    let spot_y = building.y + FOOT + 16.0
     let lit = near || world.points(lobby_area(index))
     let width: f32 = if lit { 158.0 } else { 124.0 }
-    world.drawing.panel(building.x, y, width, if lit { 34.0 } else { 26.0 }, if lit { PANEL_BUTTON_CHOSEN } else { PANEL_GLASS }, if lit { 0 } else { building.color }, 1.0)
-    world.drawing.icon(building_icon(index).to_u32(), building.x - width * 0.5 + 16.0, y, if lit { 29.0 } else { 22.0 }, 1.0)
-    world.drawing.heading(building.name, building.x + 13.0, y + 0.5, if lit { 18.0 } else { 15.0 }, ALIGN_CENTER, width - 38.0, if lit { 0xfff2d8 } else { HUD_TEXT }, 1.0)
+    world.drawing.panel(building.x, spot_y, width, if lit { 34.0 } else { 26.0 }, if lit { PANEL_BUTTON_CHOSEN } else { PANEL_GLASS }, if lit { 0 } else { building.color }, 1.0)
+    world.drawing.icon(building_icon(index).to_u32(), building.x - width * 0.5 + 16.0, spot_y, if lit { 29.0 } else { 22.0 }, 1.0)
+    world.drawing.heading(building.name, building.x + 13.0, spot_y + 0.5, if lit { 18.0 } else { 15.0 }, ALIGN_CENTER, width - 38.0, if lit { 0xfff2d8 } else { HUD_TEXT }, 1.0)
     if !near { return }
     world.drawing.panel(480.0, 512.0, 344.0, 42.0, PANEL_TOOLTIP, building.color, 1.0)
     world.drawing.icon(building_icon(index).to_u32(), 332.0, 512.0, 32.0, 1.0)
@@ -177,10 +177,10 @@ fn World.draw_plaza_item(mut world: World, kind: u64, index: u64, near: u64) {
             if piece.figure == 71 { for side in 0..2 { world.drawing.glow(piece.x - 19.0 + side.to_f32() * 38.0, piece.y - 47.0, 24.0, 0xffc070, 0.75) } }
         }
         PLAZA_QUEUE => {
-            let (x, y) = queue_place(index)
+            let (spot_x, spot_y) = queue_place(index)
             let step = (world.blink * 1.1 + index.to_f32() * 1.7).to_u32() % 16
             let figures: [u32; 7] = [13, 10, 10, 14, 10, 12, 11]
-            world.drawing.model(figures[index], x, y, 1.0, if step == 5 { 0 } else { 6 }, if step == 9 { 1 } else { 0 }, 0, if index == 3 { 0.85 } else { 1.0 })
+            world.drawing.model(figures[index], spot_x, spot_y, 1.0, if step == 5 { 0 } else { 6 }, if step == 9 { 1 } else { 0 }, 0, if index == 3 { 0.85 } else { 1.0 })
         }
         _ => {
             let frame = if world.moving { world.walk_phase.to_u32() % 8 } else { 0 }
@@ -195,11 +195,11 @@ fn World.draw_drift(mut world: World, count: u64, alpha: f32) {
         let mixed = std.rand.splitmix_mix(number * 7919 + 17)
         let speed = 9.0 + (mixed % 100).to_f32() * 0.16
         let life = std.f32.fract(world.blink * speed / 620.0 + (mixed / 100 % 1000).to_f32() * 0.001)
-        let x = (mixed / 100000 % 960).to_f32() + std.f32.sin(world.blink * 0.6 + number.to_f32()) * 26.0 + life * 50.0
-        let y = 560.0 - life * 600.0
+        let spot_x = (mixed / 100000 % 960).to_f32() + std.f32.sin(world.blink * 0.6 + number.to_f32()) * 26.0 + life * 50.0
+        let spot_y = 560.0 - life * 600.0
         let fade = std.f32.min(std.f32.min(life * 6.0, (1.0 - life) * 4.0), 1.0) * alpha
-        if number % 5 == 0 { world.drawing.particle(PARTICLE_PAPER, x, y, 7.0, number.to_f32(), 0xcfc4b0, 0.7 * fade) }
-        else { world.drawing.particle(PARTICLE_EMBER, x, y, 4.0 + (mixed % 4).to_f32(), number.to_f32(), 0xff9a48, fade) }
+        if number % 5 == 0 { world.drawing.particle(PARTICLE_PAPER, spot_x, spot_y, 7.0, number.to_f32(), 0xcfc4b0, 0.7 * fade) }
+        else { world.drawing.particle(PARTICLE_EMBER, spot_x, spot_y, 4.0 + (mixed % 4).to_f32(), number.to_f32(), 0xff9a48, fade) }
     }
 }
 
@@ -268,8 +268,8 @@ fn World.draw_bests(mut world: World) {
     let values: [str; 4] = [clock(world.progress.best_seconds.to_f32()), "${world.progress.wins}", "${world.progress.wave_best}", "${world.progress.boss_best}"]
     world.drawing.panel(166.0, 517.0, 316.0, 34.0, PANEL_GLASS, 0, 0.85)
     for index in 0..4 {
-        let x = 28.0 + index.to_f32() * 76.0 + (if index > 0 { 14.0 } else { 0.0 })
-        world.drawing.icon(icons[index], x, 517.0, 23.0, 1.0)
-        world.drawing.heading(values[index], x + 15.0, 517.5, 16.0, ALIGN_LEFT, 56.0, HUD_TEXT, 1.0)
+        let spot_x = 28.0 + index.to_f32() * 76.0 + (if index > 0 { 14.0 } else { 0.0 })
+        world.drawing.icon(icons[index], spot_x, 517.0, 23.0, 1.0)
+        world.drawing.heading(values[index], spot_x + 15.0, 517.5, 16.0, ALIGN_LEFT, 56.0, HUD_TEXT, 1.0)
     }
 }

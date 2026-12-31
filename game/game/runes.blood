@@ -116,21 +116,21 @@ fn World.set_impact(mut world: World, x: f32, y: f32) {
 fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bool) {
     let rune = world.sheets[tool].rune
     let level = world.sheets[tool].rune_level.to_f32()
-    let x = world.enemies[index].x
-    let y = world.enemies[index].y
+    let spot_x = world.enemies[index].x
+    let spot_y = world.enemies[index].y
     let boss = world.enemies[index].kind >= KIND_BOSS
     match rune {
         RUNE_RICOCHET => {
             for _ in 0..world.sheets[tool].rune_level {
                 if world.rune_budget == 0 { return }
-                let near = world.enemies_near(x, y, 120.0)
+                let near = world.enemies_near(spot_x, spot_y, 120.0)
                 near.retain { other => other != index }
                 if near.len() == 0 { return }
                 let target = near[world.rng.below(near.len())]
                 world.rune_budget -= 1
-                let away_x = world.enemies[target].x - x
-                let away_y = world.enemies[target].y - y
-                world.add_mark(Mark { kind: MARK_JUMP, x, y, size: std.f32.hypot(away_x, away_y), angle: std.f32.atan2(away_y, away_x), left: 0.16, life: 0.16, info: tool })
+                let away_x = world.enemies[target].x - spot_x
+                let away_y = world.enemies[target].y - spot_y
+                world.add_mark(Mark { kind: MARK_JUMP, x: spot_x, y: spot_y, size: std.f32.hypot(away_x, away_y), angle: std.f32.atan2(away_y, away_x), left: 0.16, life: 0.16, info: tool })
                 world.hit_again(target, tool, damage * 0.75)
             }
         }
@@ -142,7 +142,7 @@ fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bo
                 let heat = world.enemies[index].burn_power * 3.0
                 world.enemies[index].burn_left = 0.0
                 world.hit_again(index, tool, heat)
-                world.burst(PARTICLE_SMOKE, x, y, 5, 0xd8f4ff)
+                world.burst(PARTICLE_SMOKE, spot_x, spot_y, 5, 0xd8f4ff)
             }
             if boss || world.enemies[index].frozen_left > 0.0 { return }
             if world.rng.unit_f32() < 0.12 + 0.08 * level {
@@ -152,7 +152,7 @@ fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bo
                     world.enemies[index].wait = 3.0
                     world.void_attacks(world.enemies[index].serial)
                 }
-                world.add_mark(Mark { kind: MARK_FREEZE, x, y, size: world.enemies[index].radius() * 1.6, angle: 0.0, left: 0.3, life: 0.3 })
+                world.add_mark(Mark { kind: MARK_FREEZE, x: spot_x, y: spot_y, size: world.enemies[index].radius() * 1.6, angle: 0.0, left: 0.3, life: 0.3 })
             }
         }
         RUNE_VAMPIRE => {
@@ -160,17 +160,17 @@ fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bo
             world.rune_budget -= 1
             let gain = 0.09 * level * (if world.sheets[tool].clause == CLAUSE_BLOOD { 2.0 } else { 1.0 })
             world.heal(gain)
-            if world.dust.below(6) == 0 { world.spray(PARTICLE_MAGIC, x, y, 1, std.f32.atan2(world.hero_y - y, world.hero_x - x), 0.2, 0xe5484d) }
+            if world.dust.below(6) == 0 { world.spray(PARTICLE_MAGIC, spot_x, spot_y, 1, std.f32.atan2(world.hero_y - spot_y, world.hero_x - spot_x), 0.2, 0xe5484d) }
         }
         RUNE_MIDAS => {
             if world.enemies[index].health > 0.0 || world.rng.unit_f32() > 0.22 { return }
-            world.leave_drop(Drop { x: x + 6.0, y, value: 0.0, prize: 7, fees: 0.15 * level * (1.0 + world.minutes() * 0.05) })
-            world.burst(PARTICLE_COIN, x, y, 3, 0xffd75e)
+            world.leave_drop(Drop { x: spot_x + 6.0, y: spot_y, value: 0.0, prize: 7, fees: 0.15 * level * (1.0 + world.minutes() * 0.05) })
+            world.burst(PARTICLE_COIN, spot_x, spot_y, 3, 0xffd75e)
         }
         RUNE_MAGNET => {
             if boss { return }
-            let away_x = world.impact_x - x
-            let away_y = world.impact_y - y
+            let away_x = world.impact_x - spot_x
+            let away_y = world.impact_y - spot_y
             // Attacks around the hero gather their victims in a ring and not in its arms.
             if std.f32.hypot(world.impact_x - world.hero_x, world.impact_y - world.hero_y) < 30.0 {
                 let distance = std.f32.max(std.f32.hypot(away_x, away_y), 1.0)
@@ -187,8 +187,8 @@ fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bo
             world.rune_budget -= 14
             // Wet or frozen debtors conduct better.
             let radius: f32 = if world.enemies[index].slow_left > 0.0 { 66.0 } else { 46.0 }
-            world.add_mark(Mark { kind: MARK_ZAP, x, y, size: radius, angle: world.dust.range_f32(-20.0, 20.0), left: 0.2, life: 0.2 })
-            for other in world.enemies_near(x, y, radius) { world.hit_again(other, tool, damage * (0.2 + 0.15 * level)) }
+            world.add_mark(Mark { kind: MARK_ZAP, x: spot_x, y: spot_y, size: radius, angle: world.dust.range_f32(-20.0, 20.0), left: 0.2, life: 0.2 })
+            for other in world.enemies_near(spot_x, spot_y, radius) { world.hit_again(other, tool, damage * (0.2 + 0.15 * level)) }
         }
         _ => {}
     }

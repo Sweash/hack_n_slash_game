@@ -149,11 +149,11 @@ fn World.draw_cap(mut world: World, label: str, x: f32, y: f32) -> f32 {
 
 /// Row of key caps with what they do.
 fn World.draw_hints(mut world: World, start: f32, y: f32, hints: Vec<(str, str)>) {
-    let x = start
+    let spot_x = start
     for (key, label) in hints {
-        x = world.draw_key(key, x, y)
-        world.drawing.text(label, x, y, 14.0, ALIGN_LEFT, QUIET, 1.0)
-        x += letters_width(label, 14.0) + 20.0
+        spot_x = world.draw_key(key, spot_x, y)
+        world.drawing.text(label, spot_x, y, 14.0, ALIGN_LEFT, QUIET, 1.0)
+        spot_x += letters_width(label, 14.0) + 20.0
     }
 }
 
@@ -215,13 +215,13 @@ fn World.draw_tip(mut world: World, area: Area, title: str, text: str) {
     let room: f32 = 236.0
     let lines = wrap(text, 34)
     let height = 40.0 + 18.0 * lines.len().to_f32()
-    let x = std.f32.clamp(area.x, room * 0.5 + 8.0, 952.0 - room * 0.5)
+    let spot_x = std.f32.clamp(area.x, room * 0.5 + 8.0, 952.0 - room * 0.5)
     let above = area.top() - height * 0.5 - 8.0
-    let y = if above - height * 0.5 < 4.0 { area.bottom() + height * 0.5 + 8.0 } else { above }
-    world.drawing.panel(x, y, room, height, PANEL_TOOLTIP, 0, 1.0)
-    let left = x - room * 0.5 + 14.0
-    world.drawing.heading(title, left, y - height * 0.5 + 18.0, 17.0, ALIGN_LEFT, room - 28.0, 0xffd98a, 1.0)
-    for index in 0..lines.len() { world.drawing.text_within(lines[index], left, y - height * 0.5 + 40.0 + index.to_f32() * 18.0, 14.0, ALIGN_LEFT, room - 28.0, LIGHT, 1.0) }
+    let spot_y = if above - height * 0.5 < 4.0 { area.bottom() + height * 0.5 + 8.0 } else { above }
+    world.drawing.panel(spot_x, spot_y, room, height, PANEL_TOOLTIP, 0, 1.0)
+    let left = spot_x - room * 0.5 + 14.0
+    world.drawing.heading(title, left, spot_y - height * 0.5 + 18.0, 17.0, ALIGN_LEFT, room - 28.0, 0xffd98a, 1.0)
+    for index in 0..lines.len() { world.drawing.text_within(lines[index], left, spot_y - height * 0.5 + 40.0 + index.to_f32() * 18.0, 14.0, ALIGN_LEFT, room - 28.0, LIGHT, 1.0) }
 }
 
 /// Chip with an icon and a short value.

@@ -127,20 +127,20 @@ pub fn World.run_gifts(mut world: World) {
     world.gift_left = 44.0
     let angle = world.rng.range_f32(0.0, std.f32.TAU)
     let distance = if world.mode == MODE_ARENA { world.rng.range_f32(120.0, 200.0) } else { world.rng.range_f32(240.0, 420.0) }
-    let x = world.hero_x + std.f32.cos(angle) * distance
-    let y = world.hero_y + std.f32.sin(angle) * distance
+    let spot_x = world.hero_x + std.f32.cos(angle) * distance
+    let spot_y = world.hero_y + std.f32.sin(angle) * distance
     // Behind the wall of the arena nobody could reach it.
-    let away = std.f32.hypot(x, y)
+    let away = std.f32.hypot(spot_x, spot_y)
     if world.mode == MODE_ARENA && away > ARENA_RADIUS - 40.0 {
-        x = x * (ARENA_RADIUS - 40.0) / away
-        y = y * (ARENA_RADIUS - 40.0) / away
+        spot_x = spot_x * (ARENA_RADIUS - 40.0) / away
+        spot_y = spot_y * (ARENA_RADIUS - 40.0) / away
     }
     let roll = world.rng.below(10)
-    if roll < 3 && world.minutes() > 2.5 && world.guest(KIND_MIMIC, x, y) {
+    if roll < 3 && world.minutes() > 2.5 && world.guest(KIND_MIMIC, spot_x, spot_y) {
         world.enemies[world.enemies.len() - 1].hidden = true
-    } else if roll < 6 { world.drops.push(Drop { x, y, value: 0.0, prize: 5 }) }
-    else if roll < 8 { world.drops.push(Drop { x, y, value: 0.0, prize: 6 }) }
-    else if !world.dark { world.drops.push(Drop { x, y, value: 0.0, snack: true }) }
+    } else if roll < 6 { world.drops.push(Drop { x: spot_x, y: spot_y, value: 0.0, prize: 5 }) }
+    else if roll < 8 { world.drops.push(Drop { x: spot_x, y: spot_y, value: 0.0, prize: 6 }) }
+    else if !world.dark { world.drops.push(Drop { x: spot_x, y: spot_y, value: 0.0, snack: true }) }
 }
 
 /// A mimic drops its disguise.

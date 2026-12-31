@@ -256,15 +256,15 @@ function streaks(seed) {
     brush.lineCap = 'round'
     brush.filter = 'blur(4px)'
     for (let index = 0; index < 90; index++) {
-        const x = random() * SIZE
-        const y = random() * SIZE
+        const spot_x = random() * SIZE
+        const spot_y = random() * SIZE
         const length = 6 + random() * 16
         brush.globalAlpha = 0.03 + random() * 0.05
         brush.strokeStyle = random() > 0.5 ? '#fff6dd' : '#240a33'
         brush.lineWidth = 2 + random() * 4
         brush.beginPath()
-        brush.moveTo(x, y)
-        brush.quadraticCurveTo(x + length * 0.5, y - length * 0.2, x + length, y - length * 0.75)
+        brush.moveTo(spot_x, spot_y)
+        brush.quadraticCurveTo(spot_x + length * 0.5, spot_y - length * 0.2, spot_x + length, spot_y - length * 0.75)
         brush.stroke()
     }
     brush.restore()
@@ -293,12 +293,12 @@ function fitted(source) {
     let [left, top, right, bottom] = [source.width, source.height, 0, 0]
     for (let index = 3; index < pixels.length; index += 4) {
         if (pixels[index] < 90) continue
-        const x = (index >> 2) % source.width
-        const y = (index >> 2) / source.width | 0
-        left = Math.min(left, x)
-        right = Math.max(right, x)
-        top = Math.min(top, y)
-        bottom = Math.max(bottom, y)
+        const spot_x = (index >> 2) % source.width
+        const spot_y = (index >> 2) / source.width | 0
+        left = Math.min(left, spot_x)
+        right = Math.max(right, spot_x)
+        top = Math.min(top, spot_y)
+        bottom = Math.max(bottom, spot_y)
     }
     const room = (SIZE - 2 * MARGIN) * SCALE
     const zoom = Math.min(1.15, room / (right - left), room / (bottom - top))

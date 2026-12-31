@@ -279,9 +279,9 @@ fn World.drop_stamps(mut world: World, mut enemy: Enemy, count: u64, pace: f32) 
     for number in 0..count {
         let seconds = (0.95 + 0.17 * number.to_f32()) * pace
         let far: f32 = if number % 3 == 0 { 0.0 } else { 150.0 }
-        let x = world.hero_x + world.rng.range_f32(-1.0, 1.0) * far
-        let y = world.hero_y + world.rng.range_f32(-1.0, 1.0) * far
-        world.warn(Warning { shape: SHAPE_WARN_CIRCLE, effect: EFFECT_STAMP, x, y, size: 46.0, left: seconds, total: seconds, damage: enemy.damage * 1.1, owner: enemy.serial })
+        let spot_x = world.hero_x + world.rng.range_f32(-1.0, 1.0) * far
+        let spot_y = world.hero_y + world.rng.range_f32(-1.0, 1.0) * far
+        world.warn(Warning { shape: SHAPE_WARN_CIRCLE, effect: EFFECT_STAMP, x: spot_x, y: spot_y, size: 46.0, left: seconds, total: seconds, damage: enemy.damage * 1.1, owner: enemy.serial })
     }
 }
 
@@ -363,28 +363,28 @@ pub fn World.run_warnings(mut world: World) {
     }
     world.warnings.retain { warning => warning.left > 0.0 }
     for warning in ready {
-        let x = warning.x
-        let y = warning.y
+        let spot_x = warning.x
+        let spot_y = warning.y
         let angle = warning.angle
         match warning.effect {
             EFFECT_COINS => {
-                for index in 0..9 { world.shoot(x, y, angle + (index.to_f32() - 4.0) * 0.13, 190.0, 3.0, warning.damage, 1) }
-                world.spray(PARTICLE_COIN, x, y, 10, angle, 0.6, 0xffd75e)
+                for index in 0..9 { world.shoot(spot_x, spot_y, angle + (index.to_f32() - 4.0) * 0.13, 190.0, 3.0, warning.damage, 1) }
+                world.spray(PARTICLE_COIN, spot_x, spot_y, 10, angle, 0.6, 0xffd75e)
                 world.hear(SOUND_COIN)
             }
             EFFECT_PAPER => {
                 for index in 0..26 {
                     let way = index.to_f32() * std.f32.TAU / 26.0
-                    if turn_between(way, angle) > warning.width { world.shoot(x, y, way, 140.0, 4.0, warning.damage, 3) }
+                    if turn_between(way, angle) > warning.width { world.shoot(spot_x, spot_y, way, 140.0, 4.0, warning.damage, 3) }
                 }
-                world.burst(PARTICLE_PAPER, x, y, 12, 0xefe3c8)
+                world.burst(PARTICLE_PAPER, spot_x, spot_y, 12, 0xefe3c8)
                 world.hear(SOUND_THROW)
             }
             EFFECT_KEYS => {
                 for index in 0..5 {
                     if world.shots.len() >= SHOT_LIMIT { break }
                     let way = angle + (index.to_f32() - 2.0) * 0.27
-                    world.shoot(x, y, way, 330.0, 2.6, warning.damage, 2)
+                    world.shoot(spot_x, spot_y, way, 330.0, 2.6, warning.damage, 2)
                     let last = world.shots.len() - 1
                     world.shots[last].back_x = std.f32.cos(way) * -255.0
                     world.shots[last].back_y = std.f32.sin(way) * -255.0
@@ -392,24 +392,24 @@ pub fn World.run_warnings(mut world: World) {
                 world.hear(SOUND_CLIP)
             }
             EFFECT_BEAM => {
-                world.zones.push(Zone { kind: ZONE_BEAM, x, y, angle, size: warning.size, width: warning.width, spin: warning.spin, left: 2.6, total: 2.6, damage: warning.damage, owner: warning.owner })
+                world.zones.push(Zone { kind: ZONE_BEAM, x: spot_x, y: spot_y, angle, size: warning.size, width: warning.width, spin: warning.spin, left: 2.6, total: 2.6, damage: warning.damage, owner: warning.owner })
                 world.sounds.push(SOUND_ZAP)
             }
-            EFFECT_WEB => world.zones.push(Zone { kind: ZONE_WEB, x, y, size: warning.size, left: 5.0, total: 5.0, owner: warning.owner })
+            EFFECT_WEB => world.zones.push(Zone { kind: ZONE_WEB, x: spot_x, y: spot_y, size: warning.size, left: 5.0, total: 5.0, owner: warning.owner })
             EFFECT_WALL => {
                 let half = warning.size * 0.5
-                world.zones.push(Zone { kind: ZONE_WALL, x: x + std.f32.cos(angle) * half, y: y + std.f32.sin(angle) * half, angle, size: half, width: warning.width, left: 3.6, total: 3.6, damage: warning.damage, owner: warning.owner })
+                world.zones.push(Zone { kind: ZONE_WALL, x: spot_x + std.f32.cos(angle) * half, y: spot_y + std.f32.sin(angle) * half, angle, size: half, width: warning.width, left: 3.6, total: 3.6, damage: warning.damage, owner: warning.owner })
                 world.hear(SOUND_FIRE)
             }
             EFFECT_BITE | EFFECT_STAMP | EFFECT_STOMP | EFFECT_SLAM | EFFECT_CANDLE => {
                 if warning.holds(hero_x, hero_y, HERO_RADIUS * 0.6) { world.hurt(warning.damage, 100 + warning.effect) }
-                world.marks.push(Mark { kind: MARK_SLAM, x, y, size: warning.size, angle, left: 0.3, life: 0.3, info: warning.effect })
+                world.marks.push(Mark { kind: MARK_SLAM, x: spot_x, y: spot_y, size: warning.size, angle, left: 0.3, life: 0.3, info: warning.effect })
                 if warning.effect == EFFECT_CANDLE {
-                    for index in world.enemies_near(x, y, warning.size) { world.wound(index, warning.damage * 4.0, false) }
-                    world.zones.push(Zone { kind: ZONE_FIRE, x, y, size: warning.size * 0.8, left: 1.6, total: 1.6, damage: warning.damage * 0.6 })
-                    world.burst(PARTICLE_EMBER, x, y, 18, 0xff7a33)
+                    for index in world.enemies_near(spot_x, spot_y, warning.size) { world.wound(index, warning.damage * 4.0, false) }
+                    world.zones.push(Zone { kind: ZONE_FIRE, x: spot_x, y: spot_y, size: warning.size * 0.8, left: 1.6, total: 1.6, damage: warning.damage * 0.6 })
+                    world.burst(PARTICLE_EMBER, spot_x, spot_y, 18, 0xff7a33)
                 } else {
-                    world.scatter(if warning.effect == EFFECT_STAMP { PARTICLE_INK } else { PARTICLE_SMOKE }, x, y, warning.size * 0.7, 10, if warning.effect == EFFECT_STAMP { 0xc4303b } else { 0x8a7a90 })
+                    world.scatter(if warning.effect == EFFECT_STAMP { PARTICLE_INK } else { PARTICLE_SMOKE }, spot_x, spot_y, warning.size * 0.7, 10, if warning.effect == EFFECT_STAMP { 0xc4303b } else { 0x8a7a90 })
                     world.quake(if warning.effect == EFFECT_SLAM { 0.7 } else { 0.35 })
                 }
                 world.hear(match warning.effect { EFFECT_STAMP | EFFECT_STOMP => SOUND_STAMP, EFFECT_CANDLE => SOUND_BLAST, _ => SOUND_SLAM })

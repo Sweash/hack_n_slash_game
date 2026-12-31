@@ -63,17 +63,17 @@ pub fn World.run_sites(mut world: World) {
         world.site_left = 38.0
         let angle = world.rng.range_f32(0.0, std.f32.TAU)
         let distance = world.rng.range_f32(330.0, 560.0)
-        let x = world.hero_x + std.f32.cos(angle) * distance
-        let y = world.hero_y + std.f32.sin(angle) * distance
+        let spot_x = world.hero_x + std.f32.cos(angle) * distance
+        let spot_y = world.hero_y + std.f32.sin(angle) * distance
         if world.mode == MODE_ARENA {
             distance = world.rng.range_f32(80.0, ARENA_RADIUS - 100.0)
-            x = std.f32.cos(angle) * distance
-            y = std.f32.sin(angle) * distance
+            spot_x = std.f32.cos(angle) * distance
+            spot_y = std.f32.sin(angle) * distance
         }
         let kind = world.site_count % SITES.len()
         let need: f32 = if kind == SITE_TRIAL { std.f32.min(14.0 + world.minutes() * 5.0, 90.0) } else { 0.0 }
-        world.sites.push(Site { kind, x, y, need })
-        if kind == SITE_CHEST { world.post_guards(x, y) }
+        world.sites.push(Site { kind, x: spot_x, y: spot_y, need })
+        if kind == SITE_CHEST { world.post_guards(spot_x, spot_y) }
         world.site_count += 1
     }
     for index in 0..world.sites.len() {
@@ -158,9 +158,9 @@ pub fn World.run_vents(mut world: World) {
     world.vent_left -= STEP_SECONDS
     if world.vent_left <= 0.0 {
         world.vent_left = std.f32.max(1.5 - 0.03 * world.minutes(), 0.8)
-        let x = world.hero_x + world.rng.range_f32(-300.0, 300.0)
-        let y = world.hero_y + world.rng.range_f32(-190.0, 190.0)
-        world.vents.push(Vent { x, y, left: VENT_SECONDS })
+        let spot_x = world.hero_x + world.rng.range_f32(-300.0, 300.0)
+        let spot_y = world.hero_y + world.rng.range_f32(-190.0, 190.0)
+        world.vents.push(Vent { x: spot_x, y: spot_y, left: VENT_SECONDS })
     }
     let bursts: Vec<Vent> = []
     for vent in mut world.vents {

@@ -65,14 +65,14 @@ pub fn gear_area(index: u64) -> Area {
 /// Paper doll: the middle of the figure and its five slots.
 pub const DOLL_AREA: Area = Area { x: 180.0, y: 246.0, width: 300.0, height: 340.0 }
 pub fn doll_slot_area(slot: u64) -> Area {
-    let (x, y): (f32, f32) = match slot {
+    let (spot_x, spot_y): (f32, f32) = match slot {
         0 => (68.0, 128.0)
         1 => (292.0, 170.0)
         2 => (68.0, 240.0)
         3 => (292.0, 282.0)
         _ => (68.0, 352.0)
     }
-    Area { x, y, width: 62.0, height: 62.0 }
+    Area { x: spot_x, y: spot_y, width: 62.0, height: 62.0 }
 }
 
 pub const LOCKER_COLUMNS: u64 = 7

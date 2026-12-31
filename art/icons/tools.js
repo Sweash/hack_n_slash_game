@@ -112,8 +112,8 @@ icon(31, 'chain-letter', () => {
 })
 function pile(x, bottom, count, wide = 32, color = GOLD) {
     for (let index = 0; index < count; index++) {
-        const y = bottom - index * 13
-        shape(`M${x - wide / 2} ${y - 10}L${x + wide / 2} ${y - 10}L${x + wide / 2} ${y}C${x + wide / 2} ${y + 8} ${x - wide / 2} ${y + 8} ${x - wide / 2} ${y}Z`, color, { edge: 3 })
+        const spot_y = bottom - index * 13
+        shape(`M${x - wide / 2} ${spot_y - 10}L${x + wide / 2} ${spot_y - 10}L${x + wide / 2} ${spot_y}C${x + wide / 2} ${spot_y + 8} ${x - wide / 2} ${spot_y + 8} ${x - wide / 2} ${spot_y}Z`, color, { edge: 3 })
     }
     shape(ellipse(x, bottom - count * 13 + 3, wide / 2, 7), lighter(color, 0.45), { edge: 2 })
 }

@@ -95,9 +95,9 @@ fn World.draw_person(mut world: World) {
     let parts: [(u32, str); 2] = [(70, value_text(stat, gear)), (134, value_text(stat, total - gear))]
     for index in 0..2 {
         let (icon, label) = parts[index]
-        let x = 640.0 + index.to_f32() * 138.0
-        world.drawing.icon(icon, x, 410.0, 30.0, 1.0)
-        world.drawing.heading(if label == "-0%" { "0%" } else { label }, x + 22.0, 410.0, 19.0, ALIGN_LEFT, 90.0, LIGHT, 1.0)
+        let spot_x = 640.0 + index.to_f32() * 138.0
+        world.drawing.icon(icon, spot_x, 410.0, 30.0, 1.0)
+        world.drawing.heading(if label == "-0%" { "0%" } else { label }, spot_x + 22.0, 410.0, 19.0, ALIGN_LEFT, 90.0, LIGHT, 1.0)
     }
     world.drawing.paragraph(GUIDE_VALUES[stat], 372.0, 440.0, 14.0, ALIGN_LEFT, 536.0, LIGHT, 1.0)
 }
@@ -112,11 +112,11 @@ fn World.draw_tool_table(mut world: World) {
     for row in 0..world.tools.len() {
         let tool = world.tools[row]
         let sheet = world.sheets[tool]
-        let y = 138.0 + row.to_f32() * 62.0
-        world.drawing.panel(480.0, y, 896.0, 56.0, PANEL_SLOT, shaded(TOOLS[tool].color, 0.6), 1.0)
-        world.drawing.icon(tool_icon(tool).to_u32(), 62.0, y, 46.0, 1.0)
-        world.draw_tier(world.tiers[tool], 84.0, y + 14.0, 25.0)
-        world.drawing.heading(TOOLS[tool].name, 104.0, y, 17.0, ALIGN_LEFT, 120.0, 0xffe2b8, 1.0)
+        let spot_y = 138.0 + row.to_f32() * 62.0
+        world.drawing.panel(480.0, spot_y, 896.0, 56.0, PANEL_SLOT, shaded(TOOLS[tool].color, 0.6), 1.0)
+        world.drawing.icon(tool_icon(tool).to_u32(), 62.0, spot_y, 46.0, 1.0)
+        world.draw_tier(world.tiers[tool], 84.0, spot_y + 14.0, 25.0)
+        world.drawing.heading(TOOLS[tool].name, 104.0, spot_y, 17.0, ALIGN_LEFT, 120.0, 0xffe2b8, 1.0)
         let values: [str; 7] = [
             short_number(sheet.damage),
             "${one_digit(1.0 / sheet.cooldown)}/s",
@@ -126,21 +126,21 @@ fn World.draw_tool_table(mut world: World) {
             "${std.f32.round(sheet.multi * 100.0).to_u64()}%",
             "${sheet.count}",
         ]
-        for column in 0..7 { world.drawing.heading(values[column], columns[column], y, 18.0, ALIGN_CENTER, 64.0, LIGHT, 1.0) }
-        for place in 0..SOCKETS { world.draw_socket(world.sockets[tool * SOCKETS + place], 730.0 + place.to_f32() * 38.0, y - 2.0, 15.0) }
-        if world.runes[tool].level > 0 { world.draw_rune(world.runes[tool].rune, world.runes[tool].level, 872.0, y - 4.0, 36.0) }
-        else { world.drawing.ring(872.0, y, 13.0, 1.6, 0x6a5a70, 1.0) }
+        for column in 0..7 { world.drawing.heading(values[column], columns[column], spot_y, 18.0, ALIGN_CENTER, 64.0, LIGHT, 1.0) }
+        for place in 0..SOCKETS { world.draw_socket(world.sockets[tool * SOCKETS + place], 730.0 + place.to_f32() * 38.0, spot_y - 2.0, 15.0) }
+        if world.runes[tool].level > 0 { world.draw_rune(world.runes[tool].rune, world.runes[tool].level, 872.0, spot_y - 4.0, 36.0) }
+        else { world.drawing.ring(872.0, spot_y, 13.0, 1.6, 0x6a5a70, 1.0) }
         let clause = world.clause_of(tool)
-        if clause < CLAUSES.len() { world.drawing.icon(clause_icon(clause).to_u32(), 912.0, y, 30.0, 1.0) }
+        if clause < CLAUSES.len() { world.drawing.icon(clause_icon(clause).to_u32(), 912.0, spot_y, 30.0, 1.0) }
     }
     let shown: f32 = 0.0
     for writ in 0..WRIT_COUNT {
         if world.writs[writ] == 0 { continue }
         let (icon, value, _) = writ_short(writ)
-        let x = 62.0 + shown * 112.0
-        world.drawing.icon(writ_icon(writ).to_u32(), x, 462.0, 40.0, 1.0)
-        world.drawing.heading("x${world.writs[writ]}", x + 26.0, 454.0, 17.0, ALIGN_LEFT, 40.0, GOLD, 1.0)
-        world.drawing.text(value, x + 26.0, 472.0, 13.0, ALIGN_LEFT, GOOD_ON_DARK, if icon < 999 { 1.0 } else { 0.0 })
+        let spot_x = 62.0 + shown * 112.0
+        world.drawing.icon(writ_icon(writ).to_u32(), spot_x, 462.0, 40.0, 1.0)
+        world.drawing.heading("spot_x${world.writs[writ]}", spot_x + 26.0, 454.0, 17.0, ALIGN_LEFT, 40.0, GOLD, 1.0)
+        world.drawing.text(value, spot_x + 26.0, 472.0, 13.0, ALIGN_LEFT, GOOD_ON_DARK, if icon < 999 { 1.0 } else { 0.0 })
         shown += 1.0
     }
     if shown == 0.0 { world.drawing.text("Writs of bosses appear here.", 48.0, 462.0, 15.0, ALIGN_LEFT, QUIET, 1.0) }
@@ -358,13 +358,13 @@ fn World.draw_clause_page(mut world: World) {
     world.drawing.heading("+30% and a rule of its own. The order counts.", 340.0, 158.0, 17.0, ALIGN_LEFT, 560.0, GOOD_ON_PAPER, 1.0)
     for clause in 0..CLAUSES.len() {
         let known = world.progress.clauses.contains(clause)
-        let x = 316.0 + (clause % 2).to_f32() * 312.0
-        let y = 206.0 + (clause / 2).to_f32() * 70.0
-        world.drawing.panel(x + 136.0, y + 8.0, 300.0, 62.0, PANEL_SLOT, if known { 0xc99a2e } else { 0 }, 1.0)
-        world.draw_clause_seals(clause, x + 10.0, y - 4.0, 30.0, known)
-        world.drawing.icon_tinted(clause_icon(clause).to_u32(), x + 262.0, y + 8.0, 36.0, 0.0, if known { 0 } else { 0x40344c }, if known { 1.0 } else { 0.7 })
-        world.drawing.heading(if known { CLAUSES[clause].name } else { "Not found yet" }, x + 104.0, y - 4.0, 17.0, ALIGN_LEFT, 138.0, if known { 0xffd98a } else { 0xa99bb0 }, 1.0)
-        if known { world.drawing.text_within(CLAUSES[clause].about, x - 4.0, y + 25.0, 14.0, ALIGN_LEFT, 244.0, LIGHT, 1.0) }
+        let spot_x = 316.0 + (clause % 2).to_f32() * 312.0
+        let spot_y = 206.0 + (clause / 2).to_f32() * 70.0
+        world.drawing.panel(spot_x + 136.0, spot_y + 8.0, 300.0, 62.0, PANEL_SLOT, if known { 0xc99a2e } else { 0 }, 1.0)
+        world.draw_clause_seals(clause, spot_x + 10.0, spot_y - 4.0, 30.0, known)
+        world.drawing.icon_tinted(clause_icon(clause).to_u32(), spot_x + 262.0, spot_y + 8.0, 36.0, 0.0, if known { 0 } else { 0x40344c }, if known { 1.0 } else { 0.7 })
+        world.drawing.heading(if known { CLAUSES[clause].name } else { "Not found yet" }, spot_x + 104.0, spot_y - 4.0, 17.0, ALIGN_LEFT, 138.0, if known { 0xffd98a } else { 0xa99bb0 }, 1.0)
+        if known { world.drawing.text_within(CLAUSES[clause].about, spot_x - 4.0, spot_y + 25.0, 14.0, ALIGN_LEFT, 244.0, LIGHT, 1.0) }
     }
 }
 
@@ -388,28 +388,28 @@ fn World.draw_guide(mut world: World) {
     world.drawing.rect(486.0, 138.0, 382.0, 1.5, 0.0, STAMP_RED, 0.8)
     if tab == 6 && entry == 0 { world.draw_clause_page() } else {
         world.draw_guide_picture(tab, entry, 804.0, 279.0)
-        let y: f32 = 166.0
+        let spot_y: f32 = 166.0
         for paragraph in world.guide_text(tab, entry) {
             for sentence in sentences(paragraph) {
-                world.drawing.circle(299.0, y, 3.4, STAMP_RED, 1.0)
+                world.drawing.circle(299.0, spot_y, 3.4, STAMP_RED, 1.0)
                 for line in wrap(sentence, GUIDE_LETTERS) {
-                    world.drawing.text_within(line, 312.0, y, 18.5, ALIGN_LEFT, 366.0, INK, 1.0)
-                    y += 25.0
+                    world.drawing.text_within(line, 312.0, spot_y, 18.5, ALIGN_LEFT, 366.0, INK, 1.0)
+                    spot_y += 25.0
                 }
-                y += 8.0
+                spot_y += 8.0
             }
         }
         // Numbers and formula follow directly below the text.
         let chips = guide_chips(tab, entry)
         let formula = guide_formula(tab, entry)
-        if chips.len() + formula.len() > 0 { world.drawing.rect(486.0, y + 2.0, 376.0, 1.2, 0.0, INK_SOFT, 0.3) }
-        y += 31.0
+        if chips.len() + formula.len() > 0 { world.drawing.rect(486.0, spot_y + 2.0, 376.0, 1.2, 0.0, INK_SOFT, 0.3) }
+        spot_y += 31.0
         for index in 0..chips.len() {
             let chip = chips[index]
-            world.draw_chip(chip.icon, chip.label, 390.0 + (index % 2).to_f32() * 192.0, y + (index / 2).to_f32() * 42.0, 184.0, if chip.good { GOOD_ON_DARK } else { 0xffe2b8 })
+            world.draw_chip(chip.icon, chip.label, 390.0 + (index % 2).to_f32() * 192.0, spot_y + (index / 2).to_f32() * 42.0, 184.0, if chip.good { GOOD_ON_DARK } else { 0xffe2b8 })
         }
-        y += ((chips.len() + 1) / 2).to_f32() * 42.0 + 4.0
-        if formula.len() > 0 { world.draw_formula(formula, 296.0, y, 382.0) }
+        spot_y += ((chips.len() + 1) / 2).to_f32() * 42.0 + 4.0
+        if formula.len() > 0 { world.draw_formula(formula, 296.0, spot_y, 382.0) }
     }
     world.draw_back()
     world.draw_hints(180.0, 519.0, [("Left Right", "topic"), ("Up Down", "page")])

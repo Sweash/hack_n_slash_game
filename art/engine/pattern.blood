@@ -64,17 +64,17 @@ pub fn surface(ink: Ink, part: Part, place: Vec3) -> Surface {
         10 => {
             let row = scaled.y
             let side = turn + cell(row.floor() * 0.5)
-            let x = ((cell(side) - 0.5) * 2.7).abs()
-            let y = (cell(row) - 0.45) * 2.7
-            let lift = y - x.sqrt() * 0.62
-            Surface { share: ramp(0.62, 0.42, x * x + lift * lift), height: 0.0 }
+            let spot_x = ((cell(side) - 0.5) * 2.7).abs()
+            let spot_y = (cell(row) - 0.45) * 2.7
+            let lift = spot_y - spot_x.sqrt() * 0.62
+            Surface { share: ramp(0.62, 0.42, spot_x * spot_x + lift * lift), height: 0.0 }
         }
         11 => {
             let row = scaled.y * 1.4
             let column = turn * 1.4 + cell(row.floor() * 0.5)
-            let x = cell(column) - 0.5
-            let y = cell(row)
-            let edge = pair_length(x, y * 0.9)
+            let spot_x = cell(column) - 0.5
+            let spot_y = cell(row)
+            let edge = pair_length(spot_x, spot_y * 0.9)
             Surface { share: ramp(0.35, 0.62, edge), height: 1.0 - edge }
         }
         12 => {

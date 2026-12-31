@@ -60,10 +60,10 @@ fn World.draw_stamp(mut world: World, area: Area, stamp: u64, key: str, open: bo
 }
 
 fn World.draw_corner(mut world: World, area: Area, number: u64) {
-    let x = area.left() + 21.0
-    let y = area.top() + 21.0
-    world.drawing.circle(x, y, 11.0, 0x3a2430, 0.92)
-    world.drawing.heading("$number", x, y, 15.0, ALIGN_CENTER, 18.0, 0xffe2b8, 1.0)
+    let spot_x = area.left() + 21.0
+    let spot_y = area.top() + 21.0
+    world.drawing.circle(spot_x, spot_y, 11.0, 0x3a2430, 0.92)
+    world.drawing.heading("$number", spot_x, spot_y, 15.0, ALIGN_CENTER, 18.0, 0xffe2b8, 1.0)
 }
 
 fn World.draw_form(mut world: World, form: Form, area: Area, number: u64, chosen: bool) {
@@ -333,15 +333,15 @@ fn World.draw_seals(mut world: World) {
     let offer = world.seal_offers[world.seal_chosen]
     for row in 0..world.tools.len() {
         let tool = world.tools[row]
-        let y = socket_area(row, 0).y
-        world.drawing.panel(322.0, y, 604.0, 56.0, PANEL_GLASS, 0, 1.0)
-        world.drawing.icon(tool_icon(tool).to_u32(), 54.0, y, 44.0, 1.0)
-        world.draw_tier(world.tiers[tool], 74.0, y + 14.0, 25.0)
-        world.drawing.heading(TOOLS[tool].name, 96.0, y, 18.0, ALIGN_LEFT, 160.0, LIGHT, 1.0)
+        let spot_y = socket_area(row, 0).y
+        world.drawing.panel(322.0, spot_y, 604.0, 56.0, PANEL_GLASS, 0, 1.0)
+        world.drawing.icon(tool_icon(tool).to_u32(), 54.0, spot_y, 44.0, 1.0)
+        world.draw_tier(world.tiers[tool], 74.0, spot_y + 14.0, 25.0)
+        world.drawing.heading(TOOLS[tool].name, 96.0, spot_y, 18.0, ALIGN_LEFT, 160.0, LIGHT, 1.0)
         let clause = world.clause_of(tool)
         if clause < CLAUSES.len() {
-            world.drawing.glow(590.0, y, 34.0, GOLD, 0.35)
-            world.drawing.icon(clause_icon(clause).to_u32(), 590.0, y, 42.0, 1.0)
+            world.drawing.glow(590.0, spot_y, 34.0, GOLD, 0.35)
+            world.drawing.icon(clause_icon(clause).to_u32(), 590.0, spot_y, 42.0, 1.0)
         }
         for place in 0..SOCKETS {
             let area = socket_area(row, place)
@@ -365,13 +365,13 @@ fn World.draw_seals(mut world: World) {
     world.drawing.heading("+30%", 884.0, 52.0, 17.0, ALIGN_LEFT, 50.0, GOOD_ON_DARK, 1.0)
     for clause in 0..CLAUSES.len() {
         let known = world.progress.clauses.contains(clause)
-        let y = 96.0 + clause.to_f32() * 50.0
-        world.draw_clause_seals(clause, 676.0, y, 27.0, known)
+        let point_y = 96.0 + clause.to_f32() * 50.0
+        world.draw_clause_seals(clause, 676.0, point_y, 27.0, known)
         if known {
-            world.drawing.heading(CLAUSES[clause].name, 758.0, y - 9.0, 16.0, ALIGN_LEFT, 172.0, 0xffd98a, 1.0)
-            world.drawing.text_within(CLAUSES[clause].about, 758.0, y + 11.0, 13.0, ALIGN_LEFT, 172.0, LIGHT, 1.0)
-        } else { world.drawing.text("Not found yet", 758.0, y, 14.0, ALIGN_LEFT, 0xa99bb0, 1.0) }
-        if clause > 0 { world.drawing.rect(794.0, y - 25.0, 268.0, 1.0, 0.0, 0x6a5a70, 0.5) }
+            world.drawing.heading(CLAUSES[clause].name, 758.0, point_y - 9.0, 16.0, ALIGN_LEFT, 172.0, 0xffd98a, 1.0)
+            world.drawing.text_within(CLAUSES[clause].about, 758.0, point_y + 11.0, 13.0, ALIGN_LEFT, 172.0, LIGHT, 1.0)
+        } else { world.drawing.text("Not found yet", 758.0, point_y, 14.0, ALIGN_LEFT, 0xa99bb0, 1.0) }
+        if clause > 0 { world.drawing.rect(794.0, point_y - 25.0, 268.0, 1.0, 0.0, 0x6a5a70, 0.5) }
     }
     world.draw_button(SEAL_SKIP_AREA, 138, "Leave it", "C", .Plain, 0)
     world.draw_hints(206.0, 519.0, [("1 to 3", "seal"), ("Arrows", "socket"), ("Enter", "press")])

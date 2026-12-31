@@ -47,9 +47,9 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
         if sheet.clause == CLAUSE_BLOOD { world.heal(0.4) }
     }
     if sheet.clause == CLAUSE_SCORCHED && world.blasts.len() < 24 && world.rng.unit_f32() < 0.1 {
-        let x = world.enemies[index].x
-        let y = world.enemies[index].y
-        world.blasts.push(Blast { x, y, damage: damage * 0.6 })
+        let spot_x = world.enemies[index].x
+        let spot_y = world.enemies[index].y
+        world.blasts.push(Blast { x: spot_x, y: spot_y, damage: damage * 0.6 })
     }
     if sheet.rune_level > 0 {
         let budget = world.rune_budget
@@ -62,17 +62,17 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
     world.hear(SOUND_HIT)
     // A frozen debtor breaks into pieces that hurt its neighbors.
     if world.enemies[index].health <= 0.0 && world.enemies[index].frozen_left > 0.0 && world.blasts.len() < 24 {
-        let x = world.enemies[index].x
-        let y = world.enemies[index].y
-        world.blasts.push(Blast { x, y, damage: damage * 0.5 + world.enemies[index].health_full * 0.12, ice: true })
+        let point_x = world.enemies[index].x
+        let point_y = world.enemies[index].y
+        world.blasts.push(Blast { x: point_x, y: point_y, damage: damage * 0.5 + world.enemies[index].health_full * 0.12, ice: true })
         world.enemies[index].frozen_left = 0.0
     }
     if world.enemies[index].health <= 0.0 && world.writs[WRIT_CHAIN] > 0 {
         let chance = 0.15 * world.writs[WRIT_CHAIN].to_f32()
         if world.rng.unit_f32() < chance && world.blasts.len() < 24 {
-            let x = world.enemies[index].x
-            let y = world.enemies[index].y
-            world.blasts.push(Blast { x, y, damage: damage * 0.6 })
+            let middle_x = world.enemies[index].x
+            let middle_y = world.enemies[index].y
+            world.blasts.push(Blast { x: middle_x, y: middle_y, damage: damage * 0.6 })
         }
     }
 }
@@ -80,20 +80,20 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
 /// Visible trace of a hit. Only a few per step, the crowd is large.
 fn World.touch_hit(mut world: World, index: u64, tool: u64, crit: bool) {
     if world.marks.len() > 120 || world.particles.len() > 1100 && !crit { return }
-    let x = world.enemies[index].x
-    let y = world.enemies[index].y - 8.0
-    world.marks.push(Mark { kind: MARK_HIT, x, y, size: if crit { 16.0 } else { 9.0 }, angle: 0.0, left: 0.12, life: 0.12, info: tool })
-    let angle = std.f32.atan2(y - world.hero_y, x - world.hero_x)
-    world.spray(PARTICLE_SPARK, x, y, if crit { 5 } else { 2 }, angle, 0.9, TOOLS[tool].color)
+    let spot_x = world.enemies[index].x
+    let spot_y = world.enemies[index].y - 8.0
+    world.marks.push(Mark { kind: MARK_HIT, x: spot_x, y: spot_y, size: if crit { 16.0 } else { 9.0 }, angle: 0.0, left: 0.12, life: 0.12, info: tool })
+    let angle = std.f32.atan2(spot_y - world.hero_y, spot_x - world.hero_x)
+    world.spray(PARTICLE_SPARK, spot_x, spot_y, if crit { 5 } else { 2 }, angle, 0.9, TOOLS[tool].color)
 }
 
 fn World.wound(mut world: World, index: u64, damage: f32, crit: bool) {
     world.enemies[index].health -= damage
     world.enemies[index].flash = 0.09
     if world.figures.len() < 60 {
-        let x = world.enemies[index].x + world.rng.range_f32(-6.0, 6.0)
-        let y = world.enemies[index].y - 14.0
-        world.figures.push(Figure { x, y, value: damage, left: 0.6, crit })
+        let spot_x = world.enemies[index].x + world.rng.range_f32(-6.0, 6.0)
+        let spot_y = world.enemies[index].y - 14.0
+        world.figures.push(Figure { x: spot_x, y: spot_y, value: damage, left: 0.6, crit })
     }
 }
 
@@ -232,11 +232,11 @@ fn World.call_lightning(mut world: World) {
     let radius = TOOLS[TOOL_NOTICE].radius * sheet.area
     for _ in 0..std.num.min(sheet.count, 24) {
         let target = visible[world.rng.below(visible.len())]
-        let x = world.enemies[target].x
-        let y = world.enemies[target].y
-        world.marks.push(Mark { kind: MARK_ZAP, x, y, size: radius, angle: world.rng.range_f32(-20.0, 20.0), left: 0.2, life: 0.2 })
-        world.set_impact(x, y)
-        for index in world.enemies_near(x, y, radius) { world.strike(index, TOOL_NOTICE) }
+        let spot_x = world.enemies[target].x
+        let spot_y = world.enemies[target].y
+        world.marks.push(Mark { kind: MARK_ZAP, x: spot_x, y: spot_y, size: radius, angle: world.rng.range_f32(-20.0, 20.0), left: 0.2, life: 0.2 })
+        world.set_impact(spot_x, spot_y)
+        for index in world.enemies_near(spot_x, spot_y, radius) { world.strike(index, TOOL_NOTICE) }
     }
     world.sounds.push(SOUND_ZAP)
 }
@@ -251,9 +251,9 @@ pub fn World.coin_place(world: World, index: u64) -> (f32, f32) {
 fn World.circle_coins(mut world: World) {
     let sheet = world.sheets[TOOL_CHANGE]
     for coin in 0..sheet.count {
-        let (x, y) = world.coin_place(coin)
-        world.set_impact(x, y)
-        for index in world.enemies_near(x, y, 19.0 * sheet.area) {
+        let (spot_x, spot_y) = world.coin_place(coin)
+        world.set_impact(spot_x, spot_y)
+        for index in world.enemies_near(spot_x, spot_y, 19.0 * sheet.area) {
             world.strike(index, TOOL_CHANGE)
             world.hear(SOUND_COIN)
         }
@@ -264,17 +264,17 @@ fn World.light_files(mut world: World) {
     let sheet = world.sheets[TOOL_PAPER]
     for _ in 0..std.num.min(sheet.count, 12) {
         if world.fires.len() >= 30 { return }
-        let x = world.hero_x + world.rng.range_f32(-150.0, 150.0)
-        let y = world.hero_y + world.rng.range_f32(-110.0, 110.0)
+        let spot_x = world.hero_x + world.rng.range_f32(-150.0, 150.0)
+        let spot_y = world.hero_y + world.rng.range_f32(-110.0, 110.0)
         if world.enemies.len() > 0 && world.rng.unit_f32() < 0.8 {
             let target = world.rng.below(world.enemies.len())
             let enemy = world.enemies[target]
             if std.f32.hypot(enemy.x - world.hero_x, enemy.y - world.hero_y) < 260.0 {
-                x = enemy.x
-                y = enemy.y
+                spot_x = enemy.x
+                spot_y = enemy.y
             }
         }
-        world.fires.push(Fire { x, y, radius: TOOLS[TOOL_PAPER].radius * sheet.area, left: 3.6, tick: 0.0 })
+        world.fires.push(Fire { x: spot_x, y: spot_y, radius: TOOLS[TOOL_PAPER].radius * sheet.area, left: 3.6, tick: 0.0 })
         world.hear(SOUND_FIRE)
     }
 }

@@ -287,35 +287,35 @@ fn World.step_forms(mut world: World, input: Input, pressed: u32) {
         if index < offers && !world.offers[index].tool { for action in 0..3 { if world.hovers(action_area(index, offers, action)) { world.selected = index } } }
     }
     if click {
-        let x = input.pointer_x
-        let y = input.pointer_y
+        let spot_x = input.pointer_x
+        let spot_y = input.pointer_y
         for index in 0..offers {
-            if offer_area(index, offers).holds(x, y) {
+            if offer_area(index, offers).holds(spot_x, spot_y) {
                 world.sign(index, false)
                 return
             }
             if world.offers[index].tool { continue }
-            if action_area(index, offers, 0).holds(x, y) {
+            if action_area(index, offers, 0).holds(spot_x, spot_y) {
                 world.shelve(index)
                 return
             }
-            if action_area(index, offers, 1).holds(x, y) {
+            if action_area(index, offers, 1).holds(spot_x, spot_y) {
                 world.sign(index, true)
                 return
             }
-            if action_area(index, offers, 2).holds(x, y) {
+            if action_area(index, offers, 2).holds(spot_x, spot_y) {
                 world.shred(index)
                 return
             }
         }
         for index in 0..world.shelf.len() {
             let area = shelf_area(index)
-            if area.holds(x, y) {
-                world.sign(offers + index, shelf_twice_area(index).holds(x, y))
+            if area.holds(spot_x, spot_y) {
+                world.sign(offers + index, shelf_twice_area(index).holds(spot_x, spot_y))
                 return
             }
         }
-        if REDRAW_AREA.holds(x, y) { world.redraw() } else if SKIP_AREA.holds(x, y) { world.skip_forms() }
+        if REDRAW_AREA.holds(spot_x, spot_y) { world.redraw() } else if SKIP_AREA.holds(spot_x, spot_y) { world.skip_forms() }
         return
     }
     for index in 0..std.num.min(total, 9) {

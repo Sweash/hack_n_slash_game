@@ -24,14 +24,14 @@ fn World.draw_dangers_on_top(mut world: World) {
     let shift_y = VIEW_HEIGHT * 0.5 - world.stage.camera_y
     for index in 0..world.warnings.len() {
         let warning = world.warnings[index]
-        let y = warning.y + shift_y
-        if y - warning.size > 128.0 && y + warning.size < 495.0 { continue }
+        let spot_y = warning.y + shift_y
+        if spot_y - warning.size > 128.0 && spot_y + warning.size < 495.0 { continue }
         world.draw_warning(warning, shift_x, shift_y, DANGER_BARE, 0.6)
     }
     for index in 0..world.vents.len() {
         let vent = world.vents[index]
-        let y = vent.y + shift_y
-        if y - VENT_RADIUS < 128.0 || y + VENT_RADIUS > 495.0 { world.drawing.danger(DANGER_BARE + DANGER_CIRCLE, vent.x + shift_x, y, VENT_RADIUS, 0.0, 0.0, 1.0 - vent.left / VENT_SECONDS, 0.5) }
+        let point_y = vent.y + shift_y
+        if point_y - VENT_RADIUS < 128.0 || point_y + VENT_RADIUS > 495.0 { world.drawing.danger(DANGER_BARE + DANGER_CIRCLE, vent.x + shift_x, point_y, VENT_RADIUS, 0.0, 0.0, 1.0 - vent.left / VENT_SECONDS, 0.5) }
     }
 }
 
@@ -39,9 +39,9 @@ fn World.draw_dangers_on_top(mut world: World) {
 fn World.draw_site_signs(mut world: World) {
     for index in 0..world.sites.len() {
         let site = world.sites[index]
-        let x = site.x + VIEW_WIDTH * 0.5 - world.stage.camera_x
+        let spot_x = site.x + VIEW_WIDTH * 0.5 - world.stage.camera_x
         let ground = site.y + VIEW_HEIGHT * 0.5 - world.stage.camera_y
-        if x < 60.0 || x > 900.0 || ground < 60.0 || ground > 560.0 { continue }
+        if spot_x < 60.0 || spot_x > 900.0 || ground < 60.0 || ground > 560.0 { continue }
         let color = world.site_color(site.kind)
         let guarded = site.kind == SITE_CHEST && world.guards_near(site.x, site.y)
         let left = std.f32.ceil(site.goal() - site.charge)
@@ -53,16 +53,16 @@ fn World.draw_site_signs(mut world: World) {
             _ => (174.0, 122, short_number(left), 100)
         }
         // Below the foot when the bars at the top would cover it.
-        let y = if ground - tall < 158.0 { std.f32.max(ground + 48.0, 158.0) } else { ground - tall }
+        let spot_y = if ground - tall < 158.0 { std.f32.max(ground + 48.0, 158.0) } else { ground - tall }
         // The hero stays free.
-        if std.f32.abs(x - 480.0) < 90.0 && y > 205.0 && y < 325.0 { y = 192.0 }
-        world.drawing.panel(x, y, 128.0, 32.0, PANEL_TOOLTIP, color, 0.92)
-        world.drawing.icon(asks, x - 48.0, y, 23.0, 1.0)
-        world.drawing.heading(label, x - 12.0, y + 0.5, 15.5, ALIGN_CENTER, 44.0, HUD_TEXT, 1.0)
-        for side in 0..2 { world.drawing.rect(x + 20.0, y + (side.to_f32() * 2.0 - 1.0) * 2.8, 9.0, 2.8, (side.to_f32() * 2.0 - 1.0) * -0.75, color, 1.0) }
-        world.drawing.icon(gives, x + 44.0, y, 26.0, 1.0)
-        if site.charge > 0.0 { world.drawing.bar(x, y + 20.0, 122.0, 8.0, site.share(), color, 1.0) }
-        if std.f32.hypot(site.x - world.hero_x, site.y - world.hero_y) < SITES[site.kind].radius + 110.0 { world.drawing.text(SITES[site.kind].about, x, y - 25.0, 13.0, ALIGN_CENTER, HUD_TEXT, 0.95) }
+        if std.f32.abs(spot_x - 480.0) < 90.0 && spot_y > 205.0 && spot_y < 325.0 { spot_y = 192.0 }
+        world.drawing.panel(spot_x, spot_y, 128.0, 32.0, PANEL_TOOLTIP, color, 0.92)
+        world.drawing.icon(asks, spot_x - 48.0, spot_y, 23.0, 1.0)
+        world.drawing.heading(label, spot_x - 12.0, spot_y + 0.5, 15.5, ALIGN_CENTER, 44.0, HUD_TEXT, 1.0)
+        for side in 0..2 { world.drawing.rect(spot_x + 20.0, spot_y + (side.to_f32() * 2.0 - 1.0) * 2.8, 9.0, 2.8, (side.to_f32() * 2.0 - 1.0) * -0.75, color, 1.0) }
+        world.drawing.icon(gives, spot_x + 44.0, spot_y, 26.0, 1.0)
+        if site.charge > 0.0 { world.drawing.bar(spot_x, spot_y + 20.0, 122.0, 8.0, site.share(), color, 1.0) }
+        if std.f32.hypot(site.x - world.hero_x, site.y - world.hero_y) < SITES[site.kind].radius + 110.0 { world.drawing.text(SITES[site.kind].about, spot_x, spot_y - 25.0, 13.0, ALIGN_CENTER, HUD_TEXT, 0.95) }
     }
 }
 
@@ -74,10 +74,10 @@ fn World.draw_alarm(mut world: World) {
     let alpha = std.f32.min(beat + blow, 0.6)
     if alpha <= 0.01 { return }
     for side in 0..2 {
-        let x = side.to_f32() * VIEW_WIDTH
-        world.drawing.glow(x, 0.0, 330.0, 0xff1c14, alpha)
-        world.drawing.glow(x, VIEW_HEIGHT, 330.0, 0xff1c14, alpha)
-        world.drawing.glow(x, 270.0, 240.0, 0xff1c14, 0.7 * alpha)
+        let spot_x = side.to_f32() * VIEW_WIDTH
+        world.drawing.glow(spot_x, 0.0, 330.0, 0xff1c14, alpha)
+        world.drawing.glow(spot_x, VIEW_HEIGHT, 330.0, 0xff1c14, alpha)
+        world.drawing.glow(spot_x, 270.0, 240.0, 0xff1c14, 0.7 * alpha)
     }
 }
 
@@ -97,25 +97,25 @@ fn World.draw_person_bars(mut world: World) {
 /// One slot per tool: tier, time until the next attack, seals and rune.
 fn World.draw_tool_slots(mut world: World) {
     for index in 0..std.num.max(world.tool_limit, world.tools.len()) {
-        let x = 94.0 + index.to_f32() * 41.0
-        let y: f32 = 66.0
+        let spot_x = 94.0 + index.to_f32() * 41.0
+        let spot_y: f32 = 66.0
         if index >= world.tools.len() {
-            world.drawing.panel(x, y, 36.0, 36.0, PANEL_SLOT, 0, 0.45)
+            world.drawing.panel(spot_x, spot_y, 36.0, 36.0, PANEL_SLOT, 0, 0.45)
             continue
         }
         let tool = world.tools[index]
-        world.drawing.panel(x, y, 36.0, 36.0, PANEL_SLOT, 0x7a6450, 0.95)
-        world.drawing.icon(tool_icon(tool).to_u32(), x, y, 31.0, 1.0)
+        world.drawing.panel(spot_x, spot_y, 36.0, 36.0, PANEL_SLOT, 0x7a6450, 0.95)
+        world.drawing.icon(tool_icon(tool).to_u32(), spot_x, spot_y, 31.0, 1.0)
         let wait = std.f32.clamp(world.cooldowns[tool] / std.f32.max(world.sheets[tool].cooldown, 0.01), 0.0, 1.0)
-        if tool != TOOL_CHANGE && tool != TOOL_DOG && world.sheets[tool].cooldown > 0.4 { world.drawing.rect(x, y - 16.0 + 16.0 * wait, 32.0, 32.0 * wait, 0.0, 0x0a0710, 0.5) }
-        world.drawing.heading("${world.tiers[tool]}", x + 16.0, y + 12.0, 13.5, ALIGN_RIGHT, 0.0, 0xffe2a0, 1.0)
+        if tool != TOOL_CHANGE && tool != TOOL_DOG && world.sheets[tool].cooldown > 0.4 { world.drawing.rect(spot_x, spot_y - 16.0 + 16.0 * wait, 32.0, 32.0 * wait, 0.0, 0x0a0710, 0.5) }
+        world.drawing.heading("${world.tiers[tool]}", spot_x + 16.0, spot_y + 12.0, 13.5, ALIGN_RIGHT, 0.0, 0xffe2a0, 1.0)
         for place in 0..SOCKETS {
             let socket = world.sockets[tool * SOCKETS + place]
-            let spot = x - 10.0 + place.to_f32() * 10.0
-            world.drawing.circle(spot, y + 24.0, 3.4, 0x120c18, 0.8)
-            if socket.level > 0 { world.drawing.circle(spot, y + 24.0, 2.6, SEALS[socket.seal].color, 1.0) }
+            let spot = spot_x - 10.0 + place.to_f32() * 10.0
+            world.drawing.circle(spot, spot_y + 24.0, 3.4, 0x120c18, 0.8)
+            if socket.level > 0 { world.drawing.circle(spot, spot_y + 24.0, 2.6, SEALS[socket.seal].color, 1.0) }
         }
-        if world.runes[tool].level > 0 { world.drawing.icon(rune_icon(world.runes[tool].rune).to_u32(), x - 12.0, y - 12.0, 17.0, 1.0) }
+        if world.runes[tool].level > 0 { world.drawing.icon(rune_icon(world.runes[tool].rune).to_u32(), spot_x - 12.0, spot_y - 12.0, 17.0, 1.0) }
     }
 }
 
@@ -152,10 +152,10 @@ fn World.draw_counts(mut world: World) {
     world.drawing.icon(122, 854.0, 35.0, 23.0, 1.0)
     world.drawing.heading(short_number(world.kills.to_f32()), 869.0, 36.0, 17.0, ALIGN_LEFT, 76.0, HUD_TEXT, 1.0)
     for index in 0..4 {
-        let x = 756.0 + index.to_f32() * 52.0
+        let spot_x = 756.0 + index.to_f32() * 52.0
         let some = world.stamps[index] > 0
-        world.drawing.icon(40 + index.to_u32(), x, 66.0, 23.0, if some { 1.0 } else { 0.4 })
-        world.drawing.heading("${world.stamps[index]}", x + 14.0, 67.0, 14.5, ALIGN_LEFT, 26.0, if some { HUD_TEXT } else { 0x8a7c8c }, 1.0)
+        world.drawing.icon(40 + index.to_u32(), spot_x, 66.0, 23.0, if some { 1.0 } else { 0.4 })
+        world.drawing.heading("${world.stamps[index]}", spot_x + 14.0, 67.0, 14.5, ALIGN_LEFT, 26.0, if some { HUD_TEXT } else { 0x8a7c8c }, 1.0)
     }
 }
 
@@ -232,19 +232,19 @@ fn World.draw_arrow(mut world: World, away_x: f32, away_y: f32, icon: u32, color
     // A boss behind the bars at the top counts as out of view.
     if std.f32.abs(away_x) < 460.0 && away_y < 250.0 && away_y > (if radius > 20.0 { -200.0 } else { -250.0 }) { return }
     let scale = std.f32.min(430.0 / std.f32.max(std.f32.abs(away_x), 1.0), 156.0 / std.f32.max(std.f32.abs(away_y), 1.0))
-    let x = 480.0 + away_x * scale
-    let y = 300.0 + away_y * scale
+    let spot_x = 480.0 + away_x * scale
+    let spot_y = 300.0 + away_y * scale
     let angle = std.f32.atan2(away_y, away_x)
     let push = radius + 8.0 + std.f32.sin(world.blink * 5.0) * 2.5
-    world.drawing.glow(x, y, radius * 2.5, color, 0.4)
+    world.drawing.glow(spot_x, spot_y, radius * 2.5, color, 0.4)
     // Tip of the arrow from two bars.
     for side in 0..2 {
         let lean = angle + std.f32.PI + (side.to_f32() * 2.0 - 1.0) * 0.72
-        let tip_x = x + std.f32.cos(angle) * push
-        let tip_y = y + std.f32.sin(angle) * push
+        let tip_x = spot_x + std.f32.cos(angle) * push
+        let tip_y = spot_y + std.f32.sin(angle) * push
         world.drawing.rect(tip_x + std.f32.cos(lean) * 5.0, tip_y + std.f32.sin(lean) * 5.0, radius * 0.7, 3.2, lean, color, 1.0)
     }
-    world.drawing.circle(x, y, radius, 0x140e1c, 0.88)
-    world.drawing.ring(x, y, radius, 2.0, color, 1.0)
-    world.drawing.icon(icon, x, y, radius * 1.45, 1.0)
+    world.drawing.circle(spot_x, spot_y, radius, 0x140e1c, 0.88)
+    world.drawing.ring(spot_x, spot_y, radius, 2.0, color, 1.0)
+    world.drawing.icon(icon, spot_x, spot_y, radius * 1.45, 1.0)
 }

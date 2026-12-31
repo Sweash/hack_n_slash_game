@@ -131,11 +131,11 @@ pub fn World.plan_walk(mut world: World) {
         for stage in 1..stages {
             let weight = fear / stage.to_f32()
             let reach = stage.to_f32() * 34.0
-            let x = world.hero_x + turn_x * reach
-            let y = world.hero_y + turn_y * reach
+            let spot_x = world.hero_x + turn_x * reach
+            let spot_y = world.hero_y + turn_y * reach
             for rival in near {
-                let away_x = world.enemies[rival].x - x
-                let away_y = world.enemies[rival].y - y
+                let away_x = world.enemies[rival].x - spot_x
+                let away_y = world.enemies[rival].y - spot_y
                 let square = away_x * away_x + away_y * away_y
                 let wide: f32 = if world.enemies[rival].kind >= KIND_BOSS { if world.veteran { 9000.0 } else { 19600.0 } } else if world.veteran && world.enemies[rival].kind == KIND_BRUTE { 16900.0 } else if world.veteran { 10000.0 } else { 8100.0 }
                 if square < wide { score -= (1.0 - square / wide) * (if world.enemies[rival].kind >= KIND_BOSS { 6.0 } else { 1.6 }) * weight }
@@ -144,14 +144,14 @@ pub fn World.plan_walk(mut world: World) {
                 if world.veteran {
                     // Where the shot will be when the hero arrives.
                     let ahead = stage.to_f32() * 34.0 / world.move_speed
-                    if std.f32.hypot(shot.x + shot.speed_x * ahead - x, shot.y + shot.speed_y * ahead - y) < 30.0 { score -= 3.0 }
-                } else if std.f32.hypot(shot.x + shot.speed_x * 0.25 - x, shot.y + shot.speed_y * 0.25 - y) < 34.0 { score -= 0.8 }
+                    if std.f32.hypot(shot.x + shot.speed_x * ahead - spot_x, shot.y + shot.speed_y * ahead - spot_y) < 30.0 { score -= 3.0 }
+                } else if std.f32.hypot(shot.x + shot.speed_x * 0.25 - spot_x, shot.y + shot.speed_y * 0.25 - spot_y) < 34.0 { score -= 0.8 }
             }
             for warning in world.warnings {
                 if warning.total - warning.left < reaction { continue }
-                if warning.holds(x, y, 14.0) { score -= 5.0 * weight }
+                if warning.holds(spot_x, spot_y, 14.0) { score -= 5.0 * weight }
             }
-            for zone in ahead_zones { if zone.holds(x, y, 16.0) { score -= (if zone.kind == ZONE_WEB { 1.5 } else if world.veteran { 9.0 } else { 5.0 }) * weight } }
+            for zone in ahead_zones { if zone.holds(spot_x, spot_y, 16.0) { score -= (if zone.kind == ZONE_WEB { 1.5 } else if world.veteran { 9.0 } else { 5.0 }) * weight } }
         }
         for vent in world.vents { if std.f32.hypot(vent.x - world.hero_x - turn_x * 50.0, vent.y - world.hero_y - turn_y * 50.0) < VENT_RADIUS + 8.0 { score -= 2.5 } }
         for drop in world.drops {

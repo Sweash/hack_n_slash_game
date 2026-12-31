@@ -77,14 +77,14 @@ fn World.edge_place(mut world: World) -> (f32, f32) {
 }
 
 pub fn World.add_enemy(mut world: World, kind: u64, elite: bool) {
-    let (x, y) = world.edge_place()
+    let (spot_x, spot_y) = world.edge_place()
     let minutes = world.minutes()
     let factor: f32 = if elite { 9.0 } else { 1.0 }
     let health = std.f32.min(ENEMIES[kind].health * toughness(minutes) * factor * std.f32.pow(CASE_HEALTH, world.case_level.to_f32()) * world.health_factor, STRENGTH_LIMIT * 1000000.0)
     let damage = std.f32.min(ENEMIES[kind].damage * menace(minutes) * std.f32.pow(CASE_DAMAGE, world.case_level.to_f32()) * world.damage_factor * (if elite { 1.4 } else { 1.0 }), STRENGTH_LIMIT * 1000000.0)
     world.serial += 1
     let wait = world.rng.range_f32(1.0, 4.0)
-    world.enemies.push(Enemy { serial: world.serial, kind, x, y, health, health_full: health, damage, elite, wait })
+    world.enemies.push(Enemy { serial: world.serial, kind, x: spot_x, y: spot_y, health, health_full: health, damage, elite, wait })
 }
 
 fn World.pick_kind(mut world: World) -> u64 {
@@ -157,9 +157,9 @@ pub fn World.move_crowd(mut world: World) {
         let away_y = hero_y - enemy.y
         // Whoever is left behind returns on another side, so the crowd never thins out.
         if std.f32.abs(away_x) > 760.0 || std.f32.abs(away_y) > 640.0 {
-            let (x, y) = world.edge_place()
-            world.enemies[index].x = x
-            world.enemies[index].y = y
+            let (spot_x, spot_y) = world.edge_place()
+            world.enemies[index].x = spot_x
+            world.enemies[index].y = spot_y
             world.enemies[index].hidden = false
             world.enemies[index].guard = false
             world.enemies[index].rush_left = 0.0

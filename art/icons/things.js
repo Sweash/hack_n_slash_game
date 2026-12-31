@@ -13,7 +13,7 @@ const coat = () => {
     shape('M40 12L52 10L64 54L46 44Z', '#6d65a0', { edge: 3 })
     shape('M88 12L76 10L64 54L82 44Z', '#6d65a0', { edge: 3 })
     line('M64 56L64 114', INK, 4)
-    for (const y of [68, 86, 104]) shape(circle(53, y, 5.5), GOLD, { edge: 1, line: 3 })
+    for (const spot_y of [68, 86, 104]) shape(circle(53, spot_y, 5.5), GOLD, { edge: 1, line: 3 })
     line('M76 84L92 84', '#1f1836', 5)
 }
 icon(71, 'coat', coat)
@@ -97,7 +97,7 @@ icon(84, 'red-moon', () => {
 icon(85, 'silent-office', () => {
     shape('M6 62C26 34 44 24 56 34C61 38 67 38 72 34C84 24 102 34 122 62C104 92 86 104 64 104C42 104 24 92 6 62Z', '#e8447c', { edge: 8 })
     line('M10 62C34 58 50 68 64 64C78 68 94 58 118 62', '#5c0f38', 7)
-    for (const x of [30, 53, 76, 99]) tube(`M${x - 6} 44L${x + 6} 82M${x + 6} 44L${x - 6} 82`, '#fff0d0', 4, { line: 5 })
+    for (const spot_x of [30, 53, 76, 99]) tube(`M${spot_x - 6} 44L${spot_x + 6} 82M${spot_x + 6} 44L${spot_x - 6} 82`, '#fff0d0', 4, { line: 5 })
 })
 
 // Interface

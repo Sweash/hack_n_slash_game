@@ -78,10 +78,10 @@ fn World.draw_place_card(mut world: World, index: u64) {
     if rules.len() == 0 { world.drawing.text("No surprises", area.x, area.top() + 198.0, 15.0, ALIGN_CENTER, QUIET, 1.0) }
     for spot in 0..rules.len() {
         let (icon, label, good) = rules[spot]
-        let x = area.left() + 32.0 + (spot % 2).to_f32() * 98.0
-        let y = area.top() + 184.0 + (spot / 2).to_f32() * 36.0
-        world.drawing.icon(icon.to_u32(), x, y, 28.0, if open { 1.0 } else { 0.5 })
-        world.drawing.heading(label, x + 18.0, y, 18.0, ALIGN_LEFT, 62.0, dark_color(good), if open { 1.0 } else { 0.55 })
+        let spot_x = area.left() + 32.0 + (spot % 2).to_f32() * 98.0
+        let spot_y = area.top() + 184.0 + (spot / 2).to_f32() * 36.0
+        world.drawing.icon(icon.to_u32(), spot_x, spot_y, 28.0, if open { 1.0 } else { 0.5 })
+        world.drawing.heading(label, spot_x + 18.0, spot_y, 18.0, ALIGN_LEFT, 62.0, dark_color(good), if open { 1.0 } else { 0.55 })
     }
 }
 
@@ -125,10 +125,10 @@ fn World.draw_arena(mut world: World) {
             let angle = world.blink * 0.35 + spot.to_f32() * std.f32.TAU / 5.0
             if std.f32.sin(angle) > 0.0 != (half == 1) { continue }
             let way = direction_of(-std.f32.sin(angle), std.f32.cos(angle) * 0.45)
-            let x = 272.0 + std.f32.cos(angle) * 176.0
-            let y = 326.0 + std.f32.sin(angle) * 88.0
-            world.draw_shadow(x, y, 18.0, 6.0, 0x000000, 0.4)
-            world.drawing.model(ENEMIES[[KIND_DEBTOR, KIND_RUNNER, KIND_BRUTE, KIND_CLERK, KIND_GHOST][spot]].figure.to_u32(), x, y, 1.1, way.to_u32(), (world.blink * 7.0).to_u32() % 8, MODEL_UNLIT, 1.0)
+            let spot_x = 272.0 + std.f32.cos(angle) * 176.0
+            let spot_y = 326.0 + std.f32.sin(angle) * 88.0
+            world.draw_shadow(spot_x, spot_y, 18.0, 6.0, 0x000000, 0.4)
+            world.drawing.model(ENEMIES[[KIND_DEBTOR, KIND_RUNNER, KIND_BRUTE, KIND_CLERK, KIND_GHOST][spot]].figure.to_u32(), spot_x, spot_y, 1.1, way.to_u32(), (world.blink * 7.0).to_u32() % 8, MODEL_UNLIT, 1.0)
         }
     }
     world.drawing.panel(690.0, 176.0, 380.0, 104.0, PANEL_GLASS, 0xff7a33, 1.0)
@@ -232,12 +232,12 @@ fn World.draw_rituals(mut world: World) {
         world.drawing.icon(ritual_icon(index).to_u32(), area.left() + 54.0, area.top() + 62.0, 78.0, if on { 1.0 } else { 0.7 })
         world.drawing.heading(ritual.name, area.left() + 104.0, area.top() + 28.0, 19.0, ALIGN_LEFT, 134.0, 0xffe2b8, 1.0)
         for line in 0..2 {
-            let y = area.top() + 64.0 + line.to_f32() * 36.0
+            let spot_y = area.top() + 64.0 + line.to_f32() * 36.0
             let good = line == 1
-            world.drawing.icon((if good { ritual.gain_icon } else { ritual.price_icon }).to_u32(), area.left() + 118.0, y, 29.0, 1.0)
+            world.drawing.icon((if good { ritual.gain_icon } else { ritual.price_icon }).to_u32(), area.left() + 118.0, spot_y, 29.0, 1.0)
             let change = if good { ritual.gain_short } else { ritual.price_short }
-            world.draw_chevron(area.left() + 146.0, y, 13.0, change.starts_with("+") || change.starts_with("x"), dark_color(good))
-            world.drawing.heading(change, area.left() + 160.0, y, 21.0, ALIGN_LEFT, 116.0, dark_color(good), 1.0)
+            world.draw_chevron(area.left() + 146.0, spot_y, 13.0, change.starts_with("+") || change.starts_with("x"), dark_color(good))
+            world.drawing.heading(change, area.left() + 160.0, spot_y, 21.0, ALIGN_LEFT, 116.0, dark_color(good), 1.0)
         }
         world.drawing.icon(120, area.left() + 32.0, area.bottom() - 25.0, 25.0, 1.0)
         world.drawing.heading("+${one_digit(ritual.fees * 100.0)}%", area.left() + 50.0, area.bottom() - 25.0, 18.0, ALIGN_LEFT, 60.0, GOLD, 1.0)
