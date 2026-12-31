@@ -1,7 +1,7 @@
 // Builds dist/index.html: one file with Wasm, host, pictures and fonts, starts with a double click.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -10,7 +10,7 @@ const read = (path) => readFileSync(join(root, path), 'utf8')
 const MODULES = ['bridge', 'sprites', 'atlas', 'text', 'shaders', 'ground', 'batch', 'gl', 'gamepad', 'host']
 
 function encodeFolder(folder, extension) {
-  const path = join(root, folder)
+  const path = resolve(root, folder)
   if (!existsSync(path)) return {}
   const files = readdirSync(path).filter((file) => extname(file) === extension)
   return Object.fromEntries(files.map((file) => [basename(file, extension), readFileSync(join(path, file)).toString('base64')]))
@@ -18,7 +18,7 @@ function encodeFolder(folder, extension) {
 
 // Script with all modules in one scope and the assets, without a start.
 export function bundle(assetFolder = 'web/assets') {
-  const atlasPath = join(root, assetFolder, 'atlas.json')
+  const atlasPath = join(resolve(root, assetFolder), 'atlas.json')
   const atlas = existsSync(atlasPath) ? JSON.stringify(JSON.parse(readFileSync(atlasPath, 'utf8'))) : 'null'
   const inline = (source) => source.replace(/^import .*\n/gm, '').replace(/^export /gm, '')
   const pages = atlas === 'null' ? {} : encodeFolder(assetFolder, '.webp')

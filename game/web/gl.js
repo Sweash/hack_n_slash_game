@@ -437,9 +437,9 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
     const base = scene.ground
     const power = base ? base.ambient * 1.3 : 1
     const tint = base && base.color ? base.color : 0xffffff
-    ambient[0] = (((tint >> 16) & 255) / 255) ** 2.2 * power
-    ambient[1] = (((tint >> 8) & 255) / 255) ** 2.2 * power
-    ambient[2] = ((tint & 255) / 255) ** 2.2 * power
+    ambient[0] = (((tint >> 16) & 255) / 255) ** 1.6 * power
+    ambient[1] = (((tint >> 8) & 255) / 255) ** 1.6 * power
+    ambient[2] = ((tint & 255) / 255) ** 1.6 * power
     ambient[3] = power
     scene.ambient = ambient
     if (scene.layered || base) {

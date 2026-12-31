@@ -184,9 +184,9 @@ export function createBatch(atlas, text) {
               lights[spot + 3] *= beat
               lights[spot + 2] *= 0.96 + 0.04 * beat
             }
-            lights[spot + 4] = red ** 2.2
-            lights[spot + 5] = green ** 2.2
-            lights[spot + 6] = blue ** 2.2
+            lights[spot + 4] = red ** 1.8
+            lights[spot + 5] = green ** 1.8
+            lights[spot + 6] = blue ** 1.8
             lights[spot + 7] = 1
           }
           break

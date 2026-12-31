@@ -86,6 +86,16 @@ float joints(vec2 point, out ivec2 stone, out vec2 inside) {
   return edge;
 }
 
+// Branching cracks: joints of large bent stones, fading in and out. 1 on the crack.
+float cracks(vec2 point, float spacing, float width, float share, int salt) {
+  vec2 bent = point + 26.0 * (vec2(fractal(point * 0.024, 4, salt), fractal(point * 0.024, 4, salt + 9)) - 0.5) + 3.0 * (vec2(noise(point * 0.23, salt + 5), noise(point * 0.23, salt + 6)) - 0.5);
+  ivec2 stone;
+  vec2 inside;
+  float edge = joints(bent / spacing + float(salt), stone, inside) * spacing;
+  float there = smoothstep(1.0 - share, 1.12 - share, fractal(point * 1.7 / spacing + 7.0, 3, salt + 3));
+  return (1.0 - smoothstep(width * 0.25, width, edge + (1.0 - there) * width * 1.2)) * there;
+}
+
 // Sheets of paper that lie around, painted over the surface below.
 void papers(inout Surface surface, vec2 point, float spacing, float share, vec3 tone, int salt) {
   ivec2 cell = ivec2(floor(point / spacing));
@@ -137,7 +147,7 @@ Surface frontOffice(vec2 point) {
     vec3 tone = mix(vec3(0.20, 0.115, 0.065), vec3(0.42, 0.265, 0.15), streak) * (0.75 + 0.45 * random1(plank, 4));
     surface.color = tone * (0.82 + 0.35 * smoothstep(0.42, 0.62, streak));
     surface.height = 1.1 + 0.5 * streak;
-    surface.gloss = 0.35 * smoothstep(0.35, 0.7, grain);
+    surface.gloss = 0.45 * smoothstep(0.2, 0.85, grain);
     vec2 nail = vec2(abs(along.x) - size * 0.5 + 4.5, across - 8.0);
     float head = 1.0 - smoothstep(0.7, 1.4, length(nail));
     surface.color = mix(surface.color, vec3(0.09, 0.08, 0.08), head);
@@ -149,8 +159,8 @@ Surface frontOffice(vec2 point) {
     float speck = step(0.8, noise(point * 0.9, 41));
     surface.color = tone * (1.0 - 0.16 * speck);
     surface.height = 1.4 + 0.45 * cloud;
-    surface.gloss = 0.5 * smoothstep(0.35, 0.6, grain);
-    float split = veins(point * 0.022 + float(tile.x), 0.012, 51) * step(0.45, random1(tile, 8));
+    surface.gloss = 0.55 * smoothstep(0.2, 0.8, grain);
+    float split = cracks(point, 44.0, 1.5, 0.52, 51) * step(0.35, random1(tile, 8));
     surface.color *= 1.0 - 0.6 * split;
     surface.height -= 0.8 * split;
   }
@@ -159,24 +169,36 @@ Surface frontOffice(vec2 point) {
   surface.height -= 1.5 * (1.0 - smoothstep(0.0, 3.0, joint));
   surface.gloss *= 1.0 - seam;
   surface.glow = 0.0;
-  // What is left of the red carpet
-  float shape = fractal(point * 0.0052 + 3.0, 3, 61) + 0.05 * (fractal(point * 0.09, 4, 62) - 0.5);
-  float carpet = smoothstep(0.545, 0.553, shape);
-  if (carpet > 0.0) {
-    float weave = 0.5 + 0.5 * sin(point.x * 2.0) * sin(point.y * 2.0);
-    vec2 motif = abs(fract(point / 40.0) - 0.5) * 40.0;
-    float diamond = abs(motif.x + motif.y - 14.0);
-    float ornament = max(1.0 - smoothstep(0.8, 1.8, diamond), 1.0 - smoothstep(2.0, 3.0, length(motif)));
-    float wear = smoothstep(0.35, 0.7, fractal(point * 0.03, 4, 63));
-    vec3 cloth = mix(vec3(0.34, 0.075, 0.085), vec3(0.5, 0.33, 0.15), ornament * 0.75 * wear);
-    cloth *= (0.72 + 0.28 * weave) * (0.6 + 0.6 * wear);
-    float border = 1.0 - smoothstep(0.553, 0.566, shape);
-    cloth = mix(cloth, vec3(0.42, 0.3, 0.15), border * 0.7);
-    surface.color = mix(surface.color, cloth, carpet);
-    surface.height = mix(surface.height, 2.6 + 0.35 * weave, carpet);
-    surface.gloss *= 1.0 - carpet;
-  } else {
-    surface.color *= 0.55 + 0.45 * smoothstep(0.0, 0.035, 0.545 - shape);
+  // Threadbare rugs with torn edges
+  vec2 room = vec2(430.0, 330.0);
+  ivec2 cell = ivec2(floor(point / room));
+  if (random1(cell, 60) < 0.62) {
+    vec2 rug = point - (vec2(cell) + 0.5 + (random2(cell, 61) - 0.5) * 0.16) * room;
+    if (random1(cell, 67) > 0.6) rug = rug.yx;
+    rug = turned(rug, (random1(cell, 62) - 0.5) * 0.22);
+    vec2 extent = vec2(112.0 + 34.0 * random1(cell, 63), 66.0 + 16.0 * random1(cell, 64));
+    float inner = -boxDistance(rug, extent);
+    float torn = fractal(point * 0.03, 5, 65);
+    float hole = smoothstep(0.63, 0.645, torn);
+    float cover = smoothstep(-0.5, 0.8, inner - 9.0 * max(torn - 0.48, 0.0) * 4.0) * (1.0 - hole);
+    surface.color *= 1.0 - 0.5 * smoothstep(-7.0, 0.0, inner) * (1.0 - cover);
+    if (cover > 0.0) {
+      float weave = 0.5 + 0.5 * sin(rug.x * 2.1) * sin(rug.y * 2.1);
+      vec2 motif = abs(fract(rug / 28.0) - 0.5) * 28.0;
+      float diamond = abs(motif.x + motif.y - 10.0);
+      float ornament = max(1.0 - smoothstep(0.7, 1.6, diamond), 1.0 - smoothstep(1.6, 2.6, length(motif)));
+      float band = max(1.0 - smoothstep(0.8, 1.6, abs(inner - 7.0)), 1.0 - smoothstep(0.8, 1.6, abs(inner - 17.0)));
+      float key = step(8.6, inner) * step(inner, 15.4) * step(0.5, fract((abs(rug.x) + abs(rug.y)) / 9.0));
+      if (inner < 18.0) ornament = max(band, key * 0.75);
+      float wear = smoothstep(0.66, 0.36, torn);
+      float dye = random1(cell, 66);
+      vec3 base = dye < 0.5 ? vec3(0.27, 0.075, 0.08) : dye < 0.8 ? vec3(0.085, 0.16, 0.165) : vec3(0.2, 0.14, 0.075);
+      vec3 cloth = mix(base, vec3(0.47, 0.35, 0.18), ornament * 0.7 * (0.35 + 0.65 * wear));
+      cloth *= (0.74 + 0.26 * weave) * (0.68 + 0.42 * wear);
+      surface.color = mix(surface.color, cloth, cover);
+      surface.height = mix(surface.height, 2.5 + 0.3 * weave + 0.35 * ornament, cover);
+      surface.gloss *= 1.0 - cover;
+    }
   }
   float dirt = fractal(point * 0.018, 5, 71);
   surface.color *= 0.62 + 0.6 * dirt;
@@ -197,22 +219,22 @@ Surface coldCellar(vec2 point) {
   surface.color = tone * (1.0 - 0.25 * chips);
   surface.height = 2.4 * smoothstep(0.0, 5.0, edge) + 1.1 * cloud + 2.2 * tilt - 0.5 * chips;
   surface.gloss = 0.25;
-  float split = veins(point * 0.018 + 4.0, 0.011, 17) * smoothstep(4.0, 9.0, edge);
+  float split = cracks(point, 52.0, 1.5, 0.5, 17) * smoothstep(3.0, 8.0, edge);
   surface.color *= 1.0 - 0.55 * split;
   surface.height -= 1.0 * split;
   // Ice stands in the joints and in puddles
   float puddle = smoothstep(0.56, 0.6, fractal(point * 0.0085, 4, 18));
   float seam = 1.0 - smoothstep(1.0, 3.2, edge);
   float ice = max(puddle * 0.92, seam * 0.75);
-  float crack = veins(point * 0.02, 0.018, 19) + 0.6 * veins(point * 0.05 + 7.0, 0.02, 20);
+  float crack = cracks(point, 80.0, 1.6, 0.62, 19) + 0.6 * cracks(point + 31.0, 38.0, 1.2, 0.5, 20);
   vec3 frozen = mix(vec3(0.13, 0.26, 0.36), vec3(0.3, 0.47, 0.57), fractal(point * 0.025, 4, 22)) + 0.3 * crack * puddle;
   surface.color = mix(surface.color, frozen, ice);
   surface.height = mix(surface.height, 1.7 + 0.12 * cloud + 0.25 * crack, ice * 0.9);
   surface.gloss = mix(surface.gloss, 1.0, ice);
   // Hoarfrost on the stones, thicker near the joints
-  float needles = fractal(point * vec2(0.35, 0.22), 4, 23);
+  float needles = fractal(turned(point, 0.6) * 0.2 + 2.5 * fractal(point * 0.09, 3, 27), 5, 23);
   float mask = smoothstep(0.42, 0.75, fractal(point * 0.012 + 9.0, 4, 24) + 0.22 * (1.0 - smoothstep(0.0, 14.0, edge)) * noise(point * 0.06, 25));
-  float frost = mask * smoothstep(0.38, 0.62, needles) * (1.0 - 0.6 * puddle);
+  float frost = mask * smoothstep(0.34, 0.68, needles) * (1.0 - 0.6 * puddle);
   surface.color = mix(surface.color, vec3(0.62, 0.72, 0.8), 0.62 * frost);
   surface.height += 0.7 * frost;
   surface.gloss = max(surface.gloss, 0.55 * frost);
@@ -305,7 +327,7 @@ Surface archive(vec2 point) {
   float polish = fractal(point * 0.014, 4, 12);
   surface.color = tone * (0.72 + 0.5 * polish);
   surface.height = 1.4 * smoothstep(0.0, 1.8, edge) + 0.5 * streak + 0.7 * (random1(wood, 6) - 0.5);
-  surface.gloss = 0.75 * smoothstep(0.4, 0.65, polish);
+  surface.gloss = 0.75 * smoothstep(0.25, 0.75, polish);
   surface.color *= 0.4 + 0.6 * smoothstep(0.1, 1.5, edge);
   float missing = step(0.965, random1(wood, 8));
   surface.color = mix(surface.color, vec3(0.05, 0.04, 0.045) * (0.7 + 0.6 * polish), missing);
@@ -314,9 +336,9 @@ Surface archive(vec2 point) {
   surface.glow = 0.0;
   float heap = fractal(point * 0.0062, 4, 13);
   float many = smoothstep(0.4, 0.66, heap);
-  papers(surface, point, 46.0, 0.12 + 0.5 * many, vec3(0.56, 0.49, 0.36), 101);
-  papers(surface, point + 23.0, 40.0, 0.04 + 0.72 * many, vec3(0.64, 0.57, 0.43), 121);
-  papers(surface, point + 11.0, 58.0, 0.05 + 0.6 * many, vec3(0.7, 0.65, 0.53), 141);
+  papers(surface, point, 46.0, 0.08 + 0.42 * many, vec3(0.42, 0.36, 0.26), 101);
+  papers(surface, point + 23.0, 40.0, 0.02 + 0.6 * many, vec3(0.48, 0.42, 0.31), 121);
+  papers(surface, point + 11.0, 58.0, 0.03 + 0.45 * many, vec3(0.54, 0.49, 0.38), 141);
   float ink = smoothstep(0.7, 0.725, fractal(point * 0.021 + 5.0, 4, 14));
   surface.color = mix(surface.color, vec3(0.03, 0.03, 0.055), 0.85 * ink);
   surface.gloss = max(surface.gloss, 0.9 * ink);
@@ -343,7 +365,7 @@ Surface arena(vec2 point) {
   float bare = smoothstep(0.525, 0.57, fractal(point * 0.0075 + 20.0, 4, 18) + 0.035 * (random1(stone, 3) - 0.5));
   float slab = bare * smoothstep(1.0, 4.0, edge + (coarse - 0.5) * 2.0);
   vec3 rock = mix(vec3(0.25, 0.21, 0.18), vec3(0.44, 0.38, 0.32), fractal(point * 0.05, 4, 19)) * (0.75 + 0.4 * random1(stone, 5));
-  surface.color = mix(surface.color, rock * (1.0 - 0.4 * veins(point * 0.02, 0.012, 20)), slab);
+  surface.color = mix(surface.color, rock * (1.0 - 0.45 * cracks(point, 40.0, 1.5, 0.5, 20)), slab);
   surface.height = mix(surface.height, 5.0 + dot(inside, random2(stone, 6) - 0.5) * 3.0 + 0.5 * coarse, slab);
   // Pebbles
   ivec2 cell = ivec2(floor(point / 17.0));
@@ -355,8 +377,8 @@ Surface arena(vec2 point) {
   surface.color = mix(surface.color, vec3(0.4, 0.35, 0.3) * (0.6 + 0.6 * random1(cell, 24)), solid);
   surface.height += 1.8 * solid * (1.0 - smoothstep(-2.5, 0.0, pebble));
   // Stains of earlier rounds
-  float stain = smoothstep(0.62, 0.68, fractal(point * 0.0135 + 40.0, 5, 25));
-  surface.color = mix(surface.color, surface.color * vec3(0.42, 0.16, 0.14), 0.8 * stain);
+  float stain = smoothstep(0.65, 0.72, fractal(point * 0.0135 + 40.0, 5, 25));
+  surface.color = mix(surface.color, surface.color * vec3(0.5, 0.27, 0.23), 0.75 * stain);
   surface.gloss += 0.25 * stain;
   float scrape = veins(turned(point, 0.5) * vec2(0.004, 0.05), 0.02, 26) * (1.0 - slab);
   surface.color *= 1.0 - 0.2 * scrape;
@@ -404,15 +426,15 @@ Surface ritual(vec2 point) {
   float awake = smoothstep(0.5, 0.68, fractal(point * 0.0065 + 6.0, 3, 15));
   surface.glow = 0.62 * groove * awake;
   surface.color = mix(surface.color, vec3(0.75, 0.16, 0.32), groove * awake);
-  float split = veins(point * 0.0125 + 3.0, 0.01, 16);
+  float split = cracks(point, 88.0, 1.9, 0.52, 16);
   surface.color *= 1.0 - 0.65 * split;
   surface.height -= 1.5 * split;
   float seam = 1.0 - smoothstep(0.4, 2.6, edge);
   surface.color *= 1.0 - 0.78 * seam;
   surface.gloss *= 1.0 - seam;
-  float blood = smoothstep(0.63, 0.66, fractal(point * 0.012 + 30.0, 5, 17));
+  float blood = smoothstep(0.67, 0.695, fractal(point * 0.012 + 30.0, 5, 17));
   surface.color = mix(surface.color, vec3(0.16, 0.018, 0.025), 0.8 * blood);
-  surface.gloss = mix(surface.gloss, 0.95, blood);
+  surface.gloss = mix(surface.gloss, 0.55, blood);
   surface.color *= 0.66 + 0.55 * fractal(point * 0.01, 4, 18);
   return surface;
 }
@@ -446,7 +468,7 @@ Surface lobby(vec2 point) {
   float wear = fractal(point * 0.017, 5, 17);
   surface.gloss *= 0.3 + 0.7 * smoothstep(0.35, 0.6, wear);
   surface.color *= 0.68 + 0.48 * wear;
-  float split = veins(point * 0.009 + 13.0, 0.0055, 18);
+  float split = cracks(point, 105.0, 1.3, 0.4, 18);
   surface.color *= 1.0 - 0.5 * split;
   surface.height -= 1.0 * split;
   surface.gloss *= 1.0 - split;

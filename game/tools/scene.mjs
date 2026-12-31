@@ -46,7 +46,7 @@ for (const name of names) {
     continue
   }
   const number = Number(name.replace(/\D/g, '')) || 0
-  const options = name.startsWith('floor') ? { place: number, enemies: 0, particles: 0, lamps: 3, ambient: 0.75, bare: true, cameraX: 900, cameraY: 700 } : name === 'menu' ? { menu: true } : name === 'crowd' ? { place: 4, enemies: 1000, particles: 1500, lamps: 40 } : { place: number, cameraX: 300 * number, cameraY: 210 }
+  const options = name.startsWith('floor') ? { place: number, enemies: 0, particles: 0, lamps: 3, ambient: 0.5, bare: true, cameraX: 900, cameraY: 700 } : name === 'menu' ? { menu: true } : name === 'crowd' ? { place: 4, enemies: 1000, particles: 1500, lamps: 40 } : { place: number, cameraX: 300 * number, cameraY: 210 }
   const before = Date.now()
   await page.evaluate((wanted) => window.showScene(wanted), options)
   await shoot(name)

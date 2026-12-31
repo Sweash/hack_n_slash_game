@@ -54,8 +54,8 @@ vec3 toScreen(vec3 value) { return pow(max(value, 0.0), vec3(0.4545)); }
 // Direction to the light in screen coordinates (y down) with height.
 vec3 aimOfLight(vec4 aim) {
   vec2 flat2 = aim.xy / max(aim.z, 0.0001);
-  float together = min(length(flat2), 1.0);
-  return normalize(vec3(flat2, 0.42 + 0.7 * (1.0 - together)));
+  float together = min(dot(flat2, flat2), 0.93);
+  return normalize(vec3(flat2, sqrt(1.0 - together)));
 }
 `
 
@@ -170,8 +170,8 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
       float shine = pow(max(dot(normal, normalize(aim + vec3(0.0, 0.0, 1.0))), 0.0), 26.0);
       float sky = 0.62 + 0.62 * max(dot(normal, normalize(vec3(-0.4, -0.75, 0.5))), 0.0);
       float rim = pow(1.0 - normal.z, 2.5) * max(facing + 0.25, 0.0);
-      result = base * (ambient.rgb * sky + light * diffuse) + light * (0.09 * shine + 0.16 * rim);
-      if (kinds.x == 12) result *= 1.0 - textureLod(shadowMap, screen, 0.0).r;
+      result = base * (ambient.rgb * sky * 1.35 + light * diffuse * 1.15) + light * (0.12 * shine + 0.3 * rim);
+      if (kinds.x == 12) result *= pow(1.0 - textureLod(shadowMap, screen, 0.0).r, 1.8);
     }
     result += base * glow * 2.6;
     if ((flags & 2) != 0) {
@@ -321,8 +321,8 @@ vec4 panel() {
     vec3 wax = accent ? color.rgb : vec3(0.63, 0.085, 0.1);
     float swell = smoothstep(0.0, 7.0, -distance);
     float dent = smoothstep(6.0, 7.5, -distance) * (1.0 - smoothstep(8.0, 9.5, -distance));
-    float light = 0.62 + 0.36 * upward + 0.32 * (1.0 - swell) * (upward > 0.5 ? 1.0 : -1.0) - 0.2 * dent + 0.18 * (wide.g - 0.5);
-    float gloss = smoothstep(0.56, 0.7, wide.b * 0.55 + upward * 0.38) * 0.2 + 0.35 * exp(-pow((-distance - 3.4) / 1.1, 2.0)) * step(0.5, upward);
+    float light = 0.62 + 0.36 * upward + 0.32 * (1.0 - swell) * clamp(-point.y / size.y * 2.0, -1.0, 1.0) - 0.2 * dent + 0.18 * (wide.g - 0.5);
+    float gloss = smoothstep(0.56, 0.7, wide.b * 0.55 + upward * 0.38) * 0.2 + 0.35 * exp(-pow((-distance - 3.4) / 1.1, 2.0)) * smoothstep(0.55, 0.9, upward);
     vec3 value = wax * light + gloss * vec3(1.0, 0.72, 0.62);
     float body = coverage(distance);
     return over(vec4(value * body, body), result) * color.a;
@@ -365,7 +365,6 @@ vec4 panel() {
     if (style == 5) dye = accent ? color.rgb * 1.15 : vec3(0.62, 0.36, 0.13);
     if (style == 6) dye = vec3(0.2, 0.185, 0.21);
     value = dye * (0.62 + 0.62 * smoothstep(0.0, 1.0, upward)) * (0.86 + 0.28 * fine.g);
-    value *= 1.0 - 0.28 * smoothstep(0.02, -0.02, point.y / size.y) * 0.0;
     float bright = 1.0 - smoothstep(0.0, 1.5, abs(depth - 2.2));
     value += bright * (upward > 0.5 ? 0.24 : -0.1) * (style == 6 ? 0.35 : 1.0);
     edge = style == 6 ? vec3(0.27, 0.25, 0.28) : accent ? color.rgb * 0.45 : vec3(0.13, 0.07, 0.055);
@@ -509,8 +508,8 @@ void main() {
   float share = (flags & 32) != 0 ? tint.a * tint.a : tint.a;
   vec2 foot = vec2(place.x, extras.z);
   if (mode == 0) {
-    float width = min(extras.x * 0.8, 70.0);
-    strength = 0.72 * share;
+    float width = min(extras.x * 1.0, 90.0);
+    strength = 0.88 * share;
     gl_Position = onScreen(foot + local * vec2(width, width * 0.42));
     return;
   }
@@ -525,7 +524,7 @@ void main() {
   if (across.x < 0.0) across = -across;
   across = normalize(mix(across, vec2(1.0, 0.0), 0.35));
   vec2 spot = foot + across * local.x * extras.x * 0.92 + away * max(height, -2.0) * stretch * vec2(1.0, 0.72);
-  strength = min(power * 1.6, 0.62) * share;
+  strength = min(power * 6.0, 0.8) * share;
   local.y = height / max(extras.y * 2.0, 1.0);
   gl_Position = onScreen(spot);
 }`
@@ -544,8 +543,7 @@ out vec4 outColor;
 void main() {
   float value;
   if (mode == 0) {
-    float radius = min(length(local), 1.0);
-    value = (1.0 - radius * radius) * strength;
+    value = (1.0 - smoothstep(0.15, 1.0, length(local))) * strength;
   } else {
     value = texture(colorPages, vec3(uv, page), 1.0).a * strength * (1.0 - 0.6 * clamp(local.y, 0.0, 1.0));
   }
@@ -581,7 +579,8 @@ void main() {
   float power = strength * window / (1.0 + 2.2 * distance);
   outColor = vec4(color * power, 1.0);
   float weight = power * dot(color, vec3(0.3, 0.59, 0.11));
-  vec2 aim = -local / max(sqrt(distance), 0.0001) * smoothstep(0.0, 0.035, distance);
+  // The lamp hangs a little above the ground.
+  vec2 aim = -local / sqrt(distance + 0.05);
   outAim = vec4(aim * weight, weight, 1.0);
 }`
 
@@ -613,11 +612,14 @@ void main() {
   float shadow = 0.4 * texture(shadowMap, screenPoint).r;
   shadow += 0.15 * (texture(shadowMap, screenPoint + blurred).r + texture(shadowMap, screenPoint - blurred).r);
   shadow += 0.15 * (texture(shadowMap, screenPoint + vec2(blurred.x, -blurred.y)).r + texture(shadowMap, screenPoint + vec2(-blurred.x, blurred.y)).r);
-  float diffuse = max(dot(normal, aim), 0.0) * 1.12;
+  // Relative to a level floor, so that only the relief gets lighter or darker
+  // Eyes see light in steps of powers, a linear shadow would look too weak.
+  shadow = 1.0 - (1.0 - shadow) * (1.0 - shadow * 0.9);
+  float diffuse = 0.88 * clamp(dot(normal, aim) / max(aim.z, 0.34), 0.0, 1.9);
   float sky = 0.5 + 0.62 * max(dot(normal, normalize(vec3(-0.45, -0.6, 0.75))), 0.0);
   vec3 viewed = normalize(vec3(0.0, 0.55, 1.0));
   float shine = pow(max(dot(normal, normalize(aim + viewed)), 0.0), 34.0) * slope.b * slope.b;
-  vec3 result = albedo * (ambient.rgb * sky * (1.0 - 0.75 * shadow) + light * diffuse * (1.0 - shadow));
+  vec3 result = albedo * (ambient.rgb * sky * (1.0 - 0.85 * shadow) + light * diffuse * (1.0 - shadow));
   result += light * shine * 0.42 * (1.0 - shadow);
   float beat = 0.72 + 0.5 * texture(noiseMap, (wide + spot) / 700.0 + vec2(seconds * 0.02, seconds * 0.035)).r;
   result += toLinear(base.rgb) * base.a * 2.5 * beat * (1.0 - 0.6 * shadow);
@@ -704,9 +706,9 @@ void main() {
   // Slow fog in two layers that takes the color of the light
   vec2 drift = wide + spot;
   float thick = texture(noiseMap, drift / 1400.0 + vec2(seconds * 0.006, seconds * 0.0025)).g * texture(noiseMap, drift / 820.0 - vec2(seconds * 0.009, -seconds * 0.003)).r;
-  thick = smoothstep(0.17, 0.5, thick) * fog.a;
+  thick = smoothstep(0.17, 0.55, thick) * fog.a;
   vec3 light = texture(lightColor, screenPoint).rgb;
-  value = mix(value, fog.rgb * (ambient.rgb * 1.6 + light * 0.75), clamp(thick, 0.0, 1.0));
+  value = mix(value, fog.rgb * (min(ambient.rgb, 0.4) + light * 0.5), clamp(thick, 0.0, 1.0));
   value += texture(bloom, from).rgb * bloomPower;
   // Grading: dark parts get a color, bright parts another one
   vec2 centered = (screenPoint - 0.5) * vec2(1.05, 0.95);
