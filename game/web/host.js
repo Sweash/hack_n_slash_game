@@ -231,8 +231,10 @@ function listen() {
   })
 }
 
-// Time lapse for testing late parts of a run: index.html#tempo=20
-const readTempo = () => Number(new URLSearchParams(location.hash.slice(1)).get('tempo')) || 1
+// For testing late parts of a run: index.html#tempo=20 is a time lapse,
+// #minute=15&place=2 starts late, with mode=1 in the arena, boss=1 to 4 calls a boss.
+const readHash = (name) => Number(new URLSearchParams(location.hash.slice(1)).get(name)) || 0
+const readTempo = () => readHash('tempo') || 1
 
 export async function openRenderer(assets) {
   resize()
@@ -253,6 +255,7 @@ export async function start(wasmBytes, assets) {
   restoreSound()
   resize()
   listen()
+  if (readHash('minute')) game.debug(readHash('minute'), readHash('mode'), readHash('place'), readHash('boss'))
   let previous = performance.now()
   let backlog = 0
   let lastPhase = 0

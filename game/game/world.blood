@@ -396,6 +396,7 @@ pub struct World {
     /// Sounds of this time step, fetched by the host.
     pub sounds: Vec<u32> = []
     pub drawing: DrawList = DrawList {}
+    pub stage: Stage = Stage {}
 }
 
 pub fn World.new(seed: u64) -> World {

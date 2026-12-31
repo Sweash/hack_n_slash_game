@@ -26,6 +26,11 @@ Blood simulates and describes, the host draws with WebGL 2. The game writes one 
 | 17 | arc slash, additive, bright front edge | radius | opening | direction |
 | 18 | shockwave, bends and brightens the picture | radius | thickness | strength |
 | 19 | bar | width | height | share 0 to 1 |
+| 20 | danger, warning of an attack | radius or length | half thickness of a line, half opening of a sector | angle. `color` is form * 1024 + share in thousandths, form 0 circle, 1 line, 2 sector |
+| 21 | patch, flat effect | radius | style + share * 0.99: 0 fire, 1 web, 2 frost, 3 ring with progress, 4 spikes | seed |
+| 22 | flame, x and y are its foot | height | width | seed |
+| 23 | lightning with branches | length | width | angle |
+| 24 | printed tape | length | half thickness in whole pixels + rolled out share * 0.99 | angle |
 
 Direction: 0 looks down (south), then clockwise as seen on the screen: 1 south west, 2 west, 3 north west, 4 north, 5 north east, 6 east, 7 south east. Frames 0 to 7 are the walk cycle, 8 to 11 an attack where a figure has one. Flags: 1 white flash, 2 burning tint, 4 slowed tint, 8 golden outline (elite), 16 unlit (portrait in the interface), 32 dissolve (alpha is the remaining share).
 

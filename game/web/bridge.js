@@ -63,6 +63,7 @@ export async function loadGame(wasmBytes, seed) {
       const texts = decoder.decode(readTexts()).split('\n')
       return { shapes, texts }
     },
+    debug: (minutes, mode = 0, place = 0, boss = 0) => call('game_debug', handle, minutes, mode, place, boss),
     sounds: () => Array.from(readSounds()),
     // New progress as JSON, or '' when there is nothing to store.
     stat: (index) => call('game_stat', handle, index),

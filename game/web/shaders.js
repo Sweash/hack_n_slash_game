@@ -422,6 +422,154 @@ vec4 gauge() {
   return result * color.a;
 }
 
+// Warning of an attack: fills up until it happens. Forms: 0 circle, 1 line, 2 sector, always
+// orange to red with stripes, so that nobody mistakes it for an own effect.
+vec4 danger() {
+  int form = kinds.y;
+  float share = details.z;
+  float radius = length(local);
+  float edge = radius - details.x;
+  float along = radius / details.x;
+  if (form == 1) {
+    edge = boxDistance(local, vec2(details.x * 0.5, details.y), 3.0);
+    along = local.x / details.x + 0.5;
+  } else if (form == 2) {
+    float side = abs(atan(local.y, local.x));
+    edge = max(edge, min(radius, details.x) * sin(clamp(side - details.y, -1.57, 1.57)));
+  }
+  float inside = coverage(edge);
+  float stripe = smoothstep(0.2, 0.75, sin((form == 1 ? local.x - abs(local.y) : radius * 1.2) * 0.24 - seconds * 9.0));
+  float rim = exp(-abs(edge + 1.4) * 0.75);
+  float front = exp(-abs(along - share) * details.x * 0.22) * inside;
+  float blink = share > 0.72 ? 0.75 + 0.35 * sin(seconds * 34.0) : 1.0;
+  vec3 hot = toLinear(mix(vec3(1.0, 0.5, 0.08), vec3(1.0, 0.13, 0.07), smoothstep(0.1, 0.8, share)));
+  float fill = inside * (0.13 + 0.12 * stripe + 0.3 * step(along, share) * (0.55 + 0.45 * along));
+  float body = (fill + rim * 0.95 * blink + front * 0.5) * color.a;
+  return vec4(hot * body * 1.7, min(body, 1.0) * 0.55);
+}
+
+// Something flat on the ground. Styles: 0 fire, 1 web, 2 frost, 3 ring with progress, 4 spikes
+vec4 patchOnGround() {
+  int style = kinds.y;
+  float radius = length(local) / details.x;
+  float angle = atan(local.y, local.x);
+  vec3 tone = toLinear(color.rgb);
+  if (radius > 1.12) discard;
+  if (style == 0) {
+    vec4 slow = cloth(local / 260.0 + details.w);
+    vec4 quick = cloth(local / 120.0 + vec2(details.w, seconds * 0.09));
+    float edge = radius + (slow.g - 0.5) * 0.55;
+    float body = 1.0 - smoothstep(0.72, 0.95, edge);
+    float veins = smoothstep(0.32, 0.0, abs(quick.r - 0.5) * 2.2);
+    float rim = smoothstep(0.5, 0.86, edge) * body;
+    float beat = 0.8 + 0.2 * sin(seconds * 11.0 + details.w * 50.0);
+    float heat = (0.2 + 0.75 * veins * quick.g + 0.7 * rim) * body * beat;
+    return vec4(mix(tone, vec3(1.0, 0.75, 0.3), heat * 0.45) * heat * 1.25, body * 0.5) * color.a;
+  }
+  if (style == 1) {
+    float sector = 6.2831853 / 11.0;
+    float turn = mod(angle + 6.2831853, sector) - sector * 0.5;
+    float spoke = exp(-abs(sin(turn - sign(turn) * sector * 0.5)) * radius * details.x * 0.9);
+    float bend = radius * (1.0 + 0.12 * cos(turn * 11.0 * 0.5));
+    float rings = exp(-abs(fract(bend * 5.0) - 0.5) * details.x * 0.36) * step(radius, 0.98);
+    float threads = max(spoke * step(radius, 1.0), rings);
+    float rim = exp(-abs(radius - 0.99) * details.x * 0.5);
+    float body = (threads * 0.75 + 0.16) * (1.0 - smoothstep(0.97, 1.01, radius));
+    return vec4(tone * body + vec3(1.0, 0.1, 0.06) * rim * 0.9, min(body * 0.8 + rim * 0.4, 1.0)) * color.a;
+  }
+  if (style == 2) {
+    vec4 slow = cloth(local / 90.0 + details.w);
+    float arms = pow(abs(cos(angle * 3.0 + slow.r)), 14.0) + 0.6 * pow(abs(cos(angle * 6.0)), 30.0);
+    float edge = radius * (1.25 - 0.35 * arms) + (slow.g - 0.5) * 0.3;
+    float body = 1.0 - smoothstep(0.7, 1.0, edge);
+    float glitter = smoothstep(0.62, 0.8, cloth(local / 24.0).r);
+    return vec4(tone * body * (0.5 + 0.6 * arms + glitter), body * 0.45) * color.a;
+  }
+  if (style == 3) {
+    float thick = 1.6 / details.x;
+    float outer = exp(-abs(radius - 0.97) / thick);
+    float inner = exp(-abs(radius - 0.9) / thick * 1.6) * 0.45;
+    float around = fract(angle / 6.2831853 + 0.25);
+    float ticks = step(0.82, fract(around * 36.0 + seconds * 0.12)) * smoothstep(0.02, 0.0, abs(radius - 0.935) - 0.02);
+    float done = step(around, details.z);
+    float band = done * smoothstep(0.045, 0.02, abs(radius - 0.935));
+    float glow = pow(clamp(radius, 0.0, 1.0), 5.0) * step(radius, 0.97) * 0.16;
+    float body = outer + inner + ticks * 0.45 + band * 1.25 + glow;
+    return vec4(tone * body, body * 0.2) * color.a;
+  }
+  float count = 15.0;
+  float around = fract((angle + details.w * 6.2831853) / 6.2831853 * count);
+  float reach = details.z;
+  float peak = 0.62 + 0.36 * reach;
+  float narrow = (peak - radius) / 0.55;
+  float side = abs(around - 0.5) * 2.0;
+  float spike = smoothstep(0.0, 0.12, narrow - side) * smoothstep(0.38, 0.5, radius);
+  float bright = smoothstep(0.35, 0.0, side) * 0.7 + 0.45 * step(0.5, around);
+  float ring = exp(-abs(radius - peak) * details.x * 0.18) * 0.35;
+  return vec4(tone * (spike * (0.35 + bright) + ring), spike * 0.8) * color.a;
+}
+
+// Standing flame, the point is its foot
+vec4 flame() {
+  float up = 0.5 - local.y / halfSize.y * 0.5;
+  float seed = details.w;
+  float sway = (cloth(vec2(seed, up * 0.1 - seconds * 0.3)).r - 0.5) * 1.3 * up;
+  float side = local.x / halfSize.x + sway;
+  float room = 0.8 * pow(max(1.0 - up, 0.0), 0.55) * smoothstep(-0.12, 0.16, up);
+  float body = 1.0 - abs(side) / max(room, 0.001);
+  float tongues = cloth(vec2(side * 0.1 + seed, up * 0.17 - seconds * 0.62)).g;
+  float heat = clamp(body * 1.05 + tongues * 1.3 - 0.72 - up * 0.42, 0.0, 1.0) * smoothstep(0.0, 0.25, body);
+  vec3 tone = toLinear(color.rgb);
+  vec3 value = mix(tone * 0.9, tone + vec3(0.55, 0.42, 0.12), smoothstep(0.25, 0.75, heat));
+  float power = smoothstep(0.02, 0.45, heat);
+  return vec4(value * power * 1.35, power * 0.5) * color.a;
+}
+
+float boltPath(float along, float seed) {
+  float slow = cloth(vec2(along * 0.32 + seed, seed * 1.7)).r - 0.5;
+  float quick = cloth(vec2(along * 1.4 + seed * 2.3, seed)).b - 0.5;
+  return (slow * 1.1 + quick * 0.34) * sqrt(max(sin(clamp(along, 0.0, 1.0) * 3.14159), 0.0));
+}
+
+// Lightning with two branches
+vec4 bolt() {
+  float size = details.x;
+  float along = local.x / size + 0.5;
+  float seed = fract(details.w + floor(seconds * 22.0) * 0.379);
+  float wide = halfSize.y * 0.9;
+  float away = abs(local.y - boltPath(along, seed) * wide);
+  float core = exp(-pow(away / details.y, 2.0)) * 2.4 + exp(-away / (details.y * 3.6)) * 0.55;
+  for (int number = 0; number < 2; number++) {
+    float start = number == 0 ? 0.28 + 0.2 * seed : 0.55 + 0.15 * seed;
+    if (along < start) continue;
+    float part = (along - start) / 0.36;
+    float lean = (number == 0 ? 1.0 : -1.0) * (fract(seed * 7.0) > 0.5 ? 1.0 : -1.0);
+    float path = boltPath(start, seed) * wide + lean * part * wide * 0.55 + (cloth(vec2(along * 1.3 + seed * 5.0, seed * 3.0)).b - 0.5) * wide * 0.4 * part;
+    float gap = abs(local.y - path);
+    core += (exp(-pow(gap / (details.y * 0.6), 2.0)) * 1.3 + exp(-gap / (details.y * 2.2)) * 0.2) * max(1.0 - part, 0.0);
+  }
+  core *= smoothstep(0.0, 0.03, along) * smoothstep(1.0, 0.97, along);
+  return vec4(mix(toLinear(color.rgb), vec3(1.0), clamp(core * 0.4, 0.0, 0.9)) * core, min(core * 0.2, 0.4)) * color.a;
+}
+
+// Printed tape that rolls out from the hero
+vec4 ribbon() {
+  float along = local.x + details.x * 0.5;
+  float reach = details.x * details.z;
+  float wave = sin(along * 0.05 - seconds * 26.0) * details.y * 0.35 * smoothstep(0.0, 60.0, along);
+  float across = (local.y - wave) / details.y;
+  float fold = 0.5 + 0.5 * cos(along * 0.05 - seconds * 26.0 + 0.7);
+  float body = coverage((abs(across) - 1.0) * details.y) * step(along, reach) * smoothstep(0.0, 14.0, along);
+  float slant = fract((along + local.y * 0.9) / 26.0 - seconds * 1.5);
+  float print = smoothstep(0.5, 0.54, slant) * smoothstep(0.98, 0.94, slant) * step(abs(across), 0.52);
+  float border = step(0.78, abs(across));
+  vec3 tone = toLinear(color.rgb) * (0.5 + 0.75 * fold);
+  tone = mix(tone, vec3(1.0, 0.86, 0.72) * (0.5 + 0.5 * fold), print * 0.85);
+  tone += toLinear(vec3(1.0, 0.75, 0.6)) * border * 0.6;
+  float tip = exp(-abs(along - reach) * 0.12) * exp(-across * across * 0.9);
+  return vec4(tone * body * 1.15 + vec3(1.0, 0.45, 0.35) * tip, body * 0.95) * color.a;
+}
+
 void main() {
   int kind = kinds.x;
   vec2 screen = vec2(spot.x / 960.0, 1.0 - spot.y / 540.0);
@@ -485,6 +633,16 @@ void main() {
     outColor = shining(color.rgb, (ring * 0.5 + trail * 0.14) * alpha * min(details.z, 1.5));
   } else if (kind == 19) {
     outColor = gauge();
+  } else if (kind == 20) {
+    outColor = danger();
+  } else if (kind == 21) {
+    outColor = patchOnGround();
+  } else if (kind == 22) {
+    outColor = flame();
+  } else if (kind == 23) {
+    outColor = bolt();
+  } else if (kind == 24) {
+    outColor = ribbon();
   } else {
     discard;
   }

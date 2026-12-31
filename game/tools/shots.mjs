@@ -1,0 +1,51 @@
+// Plays the built game in headless Chromium and takes pictures of its important moments.
+// Usage: node tools/shots.mjs [names or parts of names, comma separated, or all] [width]
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { bundle, wrapPage } from './build.mjs'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const globals = execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim()
+const { chromium } = createRequire(join(globals, 'index.js'))('playwright')
+
+const wishes = {
+  title: { steps: 200 },
+  lobby: { keys: ['confirm'], steps: 150 },
+  'lobby-near': { keys: ['confirm'], steps: 80, held: 1 },
+  pause: { minute: 6, steps: 60, keys: [] },
+  arena: { minute: 4, mode: 1, steps: 400, search: 60 },
+}
+for (let place = 0; place < 4; place += 1) {
+  for (const minute of [1, 5, 10, 15, 20]) wishes[`place${place}-minute${minute}`] = { minute: minute - 0.2, place, steps: 700, search: 90, seed: place + minute, hero: place }
+}
+for (let boss = 1; boss <= 4; boss += 1) {
+  for (let moment = 0; moment < 3; moment += 1) wishes[`boss${boss}-${moment}`] = { minute: 10, mode: boss === 1 ? 2 : 0, place: boss - 1, boss, steps: 260 + moment * 170, search: 60, seed: boss }
+}
+
+const asked = (process.argv[2] ?? 'title,lobby,minute10').split(',')
+const names = Object.keys(wishes).filter((name) => asked.includes('all') || asked.some((part) => name.includes(part)))
+const width = Number(process.argv[3] ?? 1600)
+const strip = (source) => source.replace(/^export /gm, '')
+const wasm = readFileSync(join(root, 'dist', 'game.wasm')).toString('base64')
+mkdirSync(join(root, 'dist', 'shots'), { recursive: true })
+const start = `const wasmText = '${wasm}'\nstartShots(Uint8Array.from(atob(wasmText), (letter) => letter.charCodeAt(0))).catch(showError)`
+writeFileSync(join(root, 'dist', 'shots.html'), wrapPage(`${bundle()}\n${strip(readFileSync(join(root, 'tools/shots.js'), 'utf8'))}\n${start}`))
+
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const page = await browser.newPage({ viewport: { width, height: Math.round((width * 9) / 16) } })
+page.on('console', (message) => message.text().includes('ReadPixels') || console.log(`page: ${message.text()}`))
+page.on('pageerror', (error) => console.log(`page error: ${error.message}`))
+await page.addInitScript(() => localStorage.setItem('overdue-quality', 'high'))
+await page.goto(`file://${join(root, 'dist', 'shots.html')}`)
+await page.waitForFunction(() => window.shotsReady || !document.querySelector('#error').hidden, null, { timeout: 90000 })
+const failure = await page.evaluate(() => (document.querySelector('#error').hidden ? '' : document.querySelector('#error').textContent))
+if (failure) throw new Error(failure)
+for (const name of names) {
+  const result = await page.evaluate((wish) => window.showGame(wish), wishes[name])
+  writeFileSync(join(root, 'dist', 'shots', `${name}.png`), await page.screenshot())
+  console.log(name, JSON.stringify(result))
+}
+await browser.close()

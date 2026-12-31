@@ -37,7 +37,7 @@ pub fn effect_text(stat: u64, value: f32) -> str {
 
 pub fn World.draw(mut world: World) {
     world.drawing.clear()
-    world.draw_ground()
+    if world.phase == .Building || world.phase == .Wardrobe || world.phase == .Guide || world.phase == .Character || world.phase == .Cases || world.phase == .Quit { world.draw_backdrop() }
     let outside = match world.phase {
         .Title => { world.draw_title(); true }
         .Quit => { world.draw_goodbye(); true }
@@ -70,43 +70,6 @@ pub fn World.draw(mut world: World) {
             else { world.draw_result("DEBT SETTLED", "The Auditor signed everything.", "Enter: overtime without end     Esc: back to the lobby") }
         _ => {}
     }
-    if world.walk_goal != GOAL_NONE && world.phase == .Playing { world.drawing.ring(480.0 + world.walk_goal_x - world.hero_x, 270.0 + world.walk_goal_y - world.hero_y, 20.0, 2.0, 0x8fd694, 0.7) }
-    if world.hint_left > 0.0 { world.drawing.text_within(HINTS[world.hint_open].text, 480.0, 494.0, 16.0, ALIGN_CENTER, 500.0, GOLD, 1.0) }
-    if world.notice_left > 0.0 && world.phase == .Playing {
-        let alpha = std.f32.min(world.notice_left, 1.0)
-        world.drawing.rect(480.0, 112.0, 420.0, 28.0, 0.0, PANEL, 0.75 * alpha)
-        world.drawing.text_within(world.notice, 480.0, 113.0, 15.0, ALIGN_CENTER, 400.0, LIGHT, alpha)
-    }
-}
-
-/// Plain shapes for props, warnings, zones and particles.
-fn World.draw_new_things(mut world: World, shift_x: f32, shift_y: f32) {
-    for prop in world.visible_props() {
-        if world.is_broken(prop) { continue }
-        world.drawing.rect(prop.x + shift_x, prop.y + shift_y, 24.0, 24.0, 0.0, if prop.breakable { 0x6b4630 } else { 0x4a4058 }, 0.8)
-    }
-    for warning in world.warnings {
-        let x = warning.x + shift_x
-        let y = warning.y + shift_y
-        let share = 1.0 - warning.left / warning.total
-        match warning.shape {
-            SHAPE_WARN_CIRCLE => {
-                world.drawing.ring(x, y, warning.size, 3.0, 0xff3b3b, 0.9)
-                world.drawing.circle(x, y, warning.size * share, 0xff3b3b, 0.3)
-            }
-            SHAPE_WARN_LINE => world.drawing.rect(x + std.f32.cos(warning.angle) * warning.size * 0.5, y + std.f32.sin(warning.angle) * warning.size * 0.5, warning.size, warning.width * 2.0, warning.angle, 0xff3b3b, 0.15 + 0.3 * share)
-            SHAPE_WARN_CONE => world.drawing.cone(x, y, warning.size, warning.width * 2.0, warning.angle, 0xff3b3b, 0.15 + 0.3 * share)
-            _ => world.drawing.cone(x, y, warning.size, std.f32.TAU - warning.width * 2.0, warning.angle + std.f32.PI, 0xff3b3b, 0.15 + 0.3 * share)
-        }
-    }
-    for zone in world.zones {
-        let x = zone.x + shift_x
-        let y = zone.y + shift_y
-        if zone.kind == ZONE_WEB || zone.kind == ZONE_FIRE { world.drawing.circle(x, y, zone.size, if zone.kind == ZONE_WEB { 0xd8cbe0 } else { 0xff7a33 }, 0.35) }
-        else if zone.kind == ZONE_WALL { world.drawing.rect(x, y, zone.size * 2.0, zone.width * 2.0, zone.angle, 0xff7a33, 0.8) }
-        else { world.drawing.rect(x + std.f32.cos(zone.angle) * zone.size * 0.5, y + std.f32.sin(zone.angle) * zone.size * 0.5, zone.size, zone.width * 2.0, zone.angle, 0xffe066, 0.8) }
-    }
-    for particle in world.particles { world.drawing.rect(particle.x + shift_x, particle.y + shift_y, particle.size, particle.size, particle.turn, particle.color, particle.left / particle.life) }
 }
 
 fn World.draw_runes(mut world: World) {
@@ -152,201 +115,10 @@ fn World.draw_records(mut world: World) {
     }
 }
 
-/// Floor slabs and old paper. The same place always looks the same.
-fn World.draw_ground(mut world: World) {
-    let size: f32 = 96.0
-    let floor = PLACES[world.place()].floor
-    let first_column = std.f32.floor((world.hero_x - 528.0) / size).to_i64()
-    let first_row = std.f32.floor((world.hero_y - 318.0) / size).to_i64()
-    for row_step in 0..8 {
-        for column_step in 0..13 {
-            let column = first_column + column_step.to_i64()
-            let row = first_row + row_step.to_i64()
-            let mixed = std.rand.splitmix_mix((column * 7919 + row * 104729 + 1000000007).to_u64())
-            let x = column.to_f32() * size + size * 0.5 - world.hero_x + 480.0
-            let y = row.to_f32() * size + size * 0.5 - world.hero_y + 270.0
-            let color: u32 = floor[mixed % 3]
-            world.drawing.rect(x, y, 93.0, 93.0, 0.0, color, 1.0)
-            let spot = (mixed / 16) % 12
-            let shift_x = ((mixed / 256) % 60).to_f32() - 30.0
-            let shift_y = ((mixed / 65536) % 60).to_f32() - 30.0
-            let turn = ((mixed / 4096) % 62).to_f32() / 10.0
-            if spot == 0 {
-                world.drawing.rect(x + shift_x, y + shift_y, 14.0, 18.0, turn, 0x5a4d5c, 0.6)
-                world.drawing.rect(x + shift_x + 7.0, y + shift_y + 4.0, 14.0, 18.0, turn + 0.7, 0x6b5b68, 0.6)
-            } else if spot < 3 {
-                world.drawing.rect(x + shift_x, y + shift_y, 34.0, 2.0, turn, 0x1f1829, 1.0)
-                world.drawing.rect(x + shift_x + 10.0, y + shift_y + 6.0, 20.0, 2.0, turn + 0.9, 0x1f1829, 1.0)
-            }
-        }
-    }
-}
-
-fn World.draw_field(mut world: World) {
-    let shift_x = 480.0 - world.hero_x
-    let shift_y = 270.0 - world.hero_y
-    world.draw_new_things(shift_x, shift_y)
-    world.draw_sites(shift_x, shift_y)
-    for fire in world.fires {
-        let alpha = std.f32.min(fire.left, 1.0)
-        let flicker = 1.0 + 0.06 * std.f32.sin(world.seconds * 14.0 + fire.x)
-        world.drawing.glow(fire.x + shift_x, fire.y + shift_y, fire.radius * 1.3 * flicker, 0xff6a1f, 0.55 * alpha)
-        world.drawing.ring(fire.x + shift_x, fire.y + shift_y, fire.radius * flicker, 2.0, 0xffb14a, 0.4 * alpha)
-    }
-    for drop in world.drops {
-        let x = drop.x + shift_x
-        let y = drop.y + shift_y
-        if x < -10.0 || y < -10.0 || x > 970.0 || y > 550.0 { continue }
-        if drop.prize >= 4 {
-            world.drawing.circle(x, y, if drop.prize == 7 { 6.0 } else { 11.0 }, if drop.prize == 4 { 0xc9a7ff } else if drop.prize == 5 { 0x66c7f4 } else if drop.prize == 6 { STAMP_RED } else { GOLD }, 1.0)
-        } else if drop.prize >= 2 {
-            world.drawing.glow(x, y, 30.0, if drop.prize == 2 { 0x5b8def } else { GOLD }, 0.8)
-            world.drawing.sprite(if drop.prize == 2 { 21 } else { 22 }, x, y, 28.0, 0.0, 1.0)
-        } else if drop.stamp {
-            world.drawing.glow(x, y, 26.0, STAMP_RED, 0.8)
-            world.drawing.sprite(10, x, y, 26.0, 0.0, 1.0)
-        } else if drop.snack {
-            world.drawing.glow(x, y, 22.0, 0x7bd389, 0.7)
-            world.drawing.sprite(12, x, y, 24.0, 0.0, 1.0)
-        } else {
-            let color: u32 = if drop.value >= 30.0 { 0xff8ad8 } else if drop.value >= 6.0 { 0x8fe08a } else { 0x66c7f4 }
-            let size: f32 = if drop.value >= 30.0 { 11.0 } else if drop.value >= 6.0 { 9.0 } else { 6.5 }
-            world.drawing.rect(x, y, size, size, 0.785, color, 1.0)
-        }
-    }
-    for enemy in world.enemies {
-        let x = enemy.x + shift_x
-        let y = enemy.y + shift_y
-        if x < -60.0 || y < -60.0 || x > 1020.0 || y > 600.0 { continue }
-        if enemy.hidden {
-            world.drawing.rect(x, y, 34.0, 24.0, 0.0, 0xc08552, 1.0)
-            continue
-        }
-        let kind = ENEMIES[enemy.kind]
-        let size = if enemy.elite { kind.size * 1.55 } else { kind.size }
-        // Offsets understood by the host: 100 mirrors a sprite, 200 paints it white.
-        let sprite = kind.sprite
-        if enemy.x > world.hero_x { sprite += 100 }
-        if enemy.flash > 0.0 { sprite += 200 }
-        if enemy.elite { world.drawing.ring(x, y + size * 0.3, size * 0.42, 3.0, GOLD, 0.9) }
-        if enemy.burn_left > 0.0 { world.drawing.glow(x, y, size * 0.7, 0xff6a1f, 0.7) }
-        if enemy.slow_left > 0.0 { world.drawing.ring(x, y + size * 0.35, size * 0.36, 2.0, 0x9fe4ff, 0.8) }
-        let hop = std.f32.abs(std.f32.sin(world.seconds * 7.0 + enemy.serial.to_f32())) * 2.5
-        world.drawing.sprite(sprite, x, y - hop, size, 0.0, 1.0)
-        if enemy.kind >= KIND_BOSS || enemy.elite {
-            let share = std.f32.max(enemy.health / enemy.health_full, 0.0)
-            world.drawing.rect(x, y - size * 0.6, size, 5.0, 0.0, 0x000000, 0.6)
-            world.drawing.rect(x - size * 0.5 * (1.0 - share), y - size * 0.6, size * share, 5.0, 0.0, STAMP_RED, 1.0)
-        }
-    }
-    world.draw_hero()
-    for dog in world.dogs {
-        let run = std.f32.abs(std.f32.sin(world.seconds * 12.0 + dog.x * 0.02)) * 3.0
-        world.drawing.ring(dog.x + shift_x, dog.y + shift_y + 11.0, 9.0, 2.0, 0x8fd694, 0.6)
-        world.drawing.sprite(if dog.left { 119 } else { 19 }, dog.x + shift_x, dog.y + shift_y - run, 32.0, 0.0, 1.0)
-    }
-    for clip in world.clips {
-        world.drawing.sprite(20, clip.x + shift_x, clip.y + shift_y, 34.0 * world.sheets[TOOL_CLIP].area, clip.age * 16.0, 1.0)
-    }
-    if world.has_tool(TOOL_CHANGE) {
-        for coin in 0..world.sheets[TOOL_CHANGE].count {
-            let (x, y) = world.coin_place(coin)
-            world.drawing.sprite(11, x + shift_x, y + shift_y, 24.0 * world.sheets[TOOL_CHANGE].area, 0.0, 1.0)
-        }
-    }
-    let scale = world.sheets[TOOL_LETTER].area
-    for letter in world.letters {
-        let angle = std.f32.atan2(letter.speed_y, letter.speed_x)
-        world.drawing.sprite(9, letter.x + shift_x, letter.y + shift_y, 24.0 * scale, angle, 1.0)
-    }
-    for shot in world.shots {
-        world.drawing.circle(shot.x + shift_x, shot.y + shift_y, 7.0, 0x000000, 0.8)
-        world.drawing.circle(shot.x + shift_x, shot.y + shift_y, 5.0, 0xff5fa2, 1.0)
-    }
-    for mark in world.marks {
-        let age = mark.left / mark.life
-        let x = mark.x + shift_x
-        let y = mark.y + shift_y
-        if mark.kind == MARK_SWING {
-            world.drawing.cone(480.0, 270.0, mark.size, mark.x * 2.0, mark.angle, 0xffd98a, 0.75 * age)
-        } else if mark.kind == MARK_ZAP {
-            world.drawing.glow(x, y, mark.size * 1.3, 0x7fd1ff, age)
-            world.drawing.rect(x + mark.angle * 0.5, y - 45.0, 4.0, 60.0, mark.angle * 0.02, 0xe8f8ff, age)
-            world.drawing.rect(x + mark.angle, y - 105.0, 3.0, 66.0, mark.angle * -0.02, 0xe8f8ff, age)
-        } else if mark.kind == MARK_BELL {
-            world.drawing.ring(x, y, mark.size * (1.0 - age * 0.7), 5.0 * age + 1.0, 0xc9a7ff, age)
-        } else if mark.kind == MARK_TAPE {
-            // The tape stays attached to the hero, x holds half its width.
-            let middle_x = 480.0 + std.f32.cos(mark.angle) * mark.size * 0.5
-            let middle_y = 270.0 + std.f32.sin(mark.angle) * mark.size * 0.5
-            world.drawing.rect(middle_x, middle_y, mark.size, mark.x * 2.0 * age, mark.angle, 0xff6f91, 0.75 * age)
-            world.drawing.rect(middle_x, middle_y, mark.size, 2.0, mark.angle, 0xffe3ea, age)
-        } else if mark.kind == MARK_SPIKES {
-            world.drawing.ring(x, y, mark.size, 2.0, 0x9be564, 0.6 * age)
-            for spike in 0..14 {
-                let turn = mark.angle + spike.to_f32() * std.f32.TAU / 14.0
-                let away = mark.size * (0.95 - 0.35 * age)
-                world.drawing.rect(x + std.f32.cos(turn) * away, y + std.f32.sin(turn) * away, 26.0 * age + 6.0, 5.0, turn, 0x9be564, age)
-            }
-        } else if mark.kind == MARK_BLAST {
-            world.drawing.glow(x, y, mark.size * (1.6 - age * 0.6), 0xff4d6d, age)
-        } else {
-            world.drawing.ring(x, y, mark.size * (1.8 - age), 3.0 * age + 0.5, 0xd8cbe0, 0.6 * age)
-        }
-    }
-    for figure in world.figures {
-        let size: f32 = if figure.crit { 17.0 } else { 12.0 }
-        let color: u32 = if figure.crit { GOLD } else { LIGHT }
-        world.drawing.text(short_number(std.f32.max(figure.value, 1.0)), figure.x + shift_x, figure.y + shift_y, size, ALIGN_CENTER, color, std.f32.min(figure.left * 3.0, 1.0))
-    }
-}
-
 pub fn hero_sprite(hero: u64, pawned: bool) -> u32 {
     let own = HEROES[hero].sprite
     if !pawned { return own }
     if own == 0 { 1 } else { own + 3 }
-}
-
-fn World.draw_hero(mut world: World) {
-    let sprite = hero_sprite(world.progress.hero, world.pawned)
-    if world.face_left { sprite += 100 }
-    if world.hurt_left > HURT_SECONDS - 0.1 { sprite += 200 }
-    world.drawing.ring(480.0, 288.0, 13.0, 2.0, 0x8fd694, 0.8)
-    let hop = std.f32.abs(std.f32.sin(world.seconds * 8.0)) * 2.0
-    world.drawing.sprite(sprite, 480.0, 268.0 - hop, 42.0, 0.0, 1.0)
-    let share = std.f32.max(world.health / world.health_full, 0.0)
-    world.drawing.rect(480.0, 298.0, 42.0, 5.0, 0.0, 0x000000, 0.7)
-    world.drawing.rect(480.0 - 21.0 * (1.0 - share), 298.0, 42.0 * share, 5.0, 0.0, if share < 0.35 { STAMP_RED } else { 0x8fd694 }, 1.0)
-}
-
-fn World.draw_bars(mut world: World) {
-    let share = std.f32.min(world.xp / xp_for(world.level), 1.0)
-    world.drawing.rect(480.0, 5.0, 960.0, 10.0, 0.0, PANEL, 1.0)
-    world.drawing.rect(480.0 * share, 5.0, 960.0 * share, 10.0, 0.0, 0x66c7f4, 1.0)
-    world.drawing.rect(84.0, 30.0 + 0.5 * (40.0 + 17.0 * world.tools.len().to_f32()), 168.0, 44.0 + 17.0 * world.tools.len().to_f32(), 0.0, PANEL, 0.72)
-    world.drawing.rect(480.0, 40.0, 210.0, 54.0, 0.0, PANEL, 0.72)
-    world.drawing.rect(770.0, 27.0, 370.0, 26.0, 0.0, PANEL, 0.72)
-    world.drawing.rect(225.0, 526.0, 450.0, 22.0, 0.0, PANEL, 0.72)
-    let level = world.level
-    world.drawing.text("Level $level", 14.0, 28.0, 17.0, ALIGN_LEFT, LIGHT, 1.0)
-    let health = short_number(std.f32.ceil(world.health))
-    let health_full = short_number(std.f32.ceil(world.health_full))
-    world.drawing.text("Health $health / $health_full", 14.0, 49.0, 14.0, ALIGN_LEFT, LIGHT, 1.0)
-    world.drawing.text(clock(world.seconds), 480.0, 32.0, 26.0, ALIGN_CENTER, LIGHT, 1.0)
-    let crowd = world.enemies.len()
-    let kills = short_number(world.kills.to_f32())
-    world.drawing.text(if world.mode == MODE_ARENA { "wave ${world.wave()}, $crowd here, $kills settled" } else if world.mode == MODE_BOSS { "tier ${world.boss_tier}, $crowd here" } else if world.case_level > 0 { "case ${world.case_level}, $crowd here, $kills settled" } else { "$crowd here, $kills settled" }, 480.0, 54.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
-    world.draw_stamps(946.0, 28.0)
-    world.draw_arrows()
-    let sign = if world.auto_sign { "on" } else { "off" }
-    let walk = if world.auto_walk { "on" } else { "off" }
-    world.drawing.text_within("Q auto sign $sign   F prefers ${FOCUSES[world.progress.focus].name}   E auto walk $walk   Esc menu", 14.0, 526.0, 12.0, ALIGN_LEFT, 420.0, MUTED, 1.0)
-    for index in 0..world.tools.len() {
-        let tool = world.tools[index]
-        let y = 74.0 + index.to_f32() * 17.0
-        world.drawing.rect(18.0, y, 7.0, 7.0, 0.785, TOOLS[tool].color, 1.0)
-        world.drawing.text("${TOOLS[tool].name} ${world.tiers[tool]}", 28.0, y, 12.0, ALIGN_LEFT, LIGHT, 0.85)
-    }
 }
 
 fn World.draw_stamps(mut world: World, x: f32, y: f32) {
