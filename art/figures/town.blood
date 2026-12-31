@@ -99,7 +99,6 @@ fn dungeon_gate(mut scene: Scene, root: Joint, pose: Pose) {
     for side in [-1.0f32, 1.0] { scene.ball(skull.go(side * 5.0, -1.2, 7.6), 2.2, flame) }
     // Towers.
     for side in [-1.0f32, 1.0] {
-        let salt: u64 = if side > 0.0 { 2 } else { 1 }
         let high: f32 = if side > 0.0 { 104.0 } else { 90.0 }
         let tower = root.go(side * 62.0, 0.0, -8.0).roll(side * 0.045)
         scene.body(0.0)

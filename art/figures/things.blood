@@ -86,7 +86,7 @@ fn gem_medium(mut scene: Scene, root: Joint, pose: Pose) { gem(mut scene, root, 
 fn gem_large(mut scene: Scene, root: Joint, pose: Pose) { gem(mut scene, root, 0xff3fa4, 0xffd8f4, 5) }
 
 fn sandwich(mut scene: Scene, root: Joint, pose: Pose) {
-    let bread = scene.paint(Paint { color: 0xe8a854, other: 0xb8702c, relief: 0.2, gloss: 0.3 })
+    let bread = scene.paint(Paint { color: 0xf0b45c, other: 0xc47a30, relief: 0.2, gloss: 0.4, glow: 0.08 })
     let crumb = scene.paint(Paint { color: 0xffe8bc, other: 0xe8c488, relief: 0.4 })
     let salad = scene.paint(Paint { color: 0x62c83e, other: 0x2f8a28, pattern: .Folds, size: 5.0, relief: 0.6 })
     let tomato = scene.paint(Paint { color: 0xf0402c, gloss: 0.7 })

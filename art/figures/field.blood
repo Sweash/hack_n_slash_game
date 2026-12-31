@@ -550,7 +550,15 @@ fn scorch_decal(mut scene: Scene, root: Joint, pose: Pose) {
     let soot = scene.paint(Paint { color: 0x18141a, other: 0x100d12, opacity: 0.66, fade: 0.75, size: 11.0, relief: 0.1 })
     let ember = scene.paint(Paint { color: 0xc84a1c, glow: 0.6, opacity: 0.6 })
     scene.body(0.0)
+    let burnt = scene.paint(Paint { color: 0x0e0b10, relief: 0.0, opacity: 0.6, fade: 0.6, size: 5.0 })
     scene.egg(root, 36.0, 1.0, 32.0, soot)
+    // Streaks away from the blast.
+    for step in 0..13u64 {
+        let turn = step.to_f32() * std.f32.TAU / 13.0 + jitter(step, 23) * 0.15
+        let near = 11.0 + chance(step, 24) * 4.0
+        let far = 24.0 + chance(step, 25) * 13.0
+        scene.egg(root.yaw(turn).go(0.0, 1.0, (near + far) * 0.5), 4.6, 0.3, (far - near) * 0.62, burnt)
+    }
     for step in 0..8u64 {
         let turn = step.to_f32() * 0.83
         let far = 8.0 + chance(step, 21) * 14.0
@@ -602,7 +610,7 @@ fn wax_decal(mut scene: Scene, root: Joint, pose: Pose) {
 fn grate_decal(mut scene: Scene, root: Joint, pose: Pose) {
     let iron = scene.paint(iron_paint(0x545666))
     let deep = scene.paint(Paint { color: 0x120e18, other: 0x2c1420 })
-    let ember = scene.paint(Paint { color: 0x6c2420, other: 0x2c1018, size: 9.0, glow: 0.4 })
+    let ember = scene.paint(Paint { color: 0xa83a24, other: 0x30101a, pattern: .Halo, relief: 0.0, glow: 0.5 })
     scene.body(0.0)
     scene.crate(root.go(0.0, -14.0, 0.0), 21.0, 1.0, 16.0, 0.2, deep)
     scene.egg(root.go(3.0, -13.6, 2.0), 13.0, 1.4, 9.0, ember)
