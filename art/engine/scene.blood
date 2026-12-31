@@ -1,0 +1,237 @@
+/// Shapes and paints. A model fills a `Scene` with parts, the renderer reads them.
+namespace art
+
+pub enum Shape { Egg, Dome, Limb, Box, Cone, Ring, Sheet, Prism }
+pub enum Pattern { Plain, Folds, Stripes, Fur, Iron, Bone, Writing, Wood, Bands, Bricks, Hearts, Scales, Coins, Marble }
+
+/// `other` is the second color of the pattern, `size` its length in model units, `relief` its depth.
+pub struct Paint {
+    color: u32
+    other: u32 = 0
+    pattern: Pattern = .Plain
+    size: f32 = 6.0
+    relief: f32 = 0.3
+    gloss: f32 = 0.12
+    metal: f32 = 0.0
+    glow: f32 = 0.0
+    opacity: f32 = 1.0
+}
+
+/// Prepared paint: linear colors.
+@derive(Copy) pub struct Ink {
+    color: Vec3
+    other: Vec3
+    pattern: u32
+    size: f32
+    relief: f32
+    gloss: f32
+    metal: f32
+    glow: f32
+    opacity: f32
+}
+
+@derive(Copy) pub struct Part {
+    kind: u32
+    group: u32
+    cut: bool
+    blend: f32
+    joint: Joint
+    size: Vec3
+    round: f32
+    squash: f32
+    waves: f32
+    depth: f32
+    phase: f32
+    ink: u32
+    center: Vec3
+    radius: f32
+}
+
+/// Extras of a part. `squash` presses the depth of cones and rings, `waves` and `depth` are folds.
+pub struct Extra { round: f32 = 1.0, squash: f32 = 1.0, waves: f32 = 0.0, depth: f32 = 0.0, phase: f32 = 0.0 }
+
+pub struct Scene {
+    parts: Vec<Part>
+    inks: Vec<Ink>
+    group: u32
+    blend: f32
+    cut: bool
+}
+
+pub fn Scene.new() -> Scene { Scene { parts: [], inks: [], group: 1, blend: 0.0, cut: false } }
+
+fn channel(color: u32, shift: u32) -> f32 { (((color >> shift) & 255).to_f32() / 255.0).pow(2.2) }
+pub fn linear(color: u32) -> Vec3 { vec(channel(color, 16), channel(color, 8), channel(color, 0)) }
+
+/// Registers a paint and returns its number.
+pub fn Scene.paint(mut scene: Scene, paint: Paint) -> u32 {
+    let second = if paint.other == 0 { linear(paint.color).times(0.62) } else { linear(paint.other) }
+    let pattern: u32 = match paint.pattern {
+        .Plain => 0
+        .Folds => 1
+        .Stripes => 2
+        .Fur => 3
+        .Iron => 4
+        .Bone => 5
+        .Writing => 6
+        .Wood => 7
+        .Bands => 8
+        .Bricks => 9
+        .Hearts => 10
+        .Scales => 11
+        .Coins => 12
+        .Marble => 13
+    }
+    scene.inks.push(Ink { color: linear(paint.color), other: second, pattern: pattern, size: paint.size, relief: paint.relief, gloss: paint.gloss, metal: paint.metal, glow: paint.glow, opacity: paint.opacity })
+    (scene.inks.len() - 1).to_u32()
+}
+
+/// Starts a new body: parts inside one group melt together with `blend`, groups only touch.
+pub fn Scene.body(mut scene: Scene, blend: f32) {
+    scene.group += 1
+    scene.blend = blend
+    scene.cut = false
+}
+/// The following parts are carved out of the current group until `fill` or `body`.
+pub fn Scene.carve(mut scene: Scene, blend: f32) {
+    scene.cut = true
+    scene.blend = blend
+}
+pub fn Scene.fill(mut scene: Scene, blend: f32) {
+    scene.cut = false
+    scene.blend = blend
+}
+
+fn Scene.push(mut scene: Scene, kind: u32, joint: Joint, size: Vec3, extra: Extra, ink: u32, center: Vec3, radius: f32) {
+    scene.parts.push(Part { kind: kind, group: scene.group, cut: scene.cut, blend: scene.blend, joint: joint, size: size, round: extra.round, squash: extra.squash, waves: extra.waves, depth: extra.depth, phase: extra.phase, ink: ink, center: center, radius: radius })
+}
+
+pub fn Scene.egg(mut scene: Scene, joint: Joint, wide: f32, high: f32, deep: f32, ink: u32) {
+    let radius = std.f32.max(wide, std.f32.max(high, deep))
+    scene.push(0, joint, vec(wide, high, deep), .{}, ink, joint.at, radius)
+}
+pub fn Scene.ball(mut scene: Scene, joint: Joint, radius: f32, ink: u32) { scene.egg(joint, radius, radius, radius, ink) }
+
+/// Upper half of an egg, the flat side is at the joint.
+pub fn Scene.dome(mut scene: Scene, joint: Joint, wide: f32, high: f32, deep: f32, ink: u32) {
+    let radius = std.f32.max(wide, std.f32.max(high, deep))
+    scene.push(1, joint, vec(wide, high, deep), .{}, ink, joint.at, radius)
+}
+
+/// Rounded limb between two spots of the joint with a radius at each end.
+pub fn Scene.limb(mut scene: Scene, joint: Joint, start: Vec3, finish: Vec3, first: f32, last: f32, ink: u32) {
+    let far = finish.sub(start).length()
+    let aimed = joint.aim(start, finish)
+    let widest = std.f32.max(first, last)
+    scene.push(2, aimed, vec(first, std.f32.max(far, (first - last).abs() + 0.01), last), .{}, ink, aimed.at.add(aimed.up.times(far * 0.5)), far * 0.5 + widest)
+}
+
+/// Bent limb along a curve with the pull point `bend`.
+pub fn Scene.bent(mut scene: Scene, joint: Joint, start: Vec3, bend: Vec3, finish: Vec3, first: f32, last: f32, ink: u32) {
+    let steps: u64 = 7
+    let before = start
+    for step in 1..=steps {
+        let share = step.to_f32() / steps.to_f32()
+        let next = start.mix(bend, share).mix(bend.mix(finish, share), share)
+        scene.limb(joint, before, next, mix(first, last, share - 1.0 / steps.to_f32()), mix(first, last, share), ink)
+        before = next
+    }
+}
+
+/// Box with half sizes.
+pub fn Scene.crate(mut scene: Scene, joint: Joint, wide: f32, high: f32, deep: f32, round: f32, ink: u32) {
+    scene.push(3, joint, vec(wide, high, deep), .{ round: round }, ink, joint.at, vec(wide, high, deep).length())
+}
+
+/// Upright cone or cylinder around the joint: half height, radius below and above.
+pub fn Scene.cone(mut scene: Scene, joint: Joint, half: f32, below: f32, above: f32, ink: u32, extra: Extra) {
+    let widest = std.f32.max(below, above) * std.f32.max(1.0, extra.squash) + extra.depth
+    scene.push(4, joint, vec(below, half, above), extra, ink, joint.at, pair_length(widest, half) + extra.round * 0.5)
+}
+
+/// Lying ring.
+pub fn Scene.ring(mut scene: Scene, joint: Joint, radius: f32, thick: f32, ink: u32, extra: Extra) {
+    scene.push(5, joint, vec(radius, thick, 0.0), extra, ink, joint.at, radius * std.f32.max(1.0, extra.squash) + thick)
+}
+
+/// Cloth or paper hanging down: half sizes, `depth` bulges it, `waves` adds waves along the height.
+pub fn Scene.sheet(mut scene: Scene, joint: Joint, wide: f32, high: f32, thick: f32, ink: u32, extra: Extra) {
+    scene.push(6, joint, vec(wide, high, thick), extra, ink, joint.at, pair_length(wide, high) + thick + extra.depth.abs() + extra.waves.abs())
+}
+
+/// Roof shape: half width, height and half depth, the ridge runs along the front axis.
+pub fn Scene.prism(mut scene: Scene, joint: Joint, wide: f32, high: f32, deep: f32, round: f32, ink: u32) {
+    scene.push(7, joint, vec(wide, high, deep), .{ round: round }, ink, joint.at, vec(wide, high, deep).length() + round)
+}
+
+/// Signed distance of one part and the spot in its own space.
+@inline pub fn Part.local(part: Part, spot: Vec3) -> Vec3 {
+    let offset = spot.sub(part.joint.at)
+    vec(offset.dot(part.joint.right), offset.dot(part.joint.up), offset.dot(part.joint.front))
+}
+
+pub fn Part.distance(part: Part, spot: Vec3) -> f32 {
+    let place = part.local(spot)
+    let size = part.size
+    if part.kind <= 1 {
+        let scaled = vec(place.x / size.x, place.y / size.y, place.z / size.z)
+        let first = scaled.length()
+        let second = vec(scaled.x / size.x, scaled.y / size.y, scaled.z / size.z).length()
+        let smallest = std.f32.min(size.x, std.f32.min(size.y, size.z))
+        let egg = if first < 0.05 { (first - 1.0) * smallest } else { first * (first - 1.0) / second }
+        return if part.kind == 1 { std.f32.max(egg, -place.y) } else { egg }
+    }
+    if part.kind == 2 {
+        let side = pair_length(place.x, place.z)
+        let slope = (size.x - size.z) / size.y
+        let across = (1.0 - slope * slope).sqrt()
+        let along = place.y * across - side * slope
+        if along < 0.0 { return pair_length(side, place.y) - size.x }
+        if along > across * size.y { return pair_length(side, place.y - size.y) - size.z }
+        return side * across + place.y * slope - size.x
+    }
+    if part.kind == 3 { return box_distance(place, size, part.round) }
+    if part.kind == 4 {
+        let deep = place.z / part.squash
+        let side = pair_length(place.x, deep)
+        let share = clamp01((place.y / size.y + 1.0) * 0.5)
+        let fold = if part.waves > 0.0 { part.depth * (1.0 - share) * ((deep.atan2(place.x) * part.waves + part.phase).sin()) } else { 0.0 }
+        let distance = cone_distance(side - fold, place.y, size.y - part.round, std.f32.max(size.x - part.round, 0.01), std.f32.max(size.z - part.round, 0.01)) - part.round
+        let safety: f32 = if part.waves > 0.0 { 0.7 } else { 1.0 }
+        return distance * std.f32.min(1.0, part.squash) * safety
+    }
+    if part.kind == 5 {
+        let side = pair_length(place.x, place.z / part.squash) - size.x
+        return (pair_length(side, place.y) - size.y) * std.f32.min(1.0, part.squash)
+    }
+    if part.kind == 6 {
+        let across = place.x / size.x
+        let down = clamp01((size.y - place.y) / (2.0 * size.y))
+        let bulge = part.depth * (1.0 - across * across) + part.waves * down * ((place.y / size.y * 3.0 + place.x / size.x * 1.5 + part.phase).sin())
+        return box_distance(vec(place.x, place.y, place.z - bulge), size, std.f32.min(part.round, size.z)) * 0.7
+    }
+    // Prism: two slopes, floor and both ends.
+    let steep = pair_length(size.x, size.y)
+    let slope_distance = (place.x.abs() * size.y + place.y * size.x - size.x * size.y) / steep
+    std.f32.max(std.f32.max(slope_distance, -place.y), place.z.abs() - size.z) - part.round
+}
+
+@inline fn box_distance(place: Vec3, size: Vec3, round: f32) -> f32 {
+    let x = place.x.abs() - size.x + round
+    let y = place.y.abs() - size.y + round
+    let z = place.z.abs() - size.z + round
+    let outside = vec(std.f32.max(x, 0.0), std.f32.max(y, 0.0), std.f32.max(z, 0.0)).length()
+    outside + std.f32.min(std.f32.max(x, std.f32.max(y, z)), 0.0) - round
+}
+
+fn cone_distance(side: f32, height: f32, half: f32, below: f32, above: f32) -> f32 {
+    let limit = if height < 0.0 { below } else { above }
+    let cap_side = side - std.f32.min(side, limit)
+    let cap_height = height.abs() - half
+    let step = above - below
+    let share = clamp01(((above - side) * step + (half - height) * 2.0 * half) / (step * step + 4.0 * half * half))
+    let wall_side = side - above + step * share
+    let wall_height = height - half + 2.0 * half * share
+    let sign: f32 = if wall_side < 0.0 && cap_height < 0.0 { -1.0 } else { 1.0 }
+    sign * std.f32.min(cap_side * cap_side + cap_height * cap_height, wall_side * wall_side + wall_height * wall_height).sqrt()
+}

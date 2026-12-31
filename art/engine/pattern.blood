@@ -1,0 +1,100 @@
+/// Surface patterns. Each returns a share of the second color and a height for the relief.
+namespace art
+
+@derive(Copy) pub struct Surface { share: f32, height: f32 }
+
+@inline fn wave(value: f32) -> f32 { 0.5 + 0.5 * (value * std.f32.TAU).sin() }
+@inline fn cell(value: f32) -> f32 { value - value.floor() }
+
+/// `place` is in the space of the part, `around` the angle around its upright axis.
+pub fn surface(ink: Ink, part: Part, place: Vec3) -> Surface {
+    let scaled = place.times(1.0 / ink.size)
+    let around = place.z.atan2(place.x)
+    let girth = std.f32.max(1.0, (std.f32.TAU * std.f32.max(part.size.x, 1.0) / ink.size).round())
+    let turn = if part.kind == 3 || part.kind >= 6 { scaled.x + scaled.z } else { around / std.f32.TAU * girth }
+    let grain = rough_noise(place.times(0.35))
+    match ink.pattern {
+        1 => {
+            let ridge = wave(turn + rough_noise(vec(0.0, scaled.y * 0.7, turn)) * 0.7)
+            Surface { share: clamp01(1.0 - ridge * 1.3) * 0.8, height: ridge }
+        }
+        2 => {
+            let line = (cell(turn) - 0.5).abs()
+            Surface { share: 1.0 - ramp(0.1, 0.17, line), height: 0.0 }
+        }
+        3 => {
+            let hair = noise(vec(turn * 3.0, scaled.y * 0.9 + turn, scaled.z * 1.2)) * 0.7 + grain * 0.3
+            Surface { share: clamp01(1.5 - hair * 2.4), height: hair }
+        }
+        4 => {
+            let blotch = rough_noise(scaled)
+            let scratch = ramp(0.72, 0.8, noise(vec(scaled.x * 0.7 + scaled.y, scaled.y * 7.0 - scaled.x * 6.0, scaled.z * 2.0)))
+            Surface { share: clamp01(ramp(0.45, 0.75, blotch) * 0.8 + scratch * 0.4), height: blotch - scratch * 0.3 }
+        }
+        5 => {
+            let blotch = rough_noise(scaled)
+            let vein = 1.0 - ramp(0.0, 0.06, (noise(scaled.times(0.8)) - 0.5).abs())
+            Surface { share: clamp01(ramp(0.5, 0.8, blotch) * 0.6 + vein * 0.5), height: blotch - vein * 0.6 }
+        }
+        6 => {
+            let across = if part.kind == 3 && part.size.y < part.size.z { scaled.z } else { scaled.y }
+            let row = cell(across)
+            let word = noise(vec(place.x / ink.size * 2.6, across.floor() * 3.1, 0.0))
+            let edge = ramp(part.size.x * 0.86, part.size.x * 0.8, place.x.abs())
+            let inked = ramp(0.3, 0.36, row) * ramp(0.72, 0.66, row) * ramp(0.3, 0.4, word) * edge
+            Surface { share: inked * 0.8, height: 0.0 }
+        }
+        7 => {
+            let bark = noise(vec(scaled.x * 2.2 + grain, scaled.y * 0.35, scaled.z * 2.2)) + wave(turn * 1.3 + grain) * 0.3
+            Surface { share: clamp01(bark * 1.6 - 0.6), height: 1.0 - bark }
+        }
+        8 => {
+            let row = (cell(scaled.y) - 0.5).abs()
+            Surface { share: ramp(0.22, 0.28, row), height: ramp(0.0, 0.4, row) }
+        }
+        9 => {
+            let row = scaled.y * 2.0
+            let side = if part.kind == 3 || part.kind >= 6 { turn } else { turn }
+            let column = side + cell(row.floor() * 0.5)
+            let joint_line = std.f32.min(std.f32.min(cell(row), 1.0 - cell(row)) * 0.5, std.f32.min(cell(column), 1.0 - cell(column)))
+            let gap = 1.0 - ramp(0.03, 0.09, joint_line)
+            let tone = noise(vec(column.floor() * 1.7, row.floor() * 1.3, 0.5))
+            Surface { share: clamp01(gap + (tone - 0.5) * 0.7), height: (1.0 - gap) * 1.5 + grain * 0.4 }
+        }
+        10 => {
+            let row = scaled.y
+            let side = turn + cell(row.floor() * 0.5)
+            let x = ((cell(side) - 0.5) * 2.7).abs()
+            let y = (cell(row) - 0.45) * 2.7
+            let lift = y - x.sqrt() * 0.62
+            Surface { share: ramp(0.62, 0.42, x * x + lift * lift), height: 0.0 }
+        }
+        11 => {
+            let row = scaled.y * 1.4
+            let column = turn * 1.4 + cell(row.floor() * 0.5)
+            let x = cell(column) - 0.5
+            let y = cell(row)
+            let edge = pair_length(x, y * 0.9)
+            Surface { share: ramp(0.35, 0.62, edge), height: 1.0 - edge }
+        }
+        12 => {
+            let best: f32 = 9.0
+            let base_x = scaled.x.floor()
+            let base_z = scaled.z.floor()
+            for step in 0..9u64 {
+                let cell_x = base_x + (step % 3).to_f32() - 1.0
+                let cell_z = base_z + (step / 3).to_f32() - 1.0
+                let jitter_x = noise(vec(cell_x * 1.7, 3.3, cell_z * 2.3))
+                let jitter_z = noise(vec(cell_x * 2.9, 8.1, cell_z * 1.3))
+                best = std.f32.min(best, pair_length(scaled.x - cell_x - jitter_x, scaled.z - cell_z - jitter_z))
+            }
+            Surface { share: ramp(0.35, 0.6, best), height: 1.0 - ramp(0.3, 0.55, best) }
+        }
+        13 => {
+            let bend = rough_noise(scaled) * 3.0
+            let vein = 1.0 - ramp(0.0, 0.16, (wave(scaled.x * 0.5 + scaled.y * 0.4 + scaled.z * 0.3 + bend) - 0.5).abs())
+            Surface { share: vein * 0.7, height: 0.0 }
+        }
+        _ => Surface { share: clamp01(grain * 0.9 - 0.3) * 0.45, height: grain }
+    }
+}

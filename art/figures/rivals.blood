@@ -1,0 +1,56 @@
+/// The crowd.
+namespace art
+
+/// Damned soul in rags with turned out pockets.
+fn debtor(mut scene: Scene, root: Joint, pose: Pose) {
+    let skin = scene.paint(skin_paint(0xa9a0c2))
+    let rags = scene.paint(Paint { color: 0x6d6290, other: 0x3d3558, pattern: .Folds, size: 9.0, relief: 0.6 })
+    let trousers = scene.paint(Paint { color: 0x4f4a66, other: 0x322d44, pattern: .Folds, size: 7.0, relief: 0.5 })
+    let lining = scene.paint(Paint { color: 0xf0e8dc, other: 0xb8aec0, relief: 0.2 })
+    let hollow = scene.paint(Paint { color: 0x1a1226 })
+    let shine = scene.paint(glow_paint(0xfff0b8))
+    let teeth = scene.paint(Paint { color: 0xe9dfc4, gloss: 0.3 })
+
+    let hip = root.go(0.0, 25.0 + pose.bob() * 2.0, 0.0).yaw(pose.swing(1.0) * 0.2)
+    for side in [-1.0f32, 1.0] {
+        scene.body(2.0)
+        let ankle = scene.leg(hip.go(side * 6.0, 0.0, 0.0), pose, side, 20.0, 4.6, trousers)
+        scene.body(1.5)
+        scene.egg(ankle.go(0.0, -2.0, 4.0), 5.0, 3.4, 8.0, skin)
+    }
+    let chest = hip.pitch(0.42).go(0.0, 23.0, 0.0)
+    scene.body(3.0)
+    scene.cone(hip.go(0.0, 1.0, 0.0), 8.0, 13.5, 11.0, rags, .{ round: 1.0, squash: 0.85, waves: 7.0, depth: 2.4, phase: pose.walk })
+    scene.egg(hip.pitch(0.3).go(0.0, 12.0, -1.0), 13.0, 15.0, 11.0, rags)
+    scene.limb(chest, vec(-9.0, -3.0, -1.0), vec(9.0, -3.0, -1.0), 7.0, 7.0, rags)
+    // Empty pockets.
+    for side in [-1.0f32, 1.0] {
+        let pocket = hip.go(side * 12.5, 1.0, 5.0)
+        scene.body(1.5)
+        scene.limb(pocket, vec(0.0, 1.0, 0.0), vec(side * 5.0, -6.0 + pose.sway(0.6) * 0.8, 2.0), 3.0, 4.6, lining)
+    }
+    // Arms hang forward and beg.
+    for side in [-1.0f32, 1.0] {
+        scene.body(1.5)
+        let hand = scene.arm(chest.go(side * 13.0, -2.0, 0.0), side, 0.85 + pose.swing(0.0 - side) * 0.3, 0.32, 0.55, 28.0, 4.2, skin)
+        scene.cone(chest.go(side * 14.0, -4.5, 1.5).roll(0.0 - side * 0.32).pitch(-0.8), 5.0, 7.2, 5.8, rags, .{ round: 1.0, waves: 5.0, depth: 1.4 })
+        scene.hand(hand, side, 6.4, skin)
+    }
+    let head = chest.go(0.0, 15.0, 5.0).pitch(-0.62).roll(0.14 + pose.sway(0.4) * 0.08)
+    scene.body(3.0)
+    scene.egg(head, 16.0, 17.0, 15.5, skin)
+    scene.egg(head.go(0.0, -9.0, 4.0), 11.0, 9.0, 10.5, skin)
+    for side in [-1.0f32, 1.0] { scene.egg(head.go(side * 15.6, -2.0, 0.0), 2.6, 4.6, 3.6, skin) }
+    scene.carve(2.0)
+    for side in [-1.0f32, 1.0] { scene.egg(head.go(side * 6.4, 0.0, 15.0), 5.2, 6.0, 5.0, hollow) }
+    scene.egg(head.go(0.0, -11.5, 14.5), 6.0, 3.6, 5.0, hollow)
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] { scene.ball(head.go(side * 6.2, -0.6, 12.0), 2.5, shine) }
+    scene.crate(head.go(-2.0, -9.6, 12.6), 1.4, 1.6, 0.8, 0.4, teeth)
+    // A few hairs.
+    scene.body(0.0)
+    for step in 0..3u64 {
+        let lean = (step.to_f32() - 1.0) * 5.0
+        scene.bent(head, vec(lean * 0.6, 15.5, -2.0), vec(lean, 22.0, -2.0), vec(lean * 2.0 + 2.0, 22.0, -5.0), 1.3, 0.7, trousers)
+    }
+}

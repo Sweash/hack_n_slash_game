@@ -1,0 +1,122 @@
+/// The four heroes, each with and without the uniform. The hat always stays.
+namespace art
+
+fn bailiff(mut scene: Scene, root: Joint, pose: Pose) { bailiff_with(mut scene, root, pose, true) }
+fn bailiff_bare(mut scene: Scene, root: Joint, pose: Pose) { bailiff_with(mut scene, root, pose, false) }
+
+/// Legs, hips and chest of a hero. Returns the joint of the chest at the height of the shoulders.
+fn hero_legs(mut scene: Scene, root: Joint, pose: Pose, trousers: u32, shoes: u32, sole: u32, bare: bool, skin: u32) {
+    let hip = root.go(0.0, 27.0 + pose.bob() * 2.0, 0.0)
+    for side in [-1.0f32, 1.0] {
+        scene.body(2.0)
+        let ankle = scene.leg(hip.go(side * 7.0, 0.0, 0.0), pose, side, 21.0, 5.2, if bare { skin } else { trousers })
+        if bare {
+            scene.body(0.0)
+            scene.limb(ankle, vec(0.0, 5.0, 0.0), vec(0.0, 0.0, 0.0), 5.0, 4.8, trousers)
+        }
+        scene.shoe(ankle, 7.4, shoes, sole)
+    }
+}
+
+fn boxers(mut scene: Scene, hip: Joint, ink: u32) {
+    scene.body(3.0)
+    scene.cone(hip.go(0.0, -1.5, 0.0), 9.0, 15.0, 12.5, ink, .{ round: 2.0, squash: 0.85, waves: 7.0, depth: 0.6 })
+}
+
+fn bailiff_with(mut scene: Scene, root: Joint, pose: Pose, dressed: bool) {
+    let skin = scene.paint(skin_paint(SKIN))
+    let navy = scene.paint(cloth_paint(0x2f4fa8))
+    let felt = scene.paint(Paint { color: 0x3558bd, other: 0x24409a, relief: 0.1, gloss: 0.08 })
+    let deep_navy = scene.paint(cloth_paint(0x1c2c66))
+    let gold = scene.paint(gold_paint())
+    let leather = scene.paint(leather_paint(0x2a1a18))
+    let hair = scene.paint(Paint { color: 0x8a4a22, other: 0x4a2310, pattern: .Fur, size: 3.0 })
+    let white = scene.paint(Paint { color: 0xfff6e6, gloss: 0.5 })
+    let cotton = scene.paint(Paint { color: 0xf3ead6, other: 0xb9a893, pattern: .Folds, size: 9.0 })
+    let hearts = scene.paint(Paint { color: 0xfaf3e6, other: 0xe0263c, pattern: .Hearts, size: 8.5, relief: 0.0 })
+    let red = scene.paint(Paint { color: 0xd8283c, gloss: 0.5 })
+    let wood = scene.paint(Paint { color: 0xa8622c, other: 0x5c2e12, pattern: .Wood, size: 4.0, gloss: 0.4 })
+    let paper = scene.paint(Paint { color: 0xf6ecd2, other: 0x4a3f55, pattern: .Writing, size: 3.4 })
+    let dark = scene.paint(Paint { color: DARK, gloss: 0.6 })
+    let band = scene.paint(Paint { color: 0x18244f, relief: 0.1 })
+    let visor = scene.paint(Paint { color: 0x241c30, gloss: 0.35 })
+
+    hero_legs(mut scene, root, pose, if dressed { deep_navy } else { cotton }, leather, dark, !dressed, skin)
+    let hip = root.go(0.0, 28.0 + pose.bob() * 2.0, 0.0).yaw(pose.swing(1.0) * 0.16)
+    let chest = hip.pitch(0.06).go(0.0, 22.0, 0.0)
+    if dressed {
+        scene.body(3.0)
+        scene.cone(hip.go(0.0, 0.0, 0.0), 11.0, 18.0, 13.0, navy, .{ round: 2.0, squash: 0.82, waves: 9.0, depth: 1.2, phase: pose.walk })
+        scene.egg(hip.go(0.0, 13.0, 0.0), 15.0, 15.0, 12.0, navy)
+        scene.limb(chest, vec(-10.0, -2.0, 0.0), vec(10.0, -2.0, 0.0), 7.5, 7.5, navy)
+        scene.body(0.0)
+        scene.cone(hip.go(0.0, 5.5, 0.0), 2.4, 15.6, 15.6, leather, .{ round: 1.0, squash: 0.82 })
+        scene.crate(hip.go(0.0, 5.5, 13.0), 4.2, 3.6, 1.4, 0.8, gold)
+        for step in 0..3u64 {
+            for side in [-1.0f32, 1.0] { scene.ball(chest.go(side * 4.6, 1.0 - step.to_f32() * 5.4, 11.6 - (step.to_f32() - 1.0).abs() * 0.6), 1.7, gold) }
+        }
+        for side in [-1.0f32, 1.0] { scene.dome(chest.go(side * 15.0, 3.0, 0.0).roll(side * 0.35), 7.6, 4.6, 7.2, gold) }
+        scene.limb(chest, vec(0.0, 4.0, 9.0), vec(0.0, -4.0, 12.6), 2.6, 1.8, red)
+        scene.cone(chest.go(0.0, 5.0, 0.0), 2.6, 9.0, 8.0, white, .{ round: 1.0 })
+    } else {
+        scene.body(3.0)
+        scene.egg(hip.go(0.0, 11.0, 0.5), 14.0, 15.0, 12.0, cotton)
+        scene.limb(chest, vec(-8.0, -2.0, 0.0), vec(8.0, -2.0, 0.0), 6.4, 6.4, cotton)
+        scene.body(2.0)
+        scene.limb(chest, vec(-11.0, 0.0, 0.0), vec(11.0, 0.0, 0.0), 6.0, 6.0, skin)
+        scene.egg(chest.go(0.0, 2.0, 5.0), 6.0, 6.0, 5.6, skin)
+        boxers(mut scene, hip, hearts)
+    }
+
+    // Right arm with the heavy stamp, left arm with the clipboard.
+    let sleeve = if dressed { navy } else { skin }
+    scene.body(1.5)
+    let right = scene.arm(chest.go(-15.5, 0.0, 0.0), -1.0, 0.35 - pose.swing(-1.0) * 0.45, 0.42, 0.9, 25.0, 5.4, sleeve)
+    let left = scene.arm(chest.go(15.5, 0.0, 0.0), 1.0, 0.55 + pose.swing(1.0) * 0.12, 0.3, 1.1, 25.0, 5.4, sleeve)
+    if dressed {
+        scene.body(0.0)
+        scene.cone(right.go(0.0, 5.0, 0.0), 2.0, 6.6, 6.6, gold, .{ round: 1.0 })
+        scene.cone(left.go(0.0, 5.0, 0.0), 2.0, 6.6, 6.6, gold, .{ round: 1.0 })
+    }
+    scene.hand(right, -1.0, 6.4, skin)
+    scene.hand(left, 1.0, 6.4, skin)
+    let stamp = right.go(0.0, -1.0, 2.0).pitch(1.45)
+    scene.body(1.5)
+    scene.limb(stamp, vec(0.0, 9.0, 0.0), vec(0.0, -9.0, 0.0), 2.6, 2.6, wood)
+    scene.ball(stamp.go(0.0, 11.0, 0.0), 4.6, wood)
+    scene.body(0.0)
+    scene.crate(stamp.go(0.0, -12.0, 0.0), 9.0, 3.6, 6.4, 1.4, wood)
+    scene.crate(stamp.go(0.0, -16.4, 0.0), 8.4, 1.8, 5.8, 0.8, red)
+    let board = left.go(1.0, 0.0, 5.0).pitch(0.6)
+    scene.body(0.0)
+    scene.crate(board.go(0.0, 5.0, 0.0), 9.0, 12.0, 1.2, 1.0, wood)
+    scene.crate(board.go(0.0, 4.0, 1.4), 7.8, 10.4, 0.8, 0.4, paper)
+    scene.crate(board.go(0.0, 16.0, 1.6), 4.0, 1.8, 1.8, 0.8, gold)
+
+    // Head: large, with a proud moustache and the cap of the office.
+    let head = chest.go(0.0, 21.0 + pose.bob() * 0.8, 1.5).pitch(-0.2).roll(pose.swing(1.0) * 0.05)
+    scene.body(3.0)
+    scene.egg(head, 16.5, 16.0, 15.5, skin)
+    scene.egg(head.go(0.0, -6.0, 3.0), 13.5, 10.0, 12.5, skin)
+    scene.egg(head.go(0.0, -2.0, 16.0), 4.2, 3.8, 4.4, skin)
+    for side in [-1.0f32, 1.0] { scene.egg(head.go(side * 16.2, -1.0, 0.0), 3.2, 4.6, 3.6, skin) }
+    scene.body(1.0)
+    scene.egg(head.go(0.0, -3.0, -4.0), 16.8, 11.0, 13.4, hair)
+    scene.body(1.5)
+    for side in [-1.0f32, 1.0] { scene.bent(head, vec(side * 1.0, -6.0, 16.0), vec(side * 8.0, -11.0, 16.5), vec(side * 14.5, -4.0, 11.0), 4.2, 1.2, hair) }
+    scene.eyes(head, 6.0, 1.6, 13.6, 3.7, white, dark)
+    scene.brows(head, 5.6, 6.6, 15.0, 1.8, 1.0, hair)
+    let cap = head.go(0.0, 11.5, -2.5).pitch(-0.3)
+    scene.body(2.0)
+    scene.cone(cap.go(0.0, 0.0, 0.0), 4.0, 16.0, 16.8, band, .{ round: 1.5 })
+    scene.cone(cap.go(0.0, 8.0, -0.5), 4.6, 17.0, 21.0, felt, .{ round: 3.0 })
+    scene.egg(cap.go(0.0, 11.0, -0.5), 20.0, 5.0, 20.0, felt)
+    scene.body(0.0)
+    scene.ring(cap.go(0.0, -2.4, 0.0), 16.4, 1.4, gold, .{})
+    scene.ring(cap.go(0.0, 13.4, -0.5), 19.4, 1.1, gold, .{})
+    scene.body(0.0)
+    scene.egg(cap.go(0.0, -2.0, 13.5).pitch(0.1), 12.5, 1.8, 9.0, visor)
+    scene.body(0.6)
+    scene.egg(cap.go(0.0, 6.4, 17.6).pitch(-0.35), 5.6, 6.4, 2.2, gold)
+    scene.egg(cap.go(0.0, 6.4, 19.6).pitch(-0.35), 2.6, 3.0, 1.4, red)
+}

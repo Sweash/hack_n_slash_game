@@ -1,0 +1,47 @@
+/// Command line entry: `bake FIGURE DIRECTION OUT [SAMPLES] [ZOOM]` writes all frames of one direction.
+/// Without arguments it prints the table of models as lines for `bake.mjs`.
+namespace art.bake
+
+fn number(list: [str], index: u64, fallback: f32) -> f32 {
+    if index >= list.len() { return fallback }
+    std.num.parse_f64(list[index]).to_f32() catch { _ => fallback }
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } { bake()? }
+}
+
+fn bake() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+    let list = std.os.args()
+    if list.len() < 3 {
+        for row in art.table() {
+            std.sys.Stdio.write_out("${row.number} ${row.name} ${row.unit} ${row.directions} ${row.frames} ${row.attack}\n")?
+        }
+        return 0
+    }
+    let wanted = number(list, 0, 0.0).to_u32()
+    let direction = number(list, 1, 0.0).to_u64()
+    let samples = number(list, 3, 3.0).to_u64()
+    let enlarge = number(list, 4, 1.0)
+    for row in art.table() {
+        if row.number != wanted { continue }
+        let first = art.pose_scene(row, 0, 0)
+        let (width, height) = art.measure(first, row.elevation)
+        let zoom = (if row.height > 0.0 { row.height / height } else { row.width / width }) / row.unit * enlarge
+        let view = art.View.new(row.elevation, zoom, samples, row.reach, row.contour)
+        let out = std.bytes.Bytes.new()
+        for frame in 0..row.frames + row.attack {
+            let picture = art.render(art.pose_scene(row, frame, direction), view)
+            out.push_u32_le(picture.width.to_u32())
+            out.push_u32_le(picture.height.to_u32())
+            out.push_u32_le((picture.anchor_x * 1000.0).to_u32())
+            out.push_u32_le((picture.anchor_y * 1000.0).to_u32())
+            out.push_bytes(picture.color)
+            out.push_bytes(picture.normal)
+        }
+        std.sys.Fs.write_atomic(list[2], out.view_of())?
+        return 0
+    }
+    std.sys.Stdio.write_out("no model with this number\n")?
+    1
+}

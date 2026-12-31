@@ -1,0 +1,37 @@
+/// All models. One row per figure number, one function per model.
+namespace art
+
+pub struct Model {
+    number: u32
+    name: str
+    build: fn(mut Scene, Joint, Pose) -> ()
+    /// Wanted size on the screen in logical pixels, a height or (if height is 0) a width.
+    height: f32 = 0.0
+    width: f32 = 0.0
+    /// Logical pixels per atlas pixel.
+    unit: f32 = 0.5
+    directions: u64 = 1
+    frames: u64 = 1
+    attack: u64 = 0
+    /// Angle of the camera above the ground, 90 looks straight down (decals).
+    elevation: f32 = 42.0
+    /// Reach of the ambient occlusion in model units, about a tenth of the height of the model.
+    reach: f32 = 11.0
+    contour: bool = true
+}
+
+pub fn table() -> Vec<Model> {
+    [
+        Model { number: 0, name: "bailiff", build: bailiff, height: 54.0, directions: 5, frames: 8 },
+        Model { number: 4, name: "bailiff in underwear", build: bailiff_bare, height: 54.0, directions: 5, frames: 8 },
+        Model { number: 10, name: "debtor", build: debtor, height: 44.0, directions: 5, frames: 8 },
+    ]
+}
+
+pub fn pose_scene(row: Model, frame: u64, direction: u64) -> Scene {
+    let scene = Scene.new()
+    let root = Joint.root().yaw(0.0 - direction.to_f32() * std.f32.PI / 4.0)
+    let build = row.build
+    build(mut scene, root, Pose.new(frame, row.frames))
+    scene
+}

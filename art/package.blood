@@ -1,0 +1,7 @@
+/// Offline renderer for the figures of OVERDUE. `art.bake.main` renders one figure to raw buffers.
+Package {
+    name: "art"
+    version: "0.1.0"
+    toolchain: "0.0.28"
+    caps: [.Fs, .Env, .Stdio]
+}
