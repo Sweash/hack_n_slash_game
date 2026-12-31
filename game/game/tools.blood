@@ -1,0 +1,257 @@
+/// The tools of the bailiff and every kind of hit.
+namespace game
+
+pub fn World.has_tool(world: World, tool: u64) -> bool { world.tools.contains(tool) }
+
+fn World.nearest_enemy(world: World, limit: f32) -> Option<u64> {
+    let best: Option<u64> = .None
+    let best_square = limit * limit
+    for index in 0..world.enemies.len() {
+        let away_x = world.enemies[index].x - world.hero_x
+        let away_y = world.enemies[index].y - world.hero_y
+        let square = away_x * away_x + away_y * away_y
+        if world.enemies[index].health > 0.0 && square < best_square {
+            best = .Some(index)
+            best_square = square
+        }
+    }
+    best
+}
+
+/// One hit of a tool: critical, burning, numbers, and the chance for an explosion on a kill.
+pub fn World.strike(mut world: World, index: u64, tool: u64) {
+    let sheet = world.sheets[tool]
+    let damage = sheet.damage * world.rng.range_f32(0.9, 1.1)
+    if world.writs[WRIT_PANIC] > 0 && world.health < world.health_full * 0.5 {
+        damage = damage * (1.0 + 0.5 * world.writs[WRIT_PANIC].to_f32())
+    }
+    let crit = world.rng.unit_f32() < sheet.crit
+    if crit { damage = damage * sheet.crit_damage }
+    if world.rng.unit_f32() < sheet.burn {
+        world.enemies[index].burn_left = 3.0
+        // Burn chance above 100% makes the fire hotter.
+        world.enemies[index].burn_power = std.f32.max(world.enemies[index].burn_power, damage * 0.4 * std.f32.max(sheet.burn, 1.0))
+    }
+    world.dealt[tool] += damage
+    world.wound(index, damage, crit)
+    if world.enemies[index].health <= 0.0 && world.writs[WRIT_CHAIN] > 0 {
+        let chance = 0.15 * world.writs[WRIT_CHAIN].to_f32()
+        if world.rng.unit_f32() < chance && world.blasts.len() < 24 {
+            let x = world.enemies[index].x
+            let y = world.enemies[index].y
+            world.blasts.push(Blast { x, y, damage: damage * 0.6 })
+        }
+    }
+}
+
+fn World.wound(mut world: World, index: u64, damage: f32, crit: bool) {
+    world.enemies[index].health -= damage
+    world.enemies[index].flash = 0.09
+    if world.figures.len() < 60 {
+        let x = world.enemies[index].x + world.rng.range_f32(-6.0, 6.0)
+        let y = world.enemies[index].y - 14.0
+        world.figures.push(Figure { x, y, value: damage, left: 0.6, crit })
+    }
+}
+
+/// Explosions of the chain letter. They use `wound`, so they never trigger another explosion.
+pub fn World.run_blasts(mut world: World) {
+    for number in 0..world.blasts.len() {
+        let blast = world.blasts[number]
+        world.marks.push(Mark { kind: MARK_BLAST, x: blast.x, y: blast.y, size: 66.0, angle: 0.0, left: 0.3, life: 0.3 })
+        for index in world.enemies_near(blast.x, blast.y, 66.0) { world.wound(index, blast.damage, false) }
+        world.sounds.push(SOUND_KILL)
+    }
+    world.blasts.clear()
+}
+
+pub fn World.use_tools(mut world: World) {
+    world.orbit += STEP_SECONDS * 2.6
+    for index in 0..world.tools.len() {
+        let tool = world.tools[index]
+        world.cooldowns[tool] -= STEP_SECONDS
+        if world.cooldowns[tool] > 0.0 { continue }
+        world.cooldowns[tool] = std.f32.max(world.cooldowns[tool] + world.sheets[tool].cooldown, 0.0)
+        world.cast(tool)
+        let multi = world.sheets[tool].multi
+        let repeats = multi.to_u64()
+        if world.rng.unit_f32() < std.f32.fract(multi) { repeats += 1 }
+        for repeat in 0..std.num.min(repeats, 8) {
+            world.pending.push(Pending { tool, left: 0.09 * (repeat.to_f32() + 1.0) })
+        }
+    }
+    let ready: Vec<u64> = []
+    for entry in mut world.pending {
+        entry.left -= STEP_SECONDS
+        if entry.left <= 0.0 { ready.push(entry.tool) }
+    }
+    world.pending.retain { entry => entry.left > 0.0 }
+    for tool in ready { world.cast(tool) }
+}
+
+pub fn World.cast(mut world: World, tool: u64) {
+    match tool {
+        0 => world.swing_gavel()
+        1 => world.send_letters()
+        2 => world.call_lightning()
+        3 => world.circle_coins()
+        4 => world.light_files()
+        _ => world.ring_bell()
+    }
+}
+
+fn World.swing_gavel(mut world: World) {
+    let sheet = world.sheets[TOOL_GAVEL]
+    let radius = TOOLS[TOOL_GAVEL].radius * sheet.area
+    let .Some(target) = world.nearest_enemy(radius + 60.0) else {
+        world.cooldowns[TOOL_GAVEL] = 0.05
+        return
+    }
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    let angle = std.f32.atan2(world.enemies[target].y - hero_y, world.enemies[target].x - hero_x)
+    let half = std.f32.min(1.1 + 0.5 * (sheet.count.to_f32() - 1.0), std.f32.PI)
+    for index in world.enemies_near(hero_x, hero_y, radius) {
+        let toward = std.f32.atan2(world.enemies[index].y - hero_y, world.enemies[index].x - hero_x)
+        let turn = std.f32.abs(std.f32.rem_euclid(toward - angle + std.f32.PI, std.f32.TAU) - std.f32.PI)
+        if turn > half { continue }
+        world.enemies[index].push_x += std.f32.cos(toward) * 90.0
+        world.enemies[index].push_y += std.f32.sin(toward) * 90.0
+        world.strike(index, TOOL_GAVEL)
+    }
+    world.marks.push(Mark { kind: MARK_SWING, x: half, y: 0.0, size: radius, angle, left: 0.16, life: 0.16 })
+    world.sounds.push(SOUND_HIT)
+}
+
+fn World.send_letters(mut world: World) {
+    let sheet = world.sheets[TOOL_LETTER]
+    let .Some(target) = world.nearest_enemy(480.0) else {
+        world.cooldowns[TOOL_LETTER] = 0.05
+        return
+    }
+    let angle = std.f32.atan2(world.enemies[target].y - world.hero_y, world.enemies[target].x - world.hero_x)
+    let count = std.num.min(sheet.count, 24)
+    for index in 0..count {
+        let direction = angle + (index.to_f32() - (count.to_f32() - 1.0) * 0.5) * 0.17
+        world.letters.push(Letter {
+            x: world.hero_x, y: world.hero_y,
+            speed_x: std.f32.cos(direction) * 380.0, speed_y: std.f32.sin(direction) * 380.0,
+            left: 1.3, pierce: 3, last: 0,
+        })
+    }
+}
+
+pub fn World.move_letters(mut world: World) {
+    let radius = TOOLS[TOOL_LETTER].radius * world.sheets[TOOL_LETTER].area
+    for number in 0..world.letters.len() {
+        let letter = world.letters[number]
+        letter.x += letter.speed_x * STEP_SECONDS
+        letter.y += letter.speed_y * STEP_SECONDS
+        letter.left -= STEP_SECONDS
+        for index in world.enemies_near(letter.x, letter.y, radius) {
+            let serial = world.enemies[index].serial
+            if letter.pierce <= 0 || serial == letter.last { continue }
+            letter.last = serial
+            letter.pierce -= 1
+            world.strike(index, TOOL_LETTER)
+        }
+        if letter.pierce <= 0 { letter.left = 0.0 }
+        world.letters[number] = letter
+    }
+    world.letters.retain { letter => letter.left > 0.0 }
+}
+
+fn World.call_lightning(mut world: World) {
+    let sheet = world.sheets[TOOL_NOTICE]
+    let visible: Vec<u64> = []
+    for index in 0..world.enemies.len() {
+        let enemy = world.enemies[index]
+        if enemy.health > 0.0 && std.f32.abs(enemy.x - world.hero_x) < 330.0 && std.f32.abs(enemy.y - world.hero_y) < 230.0 { visible.push(index) }
+    }
+    if visible.len() == 0 { return }
+    let radius = TOOLS[TOOL_NOTICE].radius * sheet.area
+    for _ in 0..std.num.min(sheet.count, 24) {
+        let target = visible[world.rng.below(visible.len())]
+        let x = world.enemies[target].x
+        let y = world.enemies[target].y
+        world.marks.push(Mark { kind: MARK_ZAP, x, y, size: radius, angle: world.rng.range_f32(-20.0, 20.0), left: 0.2, life: 0.2 })
+        for index in world.enemies_near(x, y, radius) { world.strike(index, TOOL_NOTICE) }
+    }
+    world.sounds.push(SOUND_ZAP)
+}
+
+pub fn World.coin_place(world: World, index: u64) -> (f32, f32) {
+    let sheet = world.sheets[TOOL_CHANGE]
+    let angle = world.orbit + index.to_f32() * std.f32.TAU / sheet.count.to_f32()
+    let radius = TOOLS[TOOL_CHANGE].radius * sheet.area
+    (world.hero_x + std.f32.cos(angle) * radius, world.hero_y + std.f32.sin(angle) * radius)
+}
+
+fn World.circle_coins(mut world: World) {
+    let sheet = world.sheets[TOOL_CHANGE]
+    for coin in 0..sheet.count {
+        let (x, y) = world.coin_place(coin)
+        for index in world.enemies_near(x, y, 19.0 * sheet.area) { world.strike(index, TOOL_CHANGE) }
+    }
+}
+
+fn World.light_files(mut world: World) {
+    let sheet = world.sheets[TOOL_PAPER]
+    for _ in 0..std.num.min(sheet.count, 12) {
+        if world.fires.len() >= 30 { return }
+        let x = world.hero_x + world.rng.range_f32(-150.0, 150.0)
+        let y = world.hero_y + world.rng.range_f32(-110.0, 110.0)
+        if world.enemies.len() > 0 && world.rng.unit_f32() < 0.8 {
+            let target = world.rng.below(world.enemies.len())
+            let enemy = world.enemies[target]
+            if std.f32.hypot(enemy.x - world.hero_x, enemy.y - world.hero_y) < 260.0 {
+                x = enemy.x
+                y = enemy.y
+            }
+        }
+        world.fires.push(Fire { x, y, radius: TOOLS[TOOL_PAPER].radius * sheet.area, left: 3.6, tick: 0.0 })
+    }
+}
+
+pub fn World.burn_fires(mut world: World) {
+    for number in 0..world.fires.len() {
+        let fire = world.fires[number]
+        fire.left -= STEP_SECONDS
+        fire.tick -= STEP_SECONDS
+        if fire.tick <= 0.0 {
+            fire.tick = 0.4
+            for index in world.enemies_near(fire.x, fire.y, fire.radius) { world.strike(index, TOOL_PAPER) }
+        }
+        world.fires[number] = fire
+    }
+    world.fires.retain { fire => fire.left > 0.0 }
+}
+
+fn World.ring_bell(mut world: World) {
+    let sheet = world.sheets[TOOL_BELL]
+    let radius = TOOLS[TOOL_BELL].radius * sheet.area
+    // Extra bells strike as additional waves with the same reach.
+    for _ in 0..std.num.min(sheet.count, 8) {
+        for index in world.enemies_near(world.hero_x, world.hero_y, radius) {
+            let away_x = world.enemies[index].x - world.hero_x
+            let away_y = world.enemies[index].y - world.hero_y
+            let distance = std.f32.max(std.f32.hypot(away_x, away_y), 1.0)
+            let push: f32 = if world.enemies[index].kind >= KIND_BOSS { 20.0 } else { 170.0 }
+            world.enemies[index].push_x = away_x / distance * push
+            world.enemies[index].push_y = away_y / distance * push
+            world.strike(index, TOOL_BELL)
+        }
+    }
+    world.marks.push(Mark { kind: MARK_BELL, x: world.hero_x, y: world.hero_y, size: radius, angle: 0.0, left: 0.45, life: 0.45 })
+    world.sounds.push(SOUND_BELL)
+}
+
+pub fn World.age_marks(mut world: World) {
+    for mark in mut world.marks { mark.left -= STEP_SECONDS }
+    world.marks.retain { mark => mark.left > 0.0 }
+    for figure in mut world.figures {
+        figure.left -= STEP_SECONDS
+        figure.y -= 26.0 * STEP_SECONDS
+    }
+    world.figures.retain { figure => figure.left > 0.0 }
+}

@@ -1,4 +1,4 @@
-// Baut dist/index.html: eine einzige Datei mit Wasm und Host, startet per Doppelklick.
+// Builds dist/index.html: one file with Wasm and host, starts with a double click.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -15,12 +15,13 @@ const wasm = readFileSync(wasmPath)
 const inline = (source) => source.replace(/^import .*\n/gm, '').replace(/^export /gm, '')
 const script = [
   inline(read('web/bridge.js')),
+  inline(read('web/sprites.js')),
   inline(read('web/host.js')),
   `const wasmText = '${wasm.toString('base64')}'`,
   'start(Uint8Array.from(atob(wasmText), (char) => char.charCodeAt(0)))',
 ].join('\n')
 
-// Ersetzung als Funktion, damit `$` im Code nicht als Muster gelesen wird.
+// Replacement as a function so that `$` in the code is not read as a pattern.
 const page = read('web/index.html').replace('<!-- SCRIPT -->', () => `<script type="module">\n${script}\n</script>`)
 writeFileSync(join(root, 'dist', 'index.html'), page)
 console.log(`dist/index.html ${(page.length / 1024).toFixed(0)} KB, Wasm ${(wasm.length / 1024).toFixed(0)} KB`)

@@ -1,4 +1,4 @@
-/// Schnittstelle zum Browser. Der Zustand liegt in einer `std.hot` Box, JavaScript kennt nur die Nummer.
+/// Interface to the browser. The state lives in a `std.hot` box, JavaScript only knows its number.
 namespace game.wasm
 
 @export("game_new") pub fn game_new(seed: u64) -> u64 {
@@ -10,8 +10,8 @@ namespace game.wasm
     std.hot.with_box_mut<game.World, ()>(handle) { mut world => world.step(input) }
 }
 
-/// Schreibt die Zeichenliste und liefert die Anzahl der Zahlen. Passt sie nicht in `out`, kommt nur
-/// die benötigte Länge zurück und der Host ruft mit größerem Puffer erneut auf.
+/// Writes the drawing list and returns the amount of numbers. If it does not fit into `out`, only
+/// the needed length is returned and the host calls again with a larger buffer.
 @export("game_draw") pub fn game_draw(handle: u64, mut out: [f32]) -> u32 {
     std.hot.with_box_mut<game.World, u32>(handle) { mut world =>
         world.draw()
@@ -23,7 +23,7 @@ namespace game.wasm
     }
 }
 
-/// Texte zur letzten Zeichenliste, UTF-8, je Zeile ein Eintrag. Rückgabe wie `game_draw`.
+/// Texts of the last drawing list, UTF-8, one entry per line. Returns like `game_draw`.
 @export("game_texts") pub fn game_texts(handle: u64, mut out: [u8]) -> u32 {
     std.hot.with_box<game.World, u32>(handle) { world =>
         let count = world.drawing.texts.len()
@@ -34,7 +34,7 @@ namespace game.wasm
     }
 }
 
-/// Klänge des letzten Zeitschritts, höchstens `out.len()` Stück.
+/// Sounds of the last time step, at most `out.len()`.
 @export("game_sounds") pub fn game_sounds(handle: u64, mut out: [u32]) -> u32 {
     std.hot.with_box<game.World, u32>(handle) { world =>
         let count = std.num.min(world.sounds.len(), out.len())
@@ -43,7 +43,7 @@ namespace game.wasm
     }
 }
 
-/// Spielstand als JSON, aber nur, wenn es etwas zu speichern gibt, sonst 0. Rückgabe wie `game_draw`.
+/// Progress as JSON, but only when there is something to store, otherwise 0. Returns like `game_draw`.
 @export("game_progress") pub fn game_progress(handle: u64, mut out: [u8]) -> u32 {
     std.hot.with_box_mut<game.World, u32>(handle) { mut world =>
         if !world.save_pending { return 0 }
@@ -60,5 +60,24 @@ namespace game.wasm
 @export("game_restore") pub fn game_restore(handle: u64, saved: [u8]) {
     let text = std.text.from_utf8_slice(saved) catch { std.Malformed { .. } => return }
     let progress = game.Progress.parse(text)
-    std.hot.with_box_mut<game.World, ()>(handle) { mut world => world.progress = progress }
+    std.hot.with_box_mut<game.World, ()>(handle) { mut world =>
+        world.progress = progress.clone()
+        world.pawned = world.progress.pawned
+    }
+}
+
+/// Values for tools/balance.mjs: phase, seconds, level, living enemies, largest crowd, kills, health share.
+@export("game_stat") pub fn game_stat(handle: u64, index: u32) -> f32 {
+    std.hot.with_box<game.World, f32>(handle) { world =>
+        match index {
+            0 => match world.phase { .Title => 0.0, .Playing => 1.0, .Forms => 2.0, .Writs => 3.0, .Paused => 4.0, .Over => 5.0, .Won => 6.0 }
+            1 => world.seconds
+            2 => world.level.to_f32()
+            3 => world.enemies.len().to_f32()
+            4 => world.most_enemies.to_f32()
+            5 => world.kills.to_f32()
+            6 => world.health / world.health_full
+            _ => 0.0
+        }
+    }
 }

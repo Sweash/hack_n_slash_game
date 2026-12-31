@@ -55,4 +55,4 @@ Pixel figures drawn for this game, paper forms and red rubber stamps on a dark v
 
 ## Next milestones
 
-Equipment with sockets, more tools and characters, more maps, saved builds, gamepad.
+Equipment with sockets, adjustable rules for auto sign, more tools and characters, more maps, saved builds, gamepad.

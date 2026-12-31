@@ -1,4 +1,4 @@
-/// Spiel in Blood. `game` ist die reine Simulation, `game.wasm` die Schnittstelle zum Browser.
+/// OVERDUE. `game` is the pure simulation, `game.wasm` the interface to the browser.
 Package {
     name: "game"
     version: "0.1.0"

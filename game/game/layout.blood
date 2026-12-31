@@ -1,0 +1,40 @@
+/// Places of buttons and forms, shared by input and drawing.
+namespace game
+
+@derive(Copy) pub struct Area { pub x: f32, pub y: f32, pub width: f32, pub height: f32 }
+
+pub fn Area.holds(area: Area, x: f32, y: f32) -> bool {
+    std.f32.abs(x - area.x) <= area.width * 0.5 && std.f32.abs(y - area.y) <= area.height * 0.5
+}
+
+/// Fresh forms, centered for any number of them.
+pub fn offer_area(index: u64, count: u64) -> Area {
+    let shift = index.to_f32() - (count.to_f32() - 1.0) * 0.5
+    Area { x: VIEW_WIDTH * 0.5 + shift * 218.0, y: 196.0, width: 204.0, height: 176.0 }
+}
+
+/// Buttons Shelve, Twice and Shred below a form.
+pub fn action_area(index: u64, count: u64, action: u64) -> Area {
+    let form = offer_area(index, count)
+    Area { x: form.x + (action.to_f32() - 1.0) * 68.0, y: 302.0, width: 64.0, height: 26.0 }
+}
+
+pub fn shelf_area(index: u64) -> Area {
+    Area { x: 104.0 + index.to_f32() * 188.0, y: 412.0, width: 178.0, height: 116.0 }
+}
+
+pub const REDRAW_AREA: Area = Area { x: 380.0, y: 507.0, width: 190.0, height: 34.0 }
+pub const SKIP_AREA: Area = Area { x: 580.0, y: 507.0, width: 190.0, height: 34.0 }
+
+pub fn writ_area(index: u64) -> Area {
+    Area { x: VIEW_WIDTH * 0.5 + (index.to_f32() - 1.0) * 250.0, y: 270.0, width: 230.0, height: 180.0 }
+}
+
+pub fn office_area(index: u64) -> Area {
+    let column = (index % 3).to_f32()
+    let row = (index / 3).to_f32()
+    Area { x: 220.0 + column * 260.0, y: 322.0 + row * 66.0, width: 248.0, height: 56.0 }
+}
+
+pub const START_AREA: Area = Area { x: 480.0, y: 232.0, width: 260.0, height: 46.0 }
+pub const PAWN_AREA: Area = Area { x: 480.0, y: 456.0, width: 508.0, height: 34.0 }

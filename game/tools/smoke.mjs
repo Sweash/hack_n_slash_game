@@ -1,5 +1,5 @@
-// Spielt das gebaute Wasm ohne Browser durch und bricht bei Trap, NaN oder kaputter Zeichenliste ab.
-// Aufruf: node tools/smoke.mjs [Zeitschritte] [Seeds]
+// Plays the built Wasm without a browser and stops at a trap, NaN or a broken drawing list.
+// Usage: node tools/smoke.mjs [steps] [seeds]
 import { readFileSync } from 'node:fs'
 import { performance } from 'node:perf_hooks'
 import { loadGame, STRIDE, KEYS } from '../web/bridge.js'
@@ -25,12 +25,12 @@ for (let seed = 1; seed <= seeds; seed += 1) {
     progress = game.progress() || progress
     if (step > 60) slowest = Math.max(slowest, performance.now() - before)
     mostShapes = Math.max(mostShapes, shapes.length / STRIDE)
-    if (shapes.length % STRIDE !== 0) throw new Error(`Zeichenliste unvollständig in Schritt ${step}`)
-    if (!shapes.every(Number.isFinite)) throw new Error(`NaN oder Infinity in Schritt ${step}`)
+    if (shapes.length % STRIDE !== 0) throw new Error(`drawing list incomplete in step ${step}`)
+    if (!shapes.every(Number.isFinite)) throw new Error(`NaN or Infinity in step ${step}`)
     const textShapes = shapes.filter((value, index) => index % STRIDE === 0 && value === 2).length
-    if (texts.length - 1 !== textShapes) throw new Error(`Texte passen nicht zur Zeichenliste in Schritt ${step}`)
+    if (texts.length - 1 !== textShapes) throw new Error(`texts do not match the drawing list in step ${step}`)
   }
-  console.log(`Seed ${seed}: ${steps} Schritte ok, max ${mostShapes} Formen, ${soundCount} Klänge, langsamster Schritt ${slowest.toFixed(2)} ms, Spielstand ${progress || 'keiner'}`)
+  console.log(`Seed ${seed}: ${steps} steps ok, at most ${mostShapes} shapes, ${soundCount} sounds, slowest step ${slowest.toFixed(2)} ms, progress ${progress || 'none'}`)
   if (progress) {
     JSON.parse(progress)
     game.restore(progress)
