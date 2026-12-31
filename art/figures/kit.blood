@@ -1,0 +1,30 @@
+/// Parts that several figures share.
+namespace art
+
+pub const SKIN: u32 = 0xf2b98a
+pub const DARK: u32 = 0x1d1420
+pub const GOLD: u32 = 0xf2b233
+
+pub fn skin_paint(color: u32) -> Paint { Paint { color: color, relief: 0.12, gloss: 0.18 } }
+pub fn cloth_paint(color: u32) -> Paint { Paint { color: color, pattern: .Folds, size: 11.0, relief: 0.35, gloss: 0.06 } }
+pub fn gold_paint() -> Paint { Paint { color: GOLD, other: 0xa35a12, relief: 0.15, gloss: 0.75, metal: 0.8 } }
+pub fn iron_paint(color: u32) -> Paint { Paint { color: color, pattern: .Iron, size: 9.0, relief: 0.3, gloss: 0.5, metal: 0.55 } }
+pub fn leather_paint(color: u32) -> Paint { Paint { color: color, relief: 0.2, gloss: 0.4 } }
+pub fn glow_paint(color: u32) -> Paint { Paint { color: color, other: color, glow: 1.0 } }
+
+/// Two eyes with pupils on the front of a head. `lid` closes them from above (0 open, 1 closed).
+pub fn Scene.eyes(mut scene: Scene, head: Joint, spread: f32, high: f32, deep: f32, size: f32, white: u32, pupil: u32) {
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.egg(head.go(side * spread, high, deep), size, size * 1.2, size * 0.6, white)
+        scene.egg(head.go(side * spread * 0.94, high - size * 0.1, deep + size * 0.45), size * 0.55, size * 0.75, size * 0.35, pupil)
+    }
+}
+
+/// Brows. `angry` lowers the inner ends.
+pub fn Scene.brows(mut scene: Scene, head: Joint, spread: f32, high: f32, deep: f32, size: f32, angry: f32, ink: u32) {
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] {
+        scene.limb(head, vec(side * spread * 0.35, high - angry, deep), vec(side * spread * 1.6, high + angry, deep - size * 0.6), size, size * 0.7, ink)
+    }
+}

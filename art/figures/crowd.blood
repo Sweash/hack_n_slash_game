@@ -1,0 +1,499 @@
+/// The crowd besides the common debtor.
+namespace art
+
+/// Runaway: a small red imp with a sack that is larger than he is.
+fn runaway(mut scene: Scene, root: Joint, pose: Pose) {
+    let skin = scene.paint(Paint { color: 0xf04a34, other: 0xa32018, relief: 0.15, gloss: 0.35 })
+    let pale = scene.paint(Paint { color: 0xffa070, gloss: 0.2 })
+    let horn = scene.paint(Paint { color: 0xffe2a8, other: 0xb98a50, pattern: .Bands, size: 3.5, gloss: 0.4 })
+    let shine = scene.paint(glow_paint(0xffe640))
+    let dark = scene.paint(Paint { color: 0x2a0a10, gloss: 0.5 })
+    let teeth = scene.paint(Paint { color: 0xfffaea, gloss: 0.4 })
+    let sack = scene.paint(Paint { color: 0xd8ac6a, other: 0x8a6030, pattern: .Folds, size: 10.0, relief: 0.6 })
+    let patch = scene.paint(Paint { color: 0x5a7ac0, other: 0x34508c, pattern: .Bands, size: 3.0, relief: 0.2 })
+    let gold = scene.paint(gold_paint())
+    let shorts = scene.paint(Paint { color: 0x4a2a4e, other: 0x2b1630, pattern: .Folds, size: 7.0 })
+
+    let hip = root.go(0.0, 22.0 + pose.bob() * 4.0, 0.0)
+    for side in [-1.0f32, 1.0] {
+        scene.body(2.0)
+        let ankle = scene.leg(hip.go(side * 6.0, 0.0, 0.0), pose, side, 18.0, 4.0, skin)
+        scene.egg(ankle.go(0.0, -1.0, 5.0), 5.0, 3.4, 9.0, skin)
+    }
+    let body = hip.pitch(0.45)
+    scene.body(3.0)
+    scene.egg(body.go(0.0, 9.0, 0.0), 12.0, 13.0, 10.5, skin)
+    scene.egg(body.go(0.0, 8.0, 5.0), 8.5, 9.0, 7.0, pale)
+    scene.body(1.0)
+    scene.cone(body.go(0.0, 0.0, 0.0), 6.0, 12.0, 12.4, shorts, .{ round: 2.0, waves: 6.0, depth: 1.0 })
+    scene.body(1.5)
+    scene.bent(hip, vec(0.0, 0.0, -9.0), vec(0.0, -8.0, -28.0), vec(pose.sway(0.4) * 9.0, 10.0, -34.0), 2.8, 1.4, skin)
+    scene.cone(hip.go(pose.sway(0.4) * 9.4, 14.0, -34.6), 5.0, 5.0, 0.6, skin, .{ round: 0.5, squash: 0.5 })
+    // The loot.
+    let loot = body.go(6.0, 30.0 + pose.bob() * 1.6, -20.0).roll(0.25 + pose.sway(0.8) * 0.08)
+    scene.body(4.0)
+    scene.egg(loot, 19.0, 18.0, 17.0, sack)
+    scene.egg(loot.go(2.0, -7.0, 0.0), 20.5, 13.0, 17.5, sack)
+    scene.cone(loot.go(-6.0, 19.0, 5.0).roll(-0.4).pitch(0.4), 6.0, 6.0, 9.0, sack, .{ round: 1.0, waves: 7.0, depth: 1.0 })
+    scene.body(0.0)
+    scene.ring(loot.go(-5.4, 16.4, 4.4).roll(-0.4).pitch(0.4), 6.6, 1.7, shorts, .{})
+    scene.crate(loot.go(11.0, 3.0, 12.4).yaw(0.7).pitch(-0.2), 6.0, 6.0, 2.4, 1.0, patch)
+    for step in 0..4u64 {
+        let turn = step.to_f32() * 1.6
+        scene.cone(loot.go(-9.0 + turn.sin() * 5.0, 24.0 + step.to_f32() * 0.8, 8.0 + turn.cos() * 4.0).pitch(0.6 + turn * 0.3).roll(turn), 0.9, 4.0, 4.0, gold, .{ round: 0.5 })
+    }
+    // One arm holds the sack, the other rows through the air.
+    scene.body(1.5)
+    let holding = body.go(11.0, 17.0, 0.0)
+    scene.limb(holding, vec(0.0, 0.0, 0.0), vec(9.0, 4.0, 4.0), 4.0, 3.4, skin)
+    scene.limb(holding, vec(9.0, 4.0, 4.0), vec(1.0, 16.0, -1.0), 3.4, 3.4, skin)
+    scene.hand(holding.go(0.0, 18.0, -1.0), 1.0, 5.0, skin)
+    let free = scene.arm(body.go(-11.0, 16.0, 0.0), -1.0, 0.9 - pose.swing(-1.0) * 0.9, 0.5, 0.9, 22.0, 3.5, skin)
+    scene.hand(free, -1.0, 5.2, skin)
+    // Wide head with a mean grin.
+    let head = body.go(0.0, 29.0, 7.0).pitch(-0.72).roll(pose.swing(1.0) * 0.08)
+    scene.body(3.0)
+    scene.egg(head, 19.5, 15.5, 15.0, skin)
+    scene.egg(head.go(0.0, -6.0, 3.0), 15.0, 9.0, 12.0, skin)
+    scene.egg(head.go(0.0, -1.0, 15.0), 3.0, 2.6, 4.6, skin)
+    scene.carve(1.0)
+    scene.egg(head.go(0.0, -8.4, 14.0), 10.0, 3.4, 5.0, dark)
+    for side in [-1.0f32, 1.0] {
+        scene.body(1.5)
+        scene.bent(head, vec(side * 15.0, 1.0, -2.0), vec(side * 24.0, 5.0, -3.0), vec(side * 32.0, 13.0, -7.0), 5.4, 0.8, skin)
+        scene.body(1.0)
+        scene.bent(head, vec(side * 9.0, 10.0, 2.0), vec(side * 14.0, 17.0, 3.0), vec(side * 10.0, 27.0, 5.0), 4.2, 0.7, horn)
+        scene.body(0.0)
+        scene.egg(head.go(side * 7.4, 3.6, 12.2), 4.6, 4.2, 3.2, dark)
+        scene.egg(head.go(side * 7.2, 3.4, 13.4), 3.7, 3.4, 2.8, shine)
+        scene.egg(head.go(side * 6.8, 3.0, 15.8), 1.2, 2.4, 0.9, dark)
+        scene.limb(head, vec(side * 3.0, 5.4, 15.4), vec(side * 12.0, 10.0, 11.0), 1.9, 1.5, skin)
+    }
+    scene.body(0.0)
+    for step in 0..5u64 {
+        let side = (step.to_f32() - 2.0) * 3.4
+        scene.limb(head, vec(side, -5.6, 14.6 - side.abs() * 0.25), vec(side, -9.6, 14.6 - side.abs() * 0.25), 1.7, 0.4, teeth)
+    }
+}
+
+/// Walking safe: an iron box with a face on short legs.
+fn safe(mut scene: Scene, root: Joint, pose: Pose) {
+    let iron = scene.paint(iron_paint(0x7f9cc6))
+    let deep = scene.paint(iron_paint(0x4c6390))
+    let gold = scene.paint(gold_paint())
+    let dark = scene.paint(Paint { color: 0x120e1c })
+    let shine = scene.paint(glow_paint(0xff7a28))
+    let boot = scene.paint(leather_paint(0x3a2a34))
+    let bill = scene.paint(Paint { color: 0x74c47c, other: 0x2e6b40, pattern: .Writing, size: 4.0 })
+    let hip = root.go(0.0, 18.0 + pose.bob() * 2.0, 0.0)
+    for side in [-1.0f32, 1.0] {
+        scene.body(2.0)
+        let ankle = scene.leg(hip.go(side * 13.0, 0.0, 0.0), pose, side, 14.0, 6.0, deep)
+        scene.shoe(ankle, 9.4, boot, dark)
+    }
+    let body = hip.roll(pose.swing(1.0) * 0.09).pitch(-0.1).go(0.0, 34.0, 0.0)
+    scene.body(0.0)
+    scene.crate(body, 30.0, 32.0, 24.0, 5.0, deep)
+    scene.crate(body.go(0.0, 0.0, 3.0), 26.5, 28.5, 24.0, 3.0, iron)
+    // Bands of steel around the edges and rivets.
+    for side in [-1.0f32, 1.0] {
+        scene.crate(body.go(0.0, side * 26.0, 0.0), 31.0, 4.0, 25.0, 2.0, deep)
+        scene.crate(body.go(side * 31.0, 0.0, -2.0), 2.6, 15.0, 13.0, 2.0, iron)
+        for high in [-1.0f32, 1.0] {
+            scene.ball(body.go(side * 25.0, high * 26.0, 25.0), 2.4, gold)
+            scene.ball(body.go(side * 31.0, high * 26.0, 16.0), 2.2, gold)
+            scene.ball(body.go(side * 31.0, high * 26.0, -16.0), 2.2, gold)
+            scene.ball(body.go(side * 25.0, high * 26.0, -25.0), 2.2, gold)
+        }
+    }
+    // Hinges and back plate.
+    scene.crate(body.go(0.0, 0.0, -24.0), 19.0, 16.0, 2.4, 2.0, iron)
+    // Face: burning slits, a dial as nose, a slot full of money.
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.crate(body.go(side * 13.0, 11.0, 26.6).roll(side * -0.28), 8.6, 5.2, 1.6, 1.4, dark)
+        scene.crate(body.go(side * 12.4, 10.4, 27.8).roll(side * -0.28), 6.0, 2.8, 1.4, 1.2, shine)
+        scene.crate(body.go(side * 13.0, 17.4, 27.6).roll(side * -0.3), 9.6, 2.0, 2.6, 1.0, deep)
+    }
+    let dial = body.go(0.0, 0.0, 27.0).pitch(1.57)
+    scene.body(0.0)
+    scene.cone(dial, 2.0, 7.4, 7.4, gold, .{ round: 1.0 })
+    scene.cone(dial.go(0.0, 2.6, 0.0), 2.0, 4.0, 3.4, deep, .{ round: 1.0 })
+    for step in 0..3u64 {
+        let turn = step.to_f32() * std.f32.TAU / 3.0 + pose.walk / 3.0
+        scene.limb(dial.go(0.0, 3.0, 0.0), vec(0.0, 0.0, 0.0), vec(turn.sin() * 8.6, 0.0, turn.cos() * 8.6), 1.3, 1.6, gold)
+    }
+    scene.body(0.0)
+    scene.crate(body.go(0.0, -15.6, 26.6), 17.0, 5.0, 1.4, 1.6, dark)
+    for step in 0..5u64 { scene.crate(body.go((step.to_f32() - 2.0) * 6.6, -13.2, 27.6), 2.6, 2.8, 1.2, 0.8, iron) }
+    scene.sheet(body.go(3.0, -20.5, 31.0).pitch(-0.35).roll(0.15), 7.6, 5.6, 0.8, bill, .{ round: 0.6, waves: 1.0 })
+    // Short arms with fists.
+    scene.body(1.5)
+    for side in [-1.0f32, 1.0] {
+        let hand = scene.arm(body.go(side * 32.0, -2.0, 0.0), side, 0.35 + pose.swing(0.0 - side) * 0.6, 0.5, 0.8, 24.0, 4.6, deep)
+        scene.hand(hand, side, 7.6, iron)
+        scene.body(1.5)
+    }
+}
+
+/// Lawyer: long robe, white wig, a scroll without end.
+fn lawyer(mut scene: Scene, root: Joint, pose: Pose) {
+    let robe = scene.paint(Paint { color: 0x5d3f78, other: 0x33204a, pattern: .Folds, size: 11.0, relief: 0.6, gloss: 0.15 })
+    let sash = scene.paint(Paint { color: 0xc42a3e, other: 0x7d1424, pattern: .Folds, size: 6.0 })
+    let wig = scene.paint(Paint { color: 0xf7f0e4, other: 0xb4a8bc, relief: 0.2 })
+    let skin = scene.paint(skin_paint(0xc6cfa0))
+    let white = scene.paint(Paint { color: 0xfdf6e8, other: 0xb8acbc, pattern: .Folds, size: 4.0 })
+    let paper = scene.paint(Paint { color: 0xf5e6bf, other: 0x503a44, pattern: .Writing, size: 4.2 })
+    let dark = scene.paint(Paint { color: DARK, gloss: 0.5 })
+    let shine = scene.paint(glow_paint(0xd8ff70))
+    let wood = scene.paint(Paint { color: 0x8a4c24, gloss: 0.5 })
+    let glide = root.go(0.0, 4.0 + pose.bob() * 2.0, 0.0).roll(pose.swing(1.0) * 0.06)
+    for side in [-1.0f32, 1.0] {
+        scene.body(1.0)
+        scene.egg(root.go(side * 7.0, 3.6 + pose.lift(side) * 3.0, 6.0 + pose.swing(side) * 11.0), 5.6, 3.8, 10.0, dark)
+    }
+    scene.body(4.0)
+    scene.cone(glide.go(0.0, 26.0, 0.0), 25.0, 22.0, 11.0, robe, .{ round: 2.0, squash: 0.9, waves: 8.0, depth: 4.0, phase: pose.walk })
+    scene.limb(glide, vec(-11.0, 50.0, 0.0), vec(11.0, 50.0, 0.0), 8.0, 8.0, robe)
+    scene.body(0.0)
+    scene.cone(glide.go(0.0, 34.0, 0.0), 3.0, 14.4, 13.6, sash, .{ round: 1.0, squash: 0.9 })
+    scene.sheet(glide.go(-8.0, 22.0, 15.6).pitch(-0.2), 3.0, 11.0, 0.9, sash, .{ round: 0.6, waves: 1.0, phase: pose.walk })
+    scene.body(1.0)
+    for side in [-1.0f32, 1.0] { scene.sheet(glide.go(side * 3.0, 47.0, 11.5).pitch(-0.25).roll(side * -0.2), 2.8, 8.0, 1.0, white, .{ round: 0.6 }) }
+    // Wide sleeves, both hands show the scroll.
+    for side in [-1.0f32, 1.0] {
+        let wave = pose.sway(side) * 2.0
+        scene.body(1.0)
+        scene.limb(glide, vec(side * 13.0, 49.0, 0.0), vec(side * 23.0, 38.0, 8.0 + wave), 6.4, 8.0, robe)
+        scene.limb(glide, vec(side * 23.0, 38.0, 8.0 + wave), vec(side * 19.0, 41.0, 20.0 + wave), 8.0, 8.8, robe)
+        scene.hand(glide.go(side * 18.0, 42.0, 29.0 + wave).pitch(-1.2), side, 5.6, skin)
+    }
+    let scroll = glide.go(0.0, 45.0, 32.0)
+    scene.body(0.0)
+    scene.limb(scroll, vec(-17.0, 0.0, 0.0), vec(17.0, 0.0, 0.0), 3.4, 3.4, paper)
+    for side in [-1.0f32, 1.0] { scene.limb(scroll, vec(side * 18.0, 0.0, 0.0), vec(side * 22.0, 0.0, 0.0), 1.8, 2.8, wood) }
+    scene.body(1.0)
+    scene.sheet(scroll.go(0.0, -17.0, 1.6), 13.0, 17.0, 0.9, paper, .{ round: 0.6, waves: 2.0, phase: pose.walk })
+    scene.sheet(scroll.go(0.0, -36.5, 9.0).pitch(-1.2), 13.0, 9.0, 0.9, paper, .{ round: 0.6, waves: 1.4, phase: pose.walk })
+    // Head: long nose, glowing eyes, curls on both sides.
+    let head = glide.go(0.0, 69.0, 3.0).pitch(-0.28).roll(pose.swing(1.0) * -0.06)
+    scene.body(2.5)
+    scene.egg(head, 13.0, 16.0, 13.0, skin)
+    scene.egg(head.go(0.0, -11.0, 4.0), 8.0, 7.0, 8.0, skin)
+    scene.bent(head, vec(0.0, 1.0, 11.0), vec(0.0, 0.0, 21.0), vec(0.0, -7.0, 21.0), 3.8, 2.6, skin)
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] {
+        scene.egg(head.go(side * 5.6, 2.8, 10.4), 4.2, 3.6, 3.0, dark)
+        scene.egg(head.go(side * 5.4, 2.4, 12.0), 3.0, 2.2, 2.2, shine)
+    }
+    scene.limb(head, vec(-4.6, -11.6, 12.0), vec(4.6, -10.4, 12.0), 1.3, 1.3, dark)
+    scene.brows(head, 5.0, 7.4, 12.6, 1.9, 1.8, wig)
+    scene.body(1.2)
+    scene.egg(head.go(0.0, 9.0, -3.0), 16.0, 12.0, 14.0, wig)
+    for row in 0..3u64 {
+        let angle = 0.7 - row.to_f32() * 0.8
+        for step in 0..5u64 {
+            let side = (step.to_f32() - 2.0) * 0.56
+            scene.ball(head.go(side.sin() * 15.0 * angle.cos(), 10.0 + side.cos() * angle.cos() * 11.0, -3.0 + angle.sin() * 13.0), 4.4, wig)
+        }
+    }
+    for side in [-1.0f32, 1.0] {
+        for step in 0..4u64 {
+            let low = step.to_f32() * 7.0
+            scene.cone(head.go(side * (15.6 + low * 0.1), 4.0 - low, -1.0).pitch(1.57), 6.4, 4.8, 4.8, wig, .{ round: 2.0 })
+        }
+    }
+    for step in 0..3u64 { scene.limb(head, vec(-9.0, 2.0 - step.to_f32() * 7.0, -14.0), vec(9.0, 2.0 - step.to_f32() * 7.0, -14.0), 4.4, 4.4, wig) }
+}
+
+/// Old debt: a ghost in chains.
+fn old_debt(mut scene: Scene, root: Joint, pose: Pose) {
+    let ghost = scene.paint(Paint { color: 0x58d6f2, other: 0x2380c8, pattern: .Folds, size: 13.0, relief: 0.5, gloss: 0.3, glow: 0.42, opacity: 0.8 })
+    let pale = scene.paint(Paint { color: 0x9cf2ff, other: 0x58d6f2, relief: 0.1, glow: 0.5, opacity: 0.86 })
+    let dark = scene.paint(Paint { color: 0x0a1c3c })
+    let shine = scene.paint(glow_paint(0xf4ffff))
+    let iron = scene.paint(iron_paint(0x7a8298))
+    let float = root.go(0.0, 14.0 + pose.sway(0.0) * 3.0, 0.0).pitch(0.2)
+    scene.body(5.0)
+    scene.cone(float.go(0.0, 25.0, 0.0), 17.0, 17.0, 12.0, ghost, .{ round: 2.0, waves: 7.0, depth: 3.6, phase: pose.walk })
+    scene.limb(float, vec(-9.0, 42.0, 0.0), vec(9.0, 42.0, 0.0), 8.0, 8.0, ghost)
+    for step in 0..6u64 {
+        let turn = step.to_f32() * std.f32.TAU / 6.0
+        let drift = pose.sway(step.to_f32()) * 3.4
+        scene.bent(float, vec(turn.sin() * 11.0, 12.0, turn.cos() * 10.0), vec(turn.sin() * 13.0, 2.0, turn.cos() * 11.0), vec(turn.sin() * 11.0 + drift, -8.0 - (step % 2).to_f32() * 5.0, turn.cos() * 9.0 - 9.0), 6.4, 0.8, ghost)
+    }
+    // Arms reach out, shackles with loose chains.
+    for side in [-1.0f32, 1.0] {
+        let lift = pose.sway(side * 1.4) * 3.0
+        scene.body(2.0)
+        scene.limb(float, vec(side * 13.0, 42.0, 0.0), vec(side * 22.0, 34.0, 10.0), 6.0, 5.4, ghost)
+        scene.limb(float, vec(side * 22.0, 34.0, 10.0), vec(side * 18.0, 38.0 + lift, 26.0), 5.4, 7.0, ghost)
+        for step in 0..3u64 {
+            let away = (step.to_f32() - 1.0) * 3.6
+            scene.bent(float, vec(side * 18.0 + away, 38.0 + lift, 30.0), vec(side * 18.0 + away * 1.4, 39.0 + lift, 37.0), vec(side * 18.0 + away * 1.5, 32.0 + lift, 39.0), 2.4, 1.0, pale)
+        }
+        scene.body(0.0)
+        scene.cone(float.go(side * 18.6, 37.6 + lift, 23.0).pitch(1.4), 3.0, 8.0, 8.0, iron, .{ round: 1.0 })
+        for step in 0..4u64 {
+            let link = float.go(side * 19.0 + pose.sway(step.to_f32() * 0.7) * step.to_f32() * 0.7, 28.0 + lift - step.to_f32() * 5.6, 23.0)
+            let turned = if step % 2 == 0 { link.pitch(1.57) } else { link.roll(1.57) }
+            scene.ring(turned, 2.8, 1.2, iron, .{ squash: 1.4 })
+        }
+    }
+    // Chain across the chest with a padlock.
+    for step in 0..9u64 {
+        let along = (step.to_f32() - 4.0) / 4.0
+        let link = float.go(along * 13.0, 34.0 + along * 7.0, 15.4 - along * along * 5.0).roll(-0.5)
+        scene.ring(if step % 2 == 0 { link.pitch(1.57) } else { link.pitch(0.3) }, 2.7, 1.25, iron, .{})
+    }
+    scene.crate(float.go(0.0, 27.0, 17.6), 5.0, 4.6, 2.4, 1.2, iron)
+    scene.ball(float.go(0.0, 27.0, 20.0), 1.5, dark)
+    // Hood like head with a wailing mouth.
+    let head = float.go(0.0, 62.0, 4.0).pitch(-0.44)
+    scene.body(3.0)
+    scene.egg(head, 17.0, 18.0, 16.0, pale)
+    scene.bent(head, vec(0.0, 12.0, -4.0), vec(0.0, 25.0, -10.0), vec(pose.sway(0.6) * 6.0, 23.0, -23.0), 9.0, 1.0, pale)
+    scene.egg(head.go(0.0, -9.0, 3.0), 12.0, 10.0, 11.0, pale)
+    scene.carve(2.0)
+    for side in [-1.0f32, 1.0] { scene.egg(head.go(side * 6.8, 2.0, 15.0), 5.0, 6.4, 5.4, dark) }
+    scene.egg(head.go(0.0, -11.5, 14.0), 5.0, 6.6, 6.0, dark)
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] { scene.ball(head.go(side * 6.6, 1.4, 12.4), 2.9, shine) }
+}
+
+/// Mimic: an archive box that bites.
+fn mimic(mut scene: Scene, root: Joint, pose: Pose) {
+    let card = scene.paint(Paint { color: 0xc98f4c, other: 0x8a5626, relief: 0.2, gloss: 0.15 })
+    let seam = scene.paint(Paint { color: 0x6a3c1a, relief: 0.1 })
+    let inside = scene.paint(Paint { color: 0x7e1c34, other: 0x3c0a1a, gloss: 0.5 })
+    let teeth = scene.paint(Paint { color: 0xfffbe6, gloss: 0.5 })
+    let tongue = scene.paint(Paint { color: 0xff5a7c, other: 0xc02c52, gloss: 0.7, relief: 0.1 })
+    let paper = scene.paint(Paint { color: 0xfaf0d6, other: 0x54406a, pattern: .Writing, size: 4.0 })
+    let label = scene.paint(Paint { color: 0xf4e6c4, other: 0xb22238, pattern: .Writing, size: 5.0 })
+    let shine = scene.paint(glow_paint(0xc6ff3c))
+    let dark = scene.paint(Paint { color: 0x1a0a14 })
+    let claw = scene.paint(Paint { color: 0x6a3f86, other: 0x3f2356, relief: 0.4, gloss: 0.3 })
+    let metal = scene.paint(iron_paint(0xb0b8c8))
+    let hop = pose.bob()
+    let chew = 0.55 + 0.25 * pose.sway(0.0)
+    let body = root.go(0.0, 12.0 + hop * 5.0, 0.0).pitch(-0.08 + pose.sway(0.9) * 0.08)
+    for side in [-1.0f32, 1.0] {
+        for end in [-1.0f32, 1.0] {
+            let step = pose.swing(side * end)
+            let lift = pose.lift(side * end)
+            scene.body(1.5)
+            let foot = vec(side * 22.0, 3.0 + lift * 6.0, end * 11.0 + step * 8.0)
+            scene.limb(root, vec(side * 16.0, 16.0 + hop * 4.0, end * 10.0), foot, 4.2, 3.6, claw)
+            for toe in 0..3u64 { scene.limb(root, foot, foot.add(vec((toe.to_f32() - 1.0) * 4.0, -1.0, 7.0)), 3.0, 1.0, claw) }
+        }
+    }
+    scene.body(0.5)
+    scene.crate(body.go(0.0, 14.0, 0.0), 27.0, 16.0, 19.0, 1.6, card)
+    scene.carve(0.5)
+    scene.crate(body.go(0.0, 24.0, 0.0), 24.0, 18.0, 16.0, 1.0, inside)
+    scene.body(0.0)
+    scene.crate(body.go(0.0, 13.0, 19.4), 12.0, 7.0, 0.9, 0.6, label)
+    scene.ring(body.go(0.0, 4.0, 20.4).pitch(1.57), 4.0, 1.1, metal, .{})
+    for side in [-1.0f32, 1.0] {
+        scene.crate(body.go(side * 24.4, 14.0, 17.0), 3.4, 16.6, 3.4, 1.0, metal)
+        scene.crate(body.go(side * 24.4, 14.0, -17.0), 3.4, 16.6, 3.4, 1.0, metal)
+    }
+    // Lid with eyes below the edge.
+    let lid = body.go(0.0, 30.0, -18.0).pitch(0.0 - chew)
+    scene.body(0.5)
+    scene.crate(lid.go(0.0, 6.0, 19.0), 29.0, 6.0, 21.0, 2.0, card)
+    scene.carve(0.5)
+    scene.crate(lid.go(0.0, 0.0, 19.0), 24.0, 5.0, 16.0, 1.0, inside)
+    scene.body(0.0)
+    scene.crate(lid.go(0.0, 6.0, 40.4), 9.0, 3.4, 0.8, 0.5, label)
+    // Reinforced edges and a red stamp on the lid.
+    for side in [-1.0f32, 1.0] { scene.crate(lid.go(side * 25.0, 7.0, 19.0), 3.0, 6.2, 21.8, 1.4, seam) }
+    scene.crate(lid.go(0.0, 11.6, 14.0).yaw(0.3), 12.0, 1.0, 7.0, 0.5, paper)
+    scene.cone(lid.go(6.0, 12.6, 16.0), 0.7, 4.0, 4.0, inside, .{ round: 0.4 })
+    for side in [-1.0f32, 1.0] {
+        scene.ball(lid.go(side * 11.0, 13.0, 34.0), 7.4, claw)
+        scene.egg(lid.go(side * 10.8, 13.0, 37.0), 5.4, 5.4, 5.2, shine)
+        scene.egg(lid.go(side * 10.4, 12.6, 41.0), 1.5, 3.4, 1.8, dark)
+    }
+    for step in 0..7u64 {
+        let side = (step.to_f32() - 3.0) * 7.4
+        scene.limb(lid, vec(side, 1.0, 37.0), vec(side, -8.0, 37.6), 3.2, 0.5, teeth)
+        if step < 6 { scene.limb(body, vec(side + 3.7, 28.0, 17.0), vec(side + 3.7, 37.0, 17.6), 3.0, 0.5, teeth) }
+    }
+    for side in [-1.0f32, 1.0] {
+        for step in 0..3u64 {
+            scene.limb(body, vec(side * 25.0, 28.0, 8.0 - step.to_f32() * 8.0), vec(side * 25.0, 36.0, 8.0 - step.to_f32() * 8.0), 2.8, 0.5, teeth)
+        }
+    }
+    scene.body(1.5)
+    scene.bent(body, vec(4.0, 26.0, 0.0), vec(6.0, 38.0, 24.0), vec(9.0 + pose.sway(0.5) * 4.0, 15.0, 30.0), 7.0, 4.4, tongue)
+    // Files stick out at the back.
+    for step in 0..4u64 {
+        let slot = body.go((step.to_f32() - 1.5) * 10.0, 30.0 + chance(step, 5) * 5.0, -9.0 + chance(step, 9) * 5.0).pitch(-0.35).roll((chance(step, 2) - 0.5) * 0.4)
+        scene.body(0.0)
+        scene.crate(slot, 8.0, 10.0, 0.9, 0.5, paper)
+    }
+}
+
+/// Brute: a huge debtor who drags an iron ball.
+fn brute(mut scene: Scene, root: Joint, pose: Pose) {
+    let skin = scene.paint(Paint { color: 0x958da8, other: 0x5d5470, relief: 0.4, gloss: 0.2 })
+    let pale = scene.paint(Paint { color: 0xb8aec4, relief: 0.2, gloss: 0.25 })
+    let rags = scene.paint(Paint { color: 0x7a3d3a, other: 0x43201f, pattern: .Folds, size: 10.0, relief: 0.6 })
+    let trousers = scene.paint(Paint { color: 0x4a4358, other: 0x2b2636, pattern: .Folds, size: 9.0, relief: 0.5 })
+    let iron = scene.paint(iron_paint(0x5f6a84))
+    let light_iron = scene.paint(iron_paint(0x98a4bc))
+    let shine = scene.paint(glow_paint(0xff9a3c))
+    let dark = scene.paint(Paint { color: 0x181020 })
+    let teeth = scene.paint(Paint { color: 0xf2e6c4, gloss: 0.4 })
+    let bandage = scene.paint(Paint { color: 0xe2d4b8, other: 0x9c8a78, pattern: .Bands, size: 5.0 })
+    let hip = root.go(0.0, 32.0 + pose.bob() * 3.0, 0.0).yaw(pose.swing(1.0) * 0.18).roll(pose.swing(1.0) * 0.05)
+    for side in [-1.0f32, 1.0] {
+        scene.body(3.0)
+        let ankle = scene.leg(hip.go(side * 12.0, 0.0, 0.0), pose, side, 26.0, 8.6, trousers)
+        scene.egg(ankle.go(0.0, -1.0, 6.0), 8.4, 5.6, 12.0, skin)
+    }
+    let body = hip.pitch(0.42)
+    scene.body(7.0)
+    scene.egg(body.go(0.0, 10.0, 2.0), 23.0, 19.0, 20.0, skin)
+    scene.egg(body.go(0.0, 33.0, 0.0), 33.0, 21.0, 22.0, skin)
+    scene.body(1.0)
+    scene.cone(body.go(0.0, -4.0, 0.0), 8.0, 23.0, 22.0, rags, .{ round: 2.0, waves: 8.0, depth: 3.0, phase: pose.walk })
+    scene.body(2.0)
+    scene.bent(body, vec(-26.0, 42.0, 9.0), vec(0.0, 32.0, 34.0), vec(20.0, 4.0, 17.0), 5.4, 5.4, rags)
+    scene.bent(body, vec(-26.0, 42.0, -9.0), vec(0.0, 32.0, -32.0), vec(20.0, 4.0, -17.0), 5.4, 5.4, rags)
+    // Unpaid bills are nailed to his back.
+    let paper = scene.paint(Paint { color: 0xf8ecd0, other: 0x5a4668, pattern: .Writing, size: 4.6 })
+    let red = scene.paint(Paint { color: 0xe02c40, gloss: 0.6 })
+    let bills = [vec(-13.0, 40.0, -20.0), vec(13.0, 44.0, -18.0), vec(17.0, 26.0, -21.0)]
+    for step in 0..3u64 {
+        let bill = body.go(bills[step].x, bills[step].y, bills[step].z).yaw(std.f32.PI + (chance(step, 71) - 0.5) * 0.5).pitch(-0.5 + step.to_f32() * 0.16).roll((chance(step, 72) - 0.5) * 0.9)
+        scene.body(0.0)
+        scene.sheet(bill, 7.0, 9.0, 0.8, paper, .{ round: 0.5, waves: 0.8, phase: pose.walk })
+        scene.ball(bill.go(0.0, 7.0, 1.4), 1.9, light_iron)
+        scene.ball(bill.go(3.0, -5.0, 1.0), 2.6, red)
+    }
+    // Heavy arms.
+    for side in [-1.0f32, 1.0] {
+        scene.body(3.0)
+        let swing = if side > 0.0 { -0.25 + pose.swing(-1.0) * 0.12 } else { 0.7 - pose.swing(-1.0) * 0.45 }
+        let shoulder = body.pitch(-0.42).go(side * 33.0, 32.0, 14.0)
+        scene.ball(shoulder, 14.5, skin)
+        let hand = scene.arm(shoulder, side, swing, 0.3, 0.55, 48.0, 11.0, skin)
+        scene.hand(hand, side, 13.0, pale)
+        scene.body(0.0)
+        scene.cone(hand.go(0.0, 13.0, 0.0), 4.0, 12.6, 12.0, if side > 0.0 { light_iron } else { bandage }, .{ round: 1.6 })
+    }
+    // The ball rolls behind him.
+    let ball = root.go(30.0, 15.0, -44.0 + pose.sway(0.6) * 5.0)
+    scene.body(0.0)
+    scene.ball(ball.pitch(pose.sway(0.6) * 0.35), 15.0, iron)
+    scene.ring(ball.go(0.0, 15.0, 3.0).roll(1.57), 4.4, 1.8, light_iron, .{})
+    let start = ball.at.add(root.up.times(16.0))
+    let finish = body.pitch(-0.42).go(41.0, 0.0, 8.0).at
+    let world = Joint.root()
+    for step in 0..7u64 {
+        let along = step.to_f32() / 6.0
+        let spot = start.mix(finish, along).sub(vec(0.0, (along * std.f32.PI).sin() * 7.0, 0.0))
+        let link = world.go(spot.x, spot.y, spot.z).yaw(0.6 + (step % 2).to_f32() * 1.57).pitch(1.2)
+        scene.ring(link, 3.6, 1.5, light_iron, .{ squash: 1.5 })
+    }
+    // Small head, large jaw, iron collar.
+    let head = body.go(0.0, 53.0, 14.0).pitch(-0.72).roll(pose.sway(0.3) * 0.07)
+    scene.body(0.0)
+    scene.ring(head.go(0.0, -13.0, -3.0).pitch(0.5), 15.0, 3.8, light_iron, .{})
+    scene.body(3.0)
+    scene.egg(head, 14.0, 15.0, 14.0, pale)
+    scene.egg(head.go(0.0, -8.0, 5.0), 14.5, 8.5, 12.0, pale)
+    scene.limb(head, vec(-9.0, 5.0, 11.0), vec(9.0, 5.0, 11.0), 3.8, 3.8, pale)
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] {
+        scene.egg(head.go(side * 6.0, 0.4, 12.6), 3.8, 3.2, 2.6, dark)
+        scene.ball(head.go(side * 5.8, 0.2, 13.8), 2.2, shine)
+        scene.limb(head, vec(side * 7.0, -8.0, 16.0), vec(side * 7.6, -2.6, 17.0), 2.2, 0.5, teeth)
+        scene.egg(head.go(side * 14.0, -1.0, 0.0), 2.6, 4.4, 3.4, pale)
+    }
+    scene.limb(head, vec(-9.0, -8.6, 15.4), vec(9.0, -8.6, 15.4), 1.3, 1.3, dark)
+    scene.crate(head.go(4.0, 11.0, 8.0).pitch(-0.7).roll(0.5), 6.0, 2.4, 1.4, 0.8, bandage)
+}
+
+/// Candle monk: a hooded robe, the head is a melting candle.
+fn monk(mut scene: Scene, root: Joint, pose: Pose) {
+    let robe = scene.paint(Paint { color: 0x8c4a26, other: 0x4b2212, pattern: .Folds, size: 11.0, relief: 0.6 })
+    let inner = scene.paint(Paint { color: 0x2c130c })
+    let wax = scene.paint(Paint { color: 0xffe9bc, other: 0xe6b070, relief: 0.15, gloss: 0.6, glow: 0.22 })
+    let flame = scene.paint(glow_paint(0xffb12a))
+    let core = scene.paint(glow_paint(0xfff6c0))
+    let ember = scene.paint(glow_paint(0xff7a1e))
+    let rope = scene.paint(Paint { color: 0xe0c48a, other: 0x9a7a48, pattern: .Bands, size: 2.4 })
+    let dark = scene.paint(Paint { color: 0x1c0a0a })
+    let gold = scene.paint(gold_paint())
+    let body = root.go(0.0, 3.0 + pose.bob() * 2.0, 0.0).roll(pose.swing(1.0) * 0.07)
+    for side in [-1.0f32, 1.0] {
+        scene.body(1.0)
+        scene.egg(root.go(side * 7.0, 3.4 + pose.lift(side) * 3.0, 7.0 + pose.swing(side) * 10.0), 5.0, 3.4, 9.0, wax)
+    }
+    scene.body(5.0)
+    scene.cone(body.go(0.0, 24.0, 0.0), 23.0, 22.0, 13.0, robe, .{ round: 2.0, squash: 0.92, waves: 7.0, depth: 3.4, phase: pose.walk })
+    scene.egg(body.go(0.0, 44.0, 0.0), 18.0, 11.0, 14.0, robe)
+    scene.body(0.0)
+    scene.ring(body.go(0.0, 28.0, 0.0), 16.8, 2.1, rope, .{ squash: 0.92 })
+    scene.body(0.5)
+    scene.limb(body, vec(7.0, 28.0, 15.0), vec(8.0 + pose.sway(0.4) * 2.0, 10.0, 20.0), 1.8, 1.8, rope)
+    scene.ball(body.go(8.0 + pose.sway(0.4) * 2.0, 9.0, 20.0), 3.0, rope)
+    // Hands carry a candle holder.
+    for side in [-1.0f32, 1.0] {
+        scene.body(2.0)
+        scene.limb(body, vec(side * 16.0, 44.0, 0.0), vec(side * 21.0, 32.0, 9.0), 6.4, 7.0, robe)
+        scene.limb(body, vec(side * 21.0, 32.0, 9.0), vec(side * 11.0, 34.0, 20.0), 7.0, 8.0, robe)
+        scene.hand(body.go(side * 7.0, 35.0, 26.0), side, 4.8, wax)
+    }
+    let holder = body.go(0.0, 34.0, 29.0)
+    scene.body(0.0)
+    scene.cone(holder.go(0.0, 2.0, 0.0), 1.4, 6.0, 9.0, gold, .{ round: 0.8 })
+    scene.body(1.0)
+    scene.limb(holder, vec(0.0, 3.0, 0.0), vec(0.0, 13.0, 0.0), 3.8, 3.2, wax)
+    flame_at(mut scene, holder.go(0.0, 16.5, 0.0), 3.8, pose, 0.0, flame, core)
+    // Hood, opened to the front. The wax face glows inside.
+    let head = body.go(0.0, 63.0, 3.0).pitch(-0.25)
+    scene.body(4.0)
+    scene.egg(head.go(0.0, -2.0, -3.0), 19.0, 19.0, 17.0, robe)
+    scene.cone(head.go(0.0, -14.0, -1.0), 6.0, 20.0, 15.0, robe, .{ round: 3.0, waves: 8.0, depth: 1.6 })
+    scene.carve(2.0)
+    scene.egg(head.go(0.0, 0.0, 12.0), 14.0, 17.0, 15.0, inner)
+    scene.egg(head.go(0.0, 17.0, 0.0), 12.5, 12.0, 12.5, inner)
+    scene.body(2.5)
+    scene.egg(head.go(0.0, -1.0, 1.0), 13.0, 15.0, 13.0, wax)
+    scene.cone(head.go(0.0, 11.0, 0.0), 6.0, 12.0, 10.5, wax, .{ round: 2.0 })
+    for step in 0..7u64 {
+        let turn = step.to_f32() * std.f32.TAU / 7.0
+        let low = 3.0 + chance(step, 11) * 9.0
+        scene.limb(head, vec(turn.sin() * 11.4, 13.0, turn.cos() * 11.4), vec(turn.sin() * 13.0, 13.0 - low, turn.cos() * 13.0), 2.2, 2.8, wax)
+    }
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] {
+        scene.egg(head.go(side * 5.2, 1.6, 12.0), 3.6, 5.0, 3.0, dark)
+        scene.egg(head.go(side * 5.2, 0.8, 13.4), 2.2, 3.0, 2.2, ember)
+    }
+    scene.egg(head.go(0.0, -8.0, 12.0), 3.8, 2.0, 2.4, dark)
+    // Candles on the head.
+    let spots = [vec(0.0, 21.0, 0.0), vec(-7.6, 16.0, 2.0), vec(7.6, 15.0, 1.0), vec(1.0, 14.0, -8.0)]
+    for step in 0..4u64 {
+        let spot = spots[step]
+        let thick: f32 = if step == 0 { 4.6 } else { 3.2 }
+        scene.body(1.5)
+        scene.limb(head, vec(spot.x, 12.0, spot.z), spot, thick + 0.8, thick, wax)
+        flame_at(mut scene, head.go(spot.x, spot.y + thick * 1.6, spot.z), thick * 1.15, pose, step.to_f32() * 1.7, flame, core)
+    }
+}
+
+/// Flame that flickers with the frame.
+fn flame_at(mut scene: Scene, joint: Joint, size: f32, pose: Pose, delay: f32, flame: u32, core: u32) {
+    let lean = (pose.walk * 2.0 + delay).sin() * size * 0.5
+    let tall = size * (2.7 + (pose.walk + delay * 2.0).cos() * 0.45)
+    scene.body(size * 0.8)
+    scene.egg(joint, size, size * 1.15, size, flame)
+    scene.limb(joint, vec(0.0, 0.0, 0.0), vec(lean, tall, 0.0), size * 0.8, size * 0.12, flame)
+    scene.body(0.0)
+    scene.egg(joint.go(0.0, size * 0.1, size * 0.62), size * 0.55, size * 0.95, size * 0.5, core)
+}

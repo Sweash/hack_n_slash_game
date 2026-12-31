@@ -1,0 +1,361 @@
+/// Ray marcher: turns the parts of a scene into a picture with color, normal and glow.
+namespace art
+
+@derive(Copy) pub struct View {
+    toward: Vec3
+    up: Vec3
+    light: Vec3
+    /// Atlas pixels per model unit.
+    zoom: f32
+    samples: u64
+    /// Reach of the ambient occlusion in model units.
+    reach: f32
+    contour: bool
+}
+
+pub fn View.new(elevation: f32, zoom: f32, samples: u64, reach: f32, contour: bool) -> View {
+    let sine = (elevation / 57.29578).sin()
+    let cosine = (elevation / 57.29578).cos()
+    let toward = vec(0.0, sine, cosine)
+    let up = vec(0.0, cosine, 0.0 - sine)
+    let light = vec(-0.62, 0.0, 0.0).add(up.times(0.62)).add(toward.times(0.55)).unit()
+    View { toward: toward, up: up, light: light, zoom: zoom, samples: samples, reach: reach, contour: contour }
+}
+
+pub struct Picture { width: u64, height: u64, anchor_x: f32, anchor_y: f32, color: Vec<u8>, normal: Vec<u8> }
+
+@derive(Copy) struct Hit { distance: f32, part: u32 }
+
+const FAR: f32 = 100000.0
+
+/// Distance of the scene at a spot, only with the listed parts.
+fn field(parts: [Part], list: [u32], spot: Vec3) -> Hit {
+    let best: f32 = FAR
+    let best_part: u32 = 0
+    let group: u32 = 0
+    let body: f32 = FAR
+    let body_part: u32 = 0
+    for number in list {
+        let part = parts[number.to_u64()]
+        if part.group != group {
+            if body < best {
+                best = body
+                best_part = body_part
+            }
+            group = part.group
+            body = FAR
+        }
+        let bound = spot.sub(part.center).length() - part.radius
+        if part.cut {
+            if bound > part.blend - body { continue }
+            let inside = 0.0 - part.distance(spot)
+            if inside > body { body_part = number }
+            let soft = std.f32.max(part.blend - (body - inside).abs(), 0.0)
+            body = std.f32.max(body, inside) + soft * soft * 0.25 / std.f32.max(part.blend, 0.001)
+        } else {
+            if bound > std.f32.min(body, best) + part.blend { continue }
+            let distance = part.distance(spot)
+            if distance < body { body_part = number }
+            let soft = std.f32.max(part.blend - (body - distance).abs(), 0.0)
+            body = std.f32.min(body, distance) - soft * soft * 0.25 / std.f32.max(part.blend, 0.001)
+        }
+    }
+    if body < best { Hit { distance: body, part: body_part } } else { Hit { distance: best, part: best_part } }
+}
+
+struct Buffer { color: Vec<Vec3>, normal: Vec<Vec3>, depth: Vec<f32>, cover: Vec<f32>, wide: u64, high: u64 }
+
+@derive(Copy) struct Bounds { left: f32, right: f32, low: f32, top: f32, front: f32, back: f32 }
+
+fn bounds(parts: [Part], view: View) -> Bounds {
+    let box = Bounds { left: FAR, right: 0.0 - FAR, low: FAR, top: 0.0 - FAR, front: 0.0 - FAR, back: FAR }
+    for part in parts {
+        if part.cut { continue }
+        let high = part.center.dot(view.up)
+        let deep = part.center.dot(view.toward)
+        box.left = std.f32.min(box.left, part.center.x - part.radius)
+        box.right = std.f32.max(box.right, part.center.x + part.radius)
+        box.low = std.f32.min(box.low, high - part.radius)
+        box.top = std.f32.max(box.top, high + part.radius)
+        box.front = std.f32.max(box.front, deep + part.radius)
+        box.back = std.f32.min(box.back, deep - part.radius)
+    }
+    box
+}
+
+/// Marches one ray, returns the depth towards the viewer or `-FAR`.
+fn march(parts: [Part], list: [u32], view: View, side: f32, high: f32, front: f32, back: f32) -> f32 {
+    let depth = front
+    let close = 0.12 / view.zoom
+    for step in 0..110u64 {
+        let spot = vec(side, 0.0, 0.0).add(view.up.times(high)).add(view.toward.times(depth))
+        let distance = field(parts, list, spot).distance
+        if distance < close { return depth }
+        depth -= distance * 0.92
+        if depth < back { return 0.0 - FAR }
+    }
+    0.0 - FAR
+}
+
+/// Collects parts whose silhouette touches a rectangle of the screen.
+fn gather(parts: [Part], view: View, side: f32, high: f32, half: f32, margin: f32, mut list: Vec<u32>) {
+    list.clear()
+    for index in 0..parts.len() {
+        let part = parts[index]
+        let reach = part.radius + part.blend + margin
+        let off_x = std.f32.max((part.center.x - side).abs() - half, 0.0)
+        let off_y = std.f32.max((part.center.dot(view.up) - high).abs() - half, 0.0)
+        if off_x * off_x + off_y * off_y < reach * reach { list.push(index.to_u32()) }
+    }
+}
+
+/// Size of the model on the screen in model units: width and height of the part above the ground.
+pub fn measure(scene: Scene, elevation: f32) -> (f32, f32) {
+    let probe = View.new(elevation, 1.0, 1, 1.0, false)
+    let box = bounds(scene.parts, probe)
+    let widest = std.f32.max(box.right - box.left, box.top - box.low)
+    let step = widest / 160.0
+    let view = View { zoom: 1.0 / step, ..probe }
+    let list: Vec<u32> = []
+    let left: f32 = FAR
+    let right: f32 = 0.0 - FAR
+    let low: f32 = FAR
+    let top: f32 = 0.0 - FAR
+    for row in 0..20u64 {
+        for column in 0..20u64 {
+            let middle_x = box.left + (column.to_f32() * 8.0 + 4.0) * step
+            let middle_y = box.low + (row.to_f32() * 8.0 + 4.0) * step
+            gather(scene.parts, view, middle_x, middle_y, step * 4.0, 0.0, mut list)
+            if list.len() == 0 { continue }
+            for inner in 0..64u64 {
+                let side = middle_x + ((inner % 8).to_f32() - 3.5) * step
+                let high = middle_y + ((inner / 8).to_f32() - 3.5) * step
+                if march(scene.parts, list, view, side, high, box.front, box.back) < box.back { continue }
+                left = std.f32.min(left, side)
+                right = std.f32.max(right, side)
+                low = std.f32.min(low, high)
+                top = std.f32.max(top, high)
+            }
+        }
+    }
+    (right - left + step, top - low + step)
+}
+
+/// Color, normal on the screen and glow of one hit.
+@derive(Copy) struct Shade { color: Vec3, normal: Vec3, opacity: f32 }
+
+fn shade(scene: Scene, view: View, list: [u32], wide_list: [u32], spot: Vec3) -> Shade {
+    let parts = scene.parts.view_of()
+    let hit = field(parts, list, spot)
+    let part = parts[hit.part.to_u64()]
+    let ink = scene.inks[part.ink.to_u64()]
+    let tiny = 0.45 / view.zoom
+    let first = field(parts, list, spot.add(vec(tiny, 0.0 - tiny, 0.0 - tiny))).distance
+    let second = field(parts, list, spot.add(vec(0.0 - tiny, 0.0 - tiny, tiny))).distance
+    let third = field(parts, list, spot.add(vec(0.0 - tiny, tiny, 0.0 - tiny))).distance
+    let fourth = field(parts, list, spot.add(vec(tiny, tiny, tiny))).distance
+    let flat = vec(first - second - third + fourth, 0.0 - first - second + third + fourth, 0.0 - first + second - third + fourth).unit()
+
+    // Relief of the pattern bends the normal.
+    let place = part.local(spot)
+    let look = surface(ink, part, place)
+    let nudge = std.f32.max(0.6 / view.zoom, ink.size * 0.05)
+    let slope_x = surface(ink, part, place.add(vec(nudge, 0.0, 0.0))).height - look.height
+    let slope_y = surface(ink, part, place.add(vec(0.0, nudge, 0.0))).height - look.height
+    let slope_z = surface(ink, part, place.add(vec(0.0, 0.0, nudge))).height - look.height
+    let bend = part.joint.right.times(slope_x).add(part.joint.up.times(slope_y)).add(part.joint.front.times(slope_z)).times(ink.relief * ink.size * 0.35 / nudge)
+    let along = flat.times(bend.dot(flat))
+    let normal = flat.sub(bend.sub(along)).unit()
+
+    // Ambient occlusion along the normal, the ground counts as well.
+    let hidden: f32 = 0.0
+    let weight: f32 = 1.0
+    for step in 1..=5u64 {
+        let far = view.reach * step.to_f32() / 5.0
+        let probe = spot.add(flat.times(far))
+        let free = std.f32.min(field(parts, wide_list, probe).distance, std.f32.max(probe.y, 0.0) + 0.2 * far)
+        hidden += std.f32.max(far - free, 0.0) * weight / view.reach
+        weight *= 0.72
+    }
+    let open = clamp01(1.0 - hidden * 0.95)
+
+    // Soft shadow of the key light, only parts near the ray count.
+    let shadow: f32 = 1.0
+    let facing = normal.dot(view.light)
+    if facing > 0.0 {
+        let near: Vec<u32> = []
+        let farthest: f32 = 0.0
+        for index in 0..parts.len() {
+            let other = parts[index]
+            let offset = other.center.sub(spot)
+            let along_ray = offset.dot(view.light)
+            let reach = other.radius + view.reach * 0.3
+            if along_ray < 0.0 - reach { continue }
+            let away = offset.sub(view.light.times(along_ray))
+            if away.dot(away) < reach * reach {
+                near.push(index.to_u32())
+                farthest = std.f32.max(farthest, along_ray + other.radius)
+            }
+        }
+        let travel = view.reach * 0.12
+        let start = spot.add(flat.times(0.8 / view.zoom))
+        for step in 0..28u64 {
+            if travel > farthest { break }
+            let free = field(parts, near, start.add(view.light.times(travel))).distance
+            shadow = std.f32.min(shadow, clamp01(0.5 + 5.0 * free / travel))
+            if shadow < 0.02 { break }
+            travel += std.f32.max(free * 0.9, view.reach * 0.04)
+        }
+    }
+
+    let height = normal.dot(view.up)
+    let front = clamp01(normal.dot(view.toward))
+    let base = ink.color.mix(ink.other, look.share)
+    let direct = clamp01(facing * 0.92 + 0.08) * shadow
+    let bright = open * (0.36 + 0.26 * (0.5 + 0.5 * height)) + direct * (0.45 + 0.55 * open) * 0.78
+    let tint = vec(mix(0.92, 1.05, bright), mix(0.86, 1.0, bright), mix(1.16, 0.95, bright))
+    let lit = base.mul(tint).times(bright)
+
+    // Highlights stay in the picture, the game only adds diffuse light.
+    let half_way = view.light.add(view.toward).unit()
+    let sharp = clamp01(normal.dot(half_way)).pow(6.0 + ink.gloss * 90.0) * ink.gloss * (0.3 + 0.7 * shadow) * 1.3
+    let shine = vec(1.0, 0.96, 0.88).mix(base.times(2.2), ink.metal).times(sharp)
+    let mirror = ramp(0.15, 0.55, height) * (1.0 - ramp(0.62, 0.95, height)) + ramp(0.35, 0.9, 0.0 - height) * 0.35
+    let polished = lit.times(1.0 - ink.metal * 0.35).add(base.times(mirror * ink.metal * open * 0.75))
+    let edge = (1.0 - front).pow(2.6) * open * (0.25 + 0.75 * clamp01(0.4 + height)) * 0.34
+    let rim = vec(0.42, 0.46, 0.72).mix(base.times(1.6), 0.5).times(edge)
+    let glowing = base.times(0.72 + 0.42 * front)
+    let color = polished.add(shine).add(rim).mix(glowing, clamp01(ink.glow))
+    Shade { color: color, normal: vec(normal.x, height, ink.glow), opacity: ink.opacity }
+}
+
+/// Renders the scene. The ground point is the origin of the model.
+pub fn render(scene: Scene, view: View) -> Picture {
+    let parts = scene.parts.view_of()
+    let box = bounds(parts, view)
+    let zoom = view.zoom
+    let left = (box.left * zoom).floor() - 3.0
+    let top = (box.top * zoom).ceil() + 3.0
+    let width = ((box.right * zoom).ceil() + 3.0 - left).to_u64()
+    let height = (top - (box.low * zoom).floor() + 3.0).to_u64()
+    let samples = view.samples
+    let wide = width * samples
+    let high = height * samples
+    let count = wide * high
+    let color: Vec<Vec3> = Vec.filled(count, vec(0.0, 0.0, 0.0))
+    let normal: Vec<Vec3> = Vec.filled(count, vec(0.0, 0.0, 0.0))
+    let depth: Vec<f32> = Vec.filled(count, 0.0 - FAR)
+    let cover: Vec<f32> = Vec.filled(count, 0.0)
+    let list: Vec<u32> = []
+    let wide_list: Vec<u32> = []
+    let tile: u64 = 12
+    let fine = 1.0 / (zoom * samples.to_f32())
+    let rows = (high + tile - 1) / tile
+    let columns = (wide + tile - 1) / tile
+    for tile_y in 0..rows {
+        for tile_x in 0..columns {
+            let half = tile.to_f32() * 0.5
+            let middle_x = left / zoom + (tile_x.to_f32() * tile.to_f32() + half) * fine
+            let middle_y = top / zoom - (tile_y.to_f32() * tile.to_f32() + half) * fine
+            gather(parts, view, middle_x, middle_y, half * fine, fine * 2.0, mut list)
+            if list.len() == 0 { continue }
+            gather(parts, view, middle_x, middle_y, half * fine, view.reach, mut wide_list)
+            for inner in 0..tile * tile {
+                let column = tile_x * tile + inner % tile
+                let row = tile_y * tile + inner / tile
+                if column >= wide || row >= high { continue }
+                let side = left / zoom + (column.to_f32() + 0.5) * fine
+                let up = top / zoom - (row.to_f32() + 0.5) * fine
+                let found = march(parts, list, view, side, up, box.front, box.back)
+                if found < box.back { continue }
+                let spot = vec(side, 0.0, 0.0).add(view.up.times(up)).add(view.toward.times(found))
+                let result = shade(scene, view, list, wide_list, spot)
+                let index = row * wide + column
+                color[index] = result.color
+                normal[index] = result.normal
+                depth[index] = found
+                cover[index] = result.opacity
+            }
+        }
+    }
+    let buffer = Buffer { color: color, normal: normal, depth: depth, cover: cover, wide: wide, high: high }
+    let marks = if view.contour { outline(buffer, samples, view.reach) } else { Vec.filled(count, 0.0) }
+    shrink(buffer, marks, samples, width, height, 0.0 - left, top)
+}
+
+/// Darkness of the drawn line per sample: outside around the figure and inside at depth steps.
+fn outline(buffer: Buffer, samples: u64, reach: f32) -> Vec<f32> {
+    let wide = buffer.wide.to_i64()
+    let high = buffer.high.to_i64()
+    let marks: Vec<f32> = Vec.filled(buffer.depth.len(), 0.0)
+    let around = samples.to_i64()
+    for row in 0..high {
+        for column in 0..wide {
+            let index = (row * wide + column).to_u64()
+            let own = buffer.depth[index]
+            let mark: f32 = 0.0
+            for step_y in (0 - around)..=around {
+                for step_x in (0 - around)..=around {
+                    let square = step_x * step_x + step_y * step_y
+                    if square == 0 || square > around * around { continue }
+                    let other_x = column + step_x
+                    let other_y = row + step_y
+                    if other_x < 0 || other_y < 0 || other_x >= wide || other_y >= high { continue }
+                    let other = (other_y * wide + other_x).to_u64()
+                    if own < 0.0 - FAR * 0.5 {
+                        mark = std.f32.max(mark, buffer.cover[other])
+                    } else {
+                        // The farther side of a step gets the line.
+                        let gap = buffer.depth[other] - own
+                        if gap > reach * 0.45 && gap < FAR * 0.5 { mark = std.f32.max(mark, 0.5 * ramp(reach * 0.45, reach * 1.3, gap)) }
+                    }
+                }
+            }
+            marks[index] = mark
+        }
+    }
+    marks
+}
+
+fn byte_of(value: f32) -> u8 { std.f32.clamp(value * 255.0 + 0.5, 0.0, 255.0).to_u8() }
+fn screen_byte(value: f32) -> u8 { byte_of(clamp01(value).pow(1.0 / 2.2)) }
+
+/// Averages the samples to atlas pixels.
+fn shrink(buffer: Buffer, marks: [f32], samples: u64, width: u64, height: u64, anchor_x: f32, anchor_y: f32) -> Picture {
+    let line = vec(0.0065, 0.004, 0.011)
+    let color: Vec<u8> = Vec.with_capacity<u8>(width * height * 4)
+    let normal: Vec<u8> = Vec.with_capacity<u8>(width * height * 3)
+    let amount = (samples * samples).to_f32()
+    for row in 0..height {
+        for column in 0..width {
+            let sum = vec(0.0, 0.0, 0.0)
+            let bend = vec(0.0, 0.0, 0.0)
+            let cover: f32 = 0.0
+            let solid: f32 = 0.0
+            for inner in 0..samples * samples {
+                let index = (row * samples + inner / samples) * buffer.wide + column * samples + inner % samples
+                let own = buffer.cover[index]
+                let mark = marks[index]
+                if own > 0.0 {
+                    sum = sum.add(buffer.color[index].mix(line, mark).times(own))
+                    bend = bend.add(buffer.normal[index])
+                    cover += own
+                    solid += 1.0
+                } else if mark > 0.0 {
+                    sum = sum.add(line.times(mark * 0.9))
+                    cover += mark * 0.9
+                }
+            }
+            let share = 1.0 / std.f32.max(cover, 0.001)
+            color.push(screen_byte(sum.x * share))
+            color.push(screen_byte(sum.y * share))
+            color.push(screen_byte(sum.z * share))
+            color.push(byte_of(cover / amount))
+            let even = 1.0 / std.f32.max(solid, 1.0)
+            normal.push(byte_of(0.5 + 0.5 * bend.x * even))
+            normal.push(byte_of(0.5 + 0.5 * bend.y * even))
+            normal.push(byte_of(bend.z / amount))
+        }
+    }
+    Picture { width: width, height: height, anchor_x: anchor_x, anchor_y: anchor_y, color: color, normal: normal }
+}
