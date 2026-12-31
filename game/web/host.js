@@ -1,9 +1,10 @@
 // Browser host: input, fixed time step, drawing, sound, storage. Contains no game rules.
-import { loadGame, KEYS } from './bridge.js'
+import { loadGame, KEYS, STRIDE } from './bridge.js'
 import { loadAtlas } from './atlas.js'
 import { loadFonts } from './text.js'
 import { createRenderer } from './gl.js'
 import { readGamepad } from './gamepad.js'
+import { createSound } from './audio.js'
 
 const VIEW = { width: 960, height: 540 }
 // Number from game_stat in game/wasm.blood
@@ -14,23 +15,8 @@ const SOUND_KEY = 'overdue-sound'
 // auto, high, medium or low
 const QUALITY_KEY = 'overdue-quality'
 
-// Sound number -> [wave or 'noise', start frequency, end frequency, seconds, volume, minimum gap in seconds]
-const SOUNDS = {
-  1: ['noise', 900, 200, 0.25, 0.5, 0.1],
-  2: ['square', 900, 1100, 0.04, 0.05, 0.05],
-  3: ['sawtooth', 200, 70, 0.18, 0.28, 0.1],
-  4: ['sawtooth', 180, 35, 0.9, 0.3, 0.5],
-  5: ['noise', 500, 120, 0.09, 0.3, 0.08],
-  6: ['noise', 260, 60, 0.22, 0.4, 0.08],
-  7: ['noise', 2600, 1200, 0.16, 0.35, 0.1],
-  8: ['noise', 180, 70, 0.14, 0.9, 0.05],
-  9: ['noise', 1500, 500, 0.18, 0.4, 0.05],
-  10: ['noise', 5000, 1800, 0.3, 0.4, 0.05],
-  11: ['noise', 4200, 500, 0.14, 0.22, 0.1],
-  12: ['triangle', 190, 178, 0.6, 0.3, 0.2],
-  13: ['sawtooth', 62, 40, 1.1, 0.45, 0.5],
-  14: ['square', 130, 110, 0.12, 0.15, 0.1],
-}
+// Entry of the drawing list that names the floor, see game/draw.blood
+const SHAPE_GROUND = 14
 
 const KEY_MAP = {
   ArrowLeft: KEYS.left,
@@ -73,7 +59,6 @@ let held = 0
 // A short tap counts as held for at least one time step.
 let tapped = 0
 const pointer = { x: 0, y: 0 }
-let audio = null
 
 function resize() {
   const ratio = Math.min(window.devicePixelRatio || 1, 2)
@@ -94,12 +79,10 @@ function movePointer(event) {
 }
 
 const sound = { volume: 0.6, muted: false }
-let master = null
-let noise = null
-const lastPlayed = new Map()
+let effects = null
 
 function applySound() {
-  if (master) master.gain.value = sound.muted ? 0 : sound.volume
+  if (effects) effects.set(sound)
   muteButton.textContent = sound.muted ? 'Sound off' : 'Sound on'
   muteButton.setAttribute('aria-pressed', String(sound.muted))
   volumeSlider.value = String(sound.volume)
@@ -120,50 +103,6 @@ function restoreSound() {
     // keep the defaults
   }
   applySound()
-}
-
-// Browsers allow sound only after an input.
-function wakeAudio() {
-  if (!audio) {
-    audio = new AudioContext()
-    master = audio.createGain()
-    const limiter = audio.createDynamicsCompressor()
-    master.connect(limiter).connect(audio.destination)
-    noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate)
-    const samples = noise.getChannelData(0)
-    for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1
-    applySound()
-  }
-  if (audio.state === 'suspended') audio.resume()
-}
-
-function playSound(number) {
-  const entry = SOUNDS[number]
-  if (!audio || !entry || sound.muted) return
-  const [wave, from, to, duration, volume, gap] = entry
-  const start = audio.currentTime
-  if (start - (lastPlayed.get(number) ?? -1) < gap) return
-  lastPlayed.set(number, start)
-  const gain = audio.createGain()
-  gain.gain.setValueAtTime(volume, start)
-  gain.gain.exponentialRampToValueAtTime(0.001, start + duration)
-  gain.connect(master)
-  const source = wave === 'noise' ? audio.createBufferSource() : audio.createOscillator()
-  if (wave === 'noise') {
-    source.buffer = noise
-    const filter = audio.createBiquadFilter()
-    filter.type = 'bandpass'
-    filter.frequency.setValueAtTime(from, start)
-    filter.frequency.exponentialRampToValueAtTime(to, start + duration)
-    source.connect(filter).connect(gain)
-  } else {
-    source.type = wave
-    source.frequency.setValueAtTime(from, start)
-    source.frequency.exponentialRampToValueAtTime(to, start + duration)
-    source.connect(gain)
-  }
-  source.start(start)
-  source.stop(start + duration)
 }
 
 // Storage can be blocked (private window, embedded page). The game then runs without it.
@@ -193,12 +132,12 @@ const showError = (error) => showMessage(`The game was stopped: ${error.message}
 
 function listen() {
   muteButton.addEventListener('click', () => {
-    wakeAudio()
+    effects.wake()
     changeSound({ muted: !sound.muted })
     muteButton.blur()
   })
   volumeSlider.addEventListener('input', () => {
-    wakeAudio()
+    effects.wake()
     changeSound({ volume: Number(volumeSlider.value), muted: false })
   })
   volumeSlider.addEventListener('change', () => volumeSlider.blur())
@@ -209,7 +148,7 @@ function listen() {
     const bit = KEY_MAP[event.code]
     if (!bit) return
     event.preventDefault()
-    wakeAudio()
+    effects.wake()
     held |= bit
     tapped |= bit
   })
@@ -222,7 +161,7 @@ function listen() {
   canvas.addEventListener('pointermove', movePointer)
   canvas.addEventListener('pointerdown', (event) => {
     movePointer(event)
-    wakeAudio()
+    effects.wake()
     held |= KEYS.pointer
     tapped |= KEYS.pointer
   })
@@ -233,6 +172,12 @@ function listen() {
 
 // Time lapse for testing late parts of a run: index.html#tempo=20
 const readTempo = () => Number(new URLSearchParams(location.hash.slice(1)).get('tempo')) || 1
+
+// Place of the ambience. The floor is among the first entries of a scene, views without it are silent.
+function readPlace(shapes) {
+  for (let index = 0; index < Math.min(shapes.length, STRIDE * 8); index += STRIDE) if (shapes[index] === SHAPE_GROUND) return shapes[index + 3]
+  return -1
+}
 
 export async function openRenderer(assets) {
   resize()
@@ -250,6 +195,7 @@ export async function start(wasmBytes, assets) {
   }
   const game = await loadGame(wasmBytes, Date.now())
   game.restore(readStored(SAVE_KEY))
+  effects = createSound()
   restoreSound()
   resize()
   listen()
@@ -274,7 +220,7 @@ export async function start(wasmBytes, assets) {
       while (backlog >= stepMs) {
         game.step(held | pad | tapped, pointer.x, pointer.y)
         tapped = 0
-        game.sounds().forEach(playSound)
+        effects.play(game.sounds())
         backlog -= stepMs
       }
       // Browsers only close windows that a page opened itself. Otherwise the goodbye view stays.
@@ -283,6 +229,7 @@ export async function start(wasmBytes, assets) {
       lastPhase = phase
       const { shapes, texts } = game.frame()
       renderer.draw(shapes, texts, now)
+      effects.enter(readPlace(shapes))
       const progress = game.progress()
       if (progress) writeStored(SAVE_KEY, progress)
       requestAnimationFrame(loop)

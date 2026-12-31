@@ -47,6 +47,7 @@ Needs Blood 0.0.28, Clang 16 or newer, wasm-ld and Node.js 18 or newer.
 blood check && blood lint && blood test
 node tools/build.mjs
 node tools/smoke.mjs
+node tools/sounds.mjs
 node tools/balance.mjs 6
 node tools/balance.mjs 6 auto 12 '' arena
 node tools/balance.mjs 6 veteran

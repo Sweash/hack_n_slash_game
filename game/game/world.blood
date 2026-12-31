@@ -41,6 +41,40 @@ pub const SOUND_ZAP: u32 = 11
 pub const SOUND_BELL: u32 = 12
 pub const SOUND_BOSS: u32 = 13
 pub const SOUND_DENY: u32 = 14
+/// The host drops the general sound of a find or an event when a special one follows in the same step.
+pub const SOUND_GAVEL: u32 = 15
+pub const SOUND_LETTER: u32 = 16
+pub const SOUND_COIN: u32 = 17
+pub const SOUND_FIRE: u32 = 18
+pub const SOUND_TAPE: u32 = 19
+pub const SOUND_DOG: u32 = 20
+pub const SOUND_CLIP: u32 = 21
+pub const SOUND_SPIKES: u32 = 22
+pub const SOUND_SHATTER: u32 = 23
+pub const SOUND_FREEZE: u32 = 24
+pub const SOUND_RUNE: u32 = 25
+pub const SOUND_CHEST: u32 = 26
+pub const SOUND_MAGNET: u32 = 27
+pub const SOUND_BOMB: u32 = 28
+pub const SOUND_SNACK: u32 = 29
+pub const SOUND_STAMP: u32 = 30
+pub const SOUND_EVENT: u32 = 31
+pub const SOUND_WARNING: u32 = 32
+pub const SOUND_SLAM: u32 = 33
+pub const SOUND_DASH: u32 = 34
+pub const SOUND_MIMIC: u32 = 35
+pub const SOUND_BREAK: u32 = 36
+pub const SOUND_HOVER: u32 = 37
+pub const SOUND_CLICK: u32 = 38
+pub const SOUND_PAGE: u32 = 39
+pub const SOUND_WIN: u32 = 40
+pub const SOUND_BLAST: u32 = 41
+pub const SOUND_FALL: u32 = 42
+pub const SOUND_STEAM: u32 = 43
+pub const SOUND_GEAR: u32 = 44
+pub const SOUND_SEAL: u32 = 45
+pub const SOUND_DOOR: u32 = 46
+pub const SOUND_THROW: u32 = 47
 
 /// Input of one time step: held keys as bits, pointer in game coordinates.
 @derive(Copy) pub struct Input {
@@ -517,6 +551,22 @@ pub fn World.start_run(mut world: World) {
     world.sounds.push(SOUND_START)
 }
 
+/// Adds a sound once per step, however many rivals share it.
+pub fn World.hear(mut world: World, sound: u32) { if !world.sounds.contains(sound) { world.sounds.push(sound) } }
+
+/// Position in a menu as one number, so that every move of the choice can be heard.
+fn World.menu_place(world: World) -> u64 {
+    world.selected + 100 * world.guide_entry + 10000 * world.rune_chosen + 100000 * world.seal_chosen
+}
+
+/// Menus answer a moved choice, a turned page and the way back, unless something louder happened.
+fn World.hear_menu(mut world: World, phase: Phase, place: u64, page: u64) {
+    if world.sounds.len() > 0 { return }
+    if world.phase != phase { world.sounds.push(SOUND_CLICK) }
+    else if world.page + 10 * world.guide_tab != page { world.sounds.push(SOUND_PAGE) }
+    else if world.menu_place() != place { world.sounds.push(SOUND_HOVER) }
+}
+
 pub fn World.tell(mut world: World, message: str) {
     world.notice = message.clone()
     world.notice_left = 3.5
@@ -550,6 +600,7 @@ pub fn World.step(mut world: World, input: Input) {
         world.auto_walk = !world.auto_walk
         world.tell(if world.auto_walk { "Auto walk on" } else { "Auto walk off" })
     }
+    if pressed & (KEY_AUTO_SIGN | KEY_AUTO_WALK | KEY_FOCUS) != 0 { world.sounds.push(SOUND_CLICK) }
     if pressed & KEY_VETERAN != 0 { world.veteran = true }
     if pressed & KEY_FOCUS != 0 {
         world.progress.focus = (world.progress.focus + 1) % FOCUSES.len()
@@ -559,6 +610,9 @@ pub fn World.step(mut world: World, input: Input) {
     let confirm = pressed & (KEY_CONFIRM | KEY_ACTION) != 0
     let click = pressed & KEY_POINTER != 0
     let pause = pressed & KEY_PAUSE != 0
+    let phase_before = world.phase
+    let place_before = world.menu_place()
+    let page_before = world.page + 10 * world.guide_tab
     match world.phase {
         .Title | .Paused => world.step_menu(input, pressed)
         .Lobby => world.step_lobby(input, pressed)
@@ -584,6 +638,7 @@ pub fn World.step(mut world: World, input: Input) {
             } else if pause { world.to_lobby() }
         }
     }
+    world.hear_menu(phase_before, place_before, page_before)
 }
 
 fn World.to_title(mut world: World) {
@@ -633,7 +688,7 @@ pub fn World.finish(mut world: World, won: bool) {
     world.book_tally()
     world.check_cases()
     world.save_pending = true
-    world.sounds.push(if won { SOUND_BOSS } else { SOUND_OVER })
+    world.sounds.push(if won { SOUND_WIN } else { SOUND_OVER })
 }
 
 fn axis(held: u32, negative: u32, positive: u32) -> f32 {
@@ -649,10 +704,14 @@ fn World.play(mut world: World, input: Input) {
     world.health = std.f32.min(world.health + world.regen * STEP_SECONDS, world.health_full)
     world.rune_budget = 40
     world.move_hero(input)
+    let broken_before = world.broken.len()
     world.break_props()
+    if world.broken.len() > broken_before { world.hear(SOUND_BREAK) }
     world.run_sites()
     world.run_gifts()
+    let warning_before = world.event_warning
     world.run_events()
+    if world.event_warning > warning_before { world.hear(SOUND_EVENT) }
     world.fill_crowd()
     world.sort_cells()
     world.move_crowd()

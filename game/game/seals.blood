@@ -44,7 +44,7 @@ pub fn World.press_seal(mut world: World, row: u64, place: u64) {
             world.save_pending = true
         }
     }
-    world.sounds.push(SOUND_SHELVE)
+    world.sounds.push(SOUND_SEAL)
     world.close_seals()
 }
 

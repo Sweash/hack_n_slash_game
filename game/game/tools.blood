@@ -49,8 +49,15 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
         let y = world.enemies[index].y
         world.blasts.push(Blast { x, y, damage: damage * 0.6 })
     }
-    if sheet.rune_level > 0 { world.run_rune(index, tool, damage, crit) }
+    if sheet.rune_level > 0 {
+        let budget = world.rune_budget
+        let frozen = world.enemies[index].frozen_left > 0.0
+        world.run_rune(index, tool, damage, crit)
+        if world.enemies[index].frozen_left > 0.0 && !frozen { world.hear(SOUND_FREEZE) }
+        if world.rune_budget < budget && (sheet.rune == RUNE_RICOCHET || sheet.rune == RUNE_THUNDER) { world.hear(if sheet.rune == RUNE_THUNDER { SOUND_ZAP } else { SOUND_RUNE }) }
+    }
     world.touch_hit(index, tool, crit)
+    world.hear(SOUND_HIT)
     // A frozen debtor breaks into pieces that hurt its neighbors.
     if world.enemies[index].health <= 0.0 && world.enemies[index].frozen_left > 0.0 && world.blasts.len() < 24 {
         let x = world.enemies[index].x
@@ -95,7 +102,7 @@ pub fn World.run_blasts(mut world: World) {
         world.marks.push(Mark { kind: if blast.ice { MARK_SHATTER } else { MARK_BLAST }, x: blast.x, y: blast.y, size: 66.0, angle: 0.0, left: 0.3, life: 0.3 })
         if blast.ice { world.burst(PARTICLE_MAGIC, blast.x, blast.y, 9, 0xbfeaf5) } else { world.burst(PARTICLE_EMBER, blast.x, blast.y, 8, 0xff7a33) }
         for index in world.enemies_near(blast.x, blast.y, 66.0) { world.wound(index, blast.damage, false) }
-        world.sounds.push(SOUND_KILL)
+        world.hear(if blast.ice { SOUND_SHATTER } else { SOUND_BLAST })
     }
     world.blasts.clear()
 }
@@ -169,7 +176,7 @@ fn World.swing_gavel(mut world: World) {
         world.strike(index, TOOL_GAVEL)
     }
     world.marks.push(Mark { kind: MARK_SWING, x: half, y: 0.0, size: radius, angle, left: 0.16, life: 0.16 })
-    world.sounds.push(SOUND_HIT)
+    world.hear(SOUND_GAVEL)
 }
 
 fn World.send_letters(mut world: World) {
@@ -188,6 +195,7 @@ fn World.send_letters(mut world: World) {
             left: 1.3, pierce: 6, last: 0,
         })
     }
+    world.hear(SOUND_LETTER)
 }
 
 pub fn World.move_letters(mut world: World) {
@@ -243,7 +251,10 @@ fn World.circle_coins(mut world: World) {
     for coin in 0..sheet.count {
         let (x, y) = world.coin_place(coin)
         world.set_impact(x, y)
-        for index in world.enemies_near(x, y, 19.0 * sheet.area) { world.strike(index, TOOL_CHANGE) }
+        for index in world.enemies_near(x, y, 19.0 * sheet.area) {
+            world.strike(index, TOOL_CHANGE)
+            world.hear(SOUND_COIN)
+        }
     }
 }
 
@@ -262,6 +273,7 @@ fn World.light_files(mut world: World) {
             }
         }
         world.fires.push(Fire { x, y, radius: TOOLS[TOOL_PAPER].radius * sheet.area, left: 3.6, tick: 0.0 })
+        world.hear(SOUND_FIRE)
     }
 }
 
@@ -327,7 +339,7 @@ fn World.stretch_tape(mut world: World) {
         }
         world.marks.push(Mark { kind: MARK_TAPE, x: 14.0 * sheet.area, y: 0.0, size: length, angle, left: 0.22, life: 0.22 })
     }
-    world.sounds.push(SOUND_HIT)
+    world.hear(SOUND_TAPE)
 }
 
 fn World.throw_clips(mut world: World) {
@@ -342,6 +354,7 @@ fn World.throw_clips(mut world: World) {
         if world.clips.len() >= 40 { return }
         let angle = first + index.to_f32() * std.f32.TAU / count.to_f32()
         world.clips.push(Clip { x: world.hero_x, y: world.hero_y, way_x: std.f32.cos(angle), way_y: std.f32.sin(angle), age: 0.0, tick: 0.0 })
+        world.hear(SOUND_CLIP)
     }
 }
 
@@ -384,7 +397,7 @@ fn World.raise_spikes(mut world: World) {
         for index in world.enemies_near(world.hero_x, world.hero_y, radius) { world.strike(index, TOOL_CLAIM) }
     }
     world.marks.push(Mark { kind: MARK_SPIKES, x: world.hero_x, y: world.hero_y, size: radius, angle: world.orbit, left: 0.3, life: 0.3 })
-    world.sounds.push(SOUND_HIT)
+    world.hear(SOUND_SPIKES)
 }
 
 pub fn World.run_dogs(mut world: World) {
@@ -432,6 +445,7 @@ pub fn World.run_dogs(mut world: World) {
             if world.rng.unit_f32() < std.f32.fract(sheet.multi) { bites += 1 }
             if world.echoes(TOOL_DOG) { bites += 1 + world.runes[TOOL_DOG].level }
             world.set_impact(dog.x, dog.y)
+            world.hear(SOUND_DOG)
             // A bite also reaches whoever stands right next to the prey.
             for index in world.enemies_near(dog.x, dog.y, 20.0 * sheet.area) {
                 for _ in 0..std.num.min(bites, 8) { world.strike(index, TOOL_DOG) }

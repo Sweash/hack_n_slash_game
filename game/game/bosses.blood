@@ -130,6 +130,7 @@ pub fn World.quake(mut world: World, strength: f32) { world.shake = std.f32.min(
 
 fn World.warn(mut world: World, warning: Warning) {
     if world.warnings.len() < 80 { world.warnings.push(warning) }
+    world.hear(SOUND_WARNING)
 }
 
 fn World.shoot(mut world: World, x: f32, y: f32, angle: f32, speed: f32, left: f32, damage: f32, look: u64) {
@@ -169,7 +170,7 @@ fn World.guide_rival(mut world: World, mut enemy: Enemy, away_x: f32, away_y: f3
         enemy.act = ACT_DASH
         enemy.act_time = 0.0
         enemy.act_full = if enemy.kind == KIND_BRUTE { CHARGE_SECONDS } else { DASH_SECONDS }
-        world.sounds.push(SOUND_HIT)
+        world.hear(SOUND_DASH)
         return true
     }
     // An enraged shark dashes again at once.
@@ -366,6 +367,7 @@ pub fn World.run_warnings(mut world: World) {
             EFFECT_COINS => {
                 for index in 0..9 { world.shoot(x, y, angle + (index.to_f32() - 4.0) * 0.13, 190.0, 3.0, warning.damage, 1) }
                 world.spray(PARTICLE_COIN, x, y, 10, angle, 0.6, 0xffd75e)
+                world.hear(SOUND_COIN)
             }
             EFFECT_PAPER => {
                 for index in 0..26 {
@@ -373,6 +375,7 @@ pub fn World.run_warnings(mut world: World) {
                     if turn_between(way, angle) > warning.width { world.shoot(x, y, way, 140.0, 4.0, warning.damage, 3) }
                 }
                 world.burst(PARTICLE_PAPER, x, y, 12, 0xefe3c8)
+                world.hear(SOUND_THROW)
             }
             EFFECT_KEYS => {
                 for index in 0..5 {
@@ -382,6 +385,7 @@ pub fn World.run_warnings(mut world: World) {
                     world.shots[last].back_x = std.f32.cos(way) * -255.0
                     world.shots[last].back_y = std.f32.sin(way) * -255.0
                 }
+                world.hear(SOUND_CLIP)
             }
             EFFECT_BEAM => {
                 world.zones.push(Zone { kind: ZONE_BEAM, x, y, angle, size: warning.size, width: warning.width, spin: warning.spin, left: 2.6, total: 2.6, damage: warning.damage, owner: warning.owner })
@@ -391,6 +395,7 @@ pub fn World.run_warnings(mut world: World) {
             EFFECT_WALL => {
                 let half = warning.size * 0.5
                 world.zones.push(Zone { kind: ZONE_WALL, x: x + std.f32.cos(angle) * half, y: y + std.f32.sin(angle) * half, angle, size: half, width: warning.width, left: 3.6, total: 3.6, damage: warning.damage, owner: warning.owner })
+                world.hear(SOUND_FIRE)
             }
             EFFECT_BITE | EFFECT_STAMP | EFFECT_STOMP | EFFECT_SLAM | EFFECT_CANDLE => {
                 if warning.holds(hero_x, hero_y, HERO_RADIUS * 0.6) { world.hurt(warning.damage, 100 + warning.effect) }
@@ -403,7 +408,7 @@ pub fn World.run_warnings(mut world: World) {
                     world.scatter(if warning.effect == EFFECT_STAMP { PARTICLE_INK } else { PARTICLE_SMOKE }, x, y, warning.size * 0.7, 10, if warning.effect == EFFECT_STAMP { 0xc4303b } else { 0x8a7a90 })
                     world.quake(if warning.effect == EFFECT_SLAM { 0.7 } else { 0.35 })
                 }
-                world.sounds.push(SOUND_HIT)
+                world.hear(match warning.effect { EFFECT_STAMP | EFFECT_STOMP => SOUND_STAMP, EFFECT_CANDLE => SOUND_BLAST, _ => SOUND_SLAM })
             }
             _ => {}
         }

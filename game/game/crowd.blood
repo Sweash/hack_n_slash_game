@@ -160,7 +160,10 @@ pub fn World.move_crowd(mut world: World) {
         if enemy.hidden || enemy.guard {
             if distance > (if enemy.hidden { 80.0 } else { 260.0 }) && enemy.health >= enemy.health_full { continue }
             enemy.guard = false
-            if enemy.hidden { world.reveal(mut enemy) }
+            if enemy.hidden {
+                world.reveal(mut enemy)
+                world.hear(SOUND_MIMIC)
+            }
         }
         let radius = enemy.radius()
         let speed = ENEMIES[kind].speed * world.speed_factor
@@ -246,7 +249,10 @@ pub fn World.move_crowd(mut world: World) {
             enemy.wait -= STEP_SECONDS
             if enemy.wait <= 0.0 && distance < 420.0 {
                 enemy.wait = 4.5
-                if world.shots.len() < 120 { world.shoot(enemy.x, enemy.y, std.f32.atan2(away_y, away_x), 125.0, 5.0, enemy.damage * 0.8, 0) }
+                if world.shots.len() < 120 {
+                    world.shoot(enemy.x, enemy.y, std.f32.atan2(away_y, away_x), 125.0, 5.0, enemy.damage * 0.8, 0)
+                    world.hear(SOUND_THROW)
+                }
             }
         }
         world.enemies[index] = enemy
@@ -300,6 +306,7 @@ pub fn World.bury_dead(mut world: World) {
         if enemy.kind == KIND_MIMIC { world.drops.push(Drop { x: enemy.x - 12.0, y: enemy.y, value: 0.0, prize: if enemy.elite { 4 } else { 7 }, fees: 6.0 }) }
         world.add_mark(Mark { kind: MARK_DEATH, x: enemy.x, y: enemy.y, size: enemy.radius(), angle: 0.0, left: 0.45, life: 0.45, info: kind.figure, face: enemy.face, elite: enemy.elite })
         world.burst(if enemy.kind == KIND_GHOST { PARTICLE_MAGIC } else { PARTICLE_INK }, enemy.x, enemy.y, if enemy.kind >= KIND_BOSS { 60 } else if enemy.elite { 18 } else if world.particles.len() < 700 { 4 } else { 1 }, if enemy.kind == KIND_GHOST { 0x7fb8ff } else { 0x6a4c8c })
+        world.hear(if enemy.kind >= KIND_BOSS { SOUND_FALL } else { SOUND_KILL })
         if enemy.kind >= KIND_BOSS {
             world.count(COUNT_BOSSES, 1)
             world.quake(1.0)
@@ -400,7 +407,14 @@ pub fn World.collect_drops(mut world: World) {
     if snacks > 0.0 { world.count(COUNT_SNACKS, snacks.to_u64()) }
     world.health = std.f32.min(world.health + snacks * SNACK_HEAL * world.health_full, world.health_full)
     world.drops.retain { drop => drop.value >= 0.0 }
-    world.sounds.push(SOUND_PICKUP)
+    if gained > 0.0 { world.hear(SOUND_PICKUP) }
+    if coins > 0.0 { world.hear(SOUND_COIN) }
+    if snacks > 0.0 { world.hear(SOUND_SNACK) }
+    if stamps > 0 { world.hear(SOUND_STAMP) }
+    if seals + runes > 0 { world.hear(SOUND_RUNE) }
+    if items > 0 { world.hear(SOUND_GEAR) }
+    if magnet { world.hear(SOUND_MAGNET) }
+    if bomb { world.hear(SOUND_BOMB) }
     for _ in 0..stamps {
         let stamp = world.rng.below(4)
         world.stamps[stamp] += 1
