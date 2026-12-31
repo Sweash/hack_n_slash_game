@@ -64,14 +64,13 @@ icon(81, 'rush-hour', () => {
     place(64, 80, 0, 1.12, () => imp('#ee4a62'))
 })
 icon(82, 'paper-cuts', () => {
-    place(60, 58, 16, 1, () => {
-        sheet(-40, -48, 80, 96, '#fff4da')
-        line('M-26 -28L10 -28M-26 -12L24 -12M-26 4L24 4', '#c0a08a', 5)
+    place(62, 60, 10, 1.05, () => {
+        sheet(-42, -52, 84, 104, '#fff4da')
+        line('M-28 -34L10 -34M-28 -18L-4 -18M12 24L26 24M-12 38L26 38', '#c0a08a', 6)
     })
-    shape('M6 84C40 90 84 72 120 28C118 76 74 116 18 108Z', PINK, { edge: 5 })
-    line('M14 90C54 90 88 70 114 42', '#fff0f4', 4)
-    centered(94, 104, 32, () => shape(DROP, '#e02a48', { edge: 5 }))
-    centered(62, 116, 0.1, () => spot(DROP, '#e02a48'))
+    shape('M4 92C36 76 74 50 120 12C96 58 60 88 10 106Z', '#e02a48', { edge: 4 })
+    centered(44, 104, 30, () => shape(DROP, '#e02a48', { edge: 6 }))
+    centered(76, 84, 26, () => shape(DROP, '#e02a48', { edge: 6 }))
 })
 function candle(x, bottom, wide, high, color = '#f7e6c2') {
     shape(rounded(x - wide / 2, bottom - high, wide, high, 5), color, { edge: 6 })
@@ -135,7 +134,6 @@ icon(126, 'continue', () => shape('M30 16C30 10 36 8 42 12L112 58C117 61 117 67 
 icon(127, 'character', () => place(64, 62, 0, 1.08, () => {
     clerk('#46568f')
     shape(rounded(-9, -28, 18, 12, 3), GOLD, { edge: 2, line: 3 })
-    spot(circle(-7, -2, 3) + circle(7, -2, 3), INK)
     line('M-11 8C-6 5 -2 8 0 6C2 8 6 5 11 8', '#4a2416', 5)
 }))
 icon(128, 'guide', () => {
@@ -160,18 +158,23 @@ icon(131, 'back', () => shape('M8 62L58 14L58 42L112 42C117 42 120 45 120 50L120
 const PLUS = 'M48 14L80 14L80 48L114 48L114 80L80 80L80 114L48 114L48 80L14 80L14 48L48 48Z'
 icon(132, 'plus', () => shape(PLUS, '#5fc852', { edge: 7 }))
 icon(133, 'minus', () => shape(rounded(14, 47, 100, 34, 5), '#e8503f', { edge: 7 }))
+// Badge for everything that works on its own.
+function automatic(x, y) {
+    shape(circle(x, y, 25), '#4faf4c', { edge: 5 })
+    spot(`M${x - 8} ${y - 14}L${x + 15} ${y}L${x - 8} ${y + 14}Z`, '#fffbe6')
+}
 icon(134, 'auto-sign', () => {
-    tube('M12 112C28 98 36 122 52 108C62 100 70 114 88 108', '#4a62c8', 6, { line: 6 })
+    tube('M12 112C28 98 36 122 52 108C62 100 70 114 88 108', '#5a78e8', 7, { line: 6 })
     shape('M34 96C36 70 48 24 118 6C122 40 104 72 58 84Z', '#e6ecff', { edge: 6 })
     line('M36 96C54 64 76 40 104 20', '#6474a8', 4)
     line('M72 74L66 58M90 60L82 42M56 50L62 60', '#6474a8', 3.5)
     shape('M24 106L34 78L50 88Z', GOLD, { edge: 3 })
+    automatic(98, 92)
 })
 icon(135, 'auto-walk', () => {
-    const half = () => boot('#a8623a')
-    place(38, 2, 0, 0.74, half)
-    place(-20, 24, 0, 0.8, half)
-    shape('M92 88L122 104L92 120Z', '#5fc852', { edge: 4 })
+    place(-6, 0, 0, 0.98, () => boot('#b06a3c'))
+    tube('M6 40L22 40M0 62L22 62M6 84L22 84', '#ffd98a', 6, { line: 6 })
+    automatic(98, 38)
 })
 icon(136, 'parcel', () => {
     shape('M64 10L116 32L116 92L64 118L12 92L12 32Z', '#c98d4e', { edge: 4 })
@@ -182,8 +185,10 @@ icon(136, 'parcel', () => {
     shape(blob(64, 32, 11, 1.5, 4, 8), '#e23a4a', { edge: 3 })
 })
 icon(137, 'merge', () => {
-    tube('M22 16L22 34C22 60 64 50 64 84M106 16L106 34C106 60 64 50 64 84', '#c08cf4', 14)
-    shape('M34 78L94 78L64 118Z', '#c08cf4', { edge: 5 })
+    const arrow = () => shape('M-62 -13L-40 -13L-40 -32L-8 0L-40 32L-40 13L-62 13Z', '#b07cf0', { edge: 5 })
+    place(68, 64, 0, 1, arrow)
+    place(60, 64, 180, 1, arrow)
+    shape(star(64, 64, 32, 14, 4), '#ffe07a', { edge: 5 })
 })
 icon(138, 'leave', () => {
     shape('M22 38L106 38L96 118L32 118Z', '#8c93a8', { edge: 7 })
@@ -255,9 +260,7 @@ icon(147, 'ritual-circle', () => {
     }
 })
 icon(148, 'pylon', () => {
-    glow(64, 56, 40, '#8ff0ff', 0.1)
-    obelisk('#4fb4ee')
-    signed('crystal', 64, 74, 0.1, strokes, INK)
+    obelisk('#35bfb0')
     tube('M64 48L78 70L64 92L50 70Z', '#dffaff', 6, { line: 5, join: 'miter' })
 })
 icon(149, 'wave', () => {
@@ -291,15 +294,12 @@ icon(153, 'mouse', () => {
     shape(rounded(56, 24, 16, 26, 8), '#6a6484', { edge: 3 })
 })
 icon(154, 'set', () => {
-    const piece = (x, y, color, sign) => place(x, y, 0, 1, () => {
-        shape(rounded(-24, -24, 48, 48, 8), color, { edge: 5 })
-        sign()
-    })
+    const piece = (x, y, color) => shape(rounded(x - 24, y - 24, 48, 48, 8), color, { edge: 5 })
     tube('M36 36L92 36L92 92L36 92Z', GOLD, 8)
-    piece(34, 34, '#e0485a', () => {})
-    piece(94, 34, '#4a90e0', () => {})
-    piece(34, 94, '#58b058', () => {})
-    piece(94, 94, '#a066e0', () => {})
+    piece(34, 34, '#3fa8a0')
+    piece(94, 34, '#3fa8a0')
+    piece(34, 94, '#3fa8a0')
+    piece(94, 94, '#3fa8a0')
     shape(circle(64, 64, 20), GOLD, { edge: 5 })
     tube('M54 64L61 72L75 56', '#fff8dc', 6, { line: 5 })
 })

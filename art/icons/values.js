@@ -12,7 +12,7 @@ const IRON = '#5f6478'
 const PAPER = '#f4e4bd'
 const WOOD = '#a8642f'
 const LEATHER = '#8a4d2c'
-const CLOTH = '#4a4470'
+const CLOTH = '#6764ae'
 const BRASS = '#d99a2b'
 const BONE = '#f0e2c4'
 
@@ -113,9 +113,9 @@ icon(6, 'base-damage', () => {
     gloss(ellipse(66, 34, 8, 5))
 })
 icon(7, 'amount', () => {
-    place(64, 84, -38, 0.95, () => place(0, -28, 0, 1, () => dagger('#f08a3c')))
-    place(64, 84, 38, 0.95, () => place(0, -28, 0, 1, () => dagger('#f08a3c')))
-    place(64, 78, 0, 1.12, () => place(0, -10, 0, 1, () => dagger('#ffc06a')))
+    place(28, 74, 0, 0.92, () => dagger('#f0563a'))
+    place(100, 74, 0, 0.92, () => dagger('#f0563a'))
+    place(64, 64, 0, 1.12, () => dagger('#ff9a42'))
 })
 icon(8, 'burn', () => flame(64, 64, 112))
 icon(9, 'health', () => heart(64, 66, 112, RED))

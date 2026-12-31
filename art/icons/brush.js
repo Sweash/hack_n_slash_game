@@ -2,6 +2,9 @@
 // Light always comes from the top left, also for parts that are turned.
 const SIZE = 128
 const SCALE = 4
+// Free space around the painting for ink, rim and shadow, and room to paint over the edge.
+const MARGIN = 7
+const SPARE = 20
 const INK = '#1b0f22'
 const LIGHT = '#fff3cf'
 const SHADE = '#2b0d3a'
@@ -251,14 +254,14 @@ function streaks(seed) {
     brush.save()
     brush.globalCompositeOperation = 'source-atop'
     brush.lineCap = 'round'
-    brush.filter = 'blur(2px)'
+    brush.filter = 'blur(4px)'
     for (let index = 0; index < 90; index++) {
         const x = random() * SIZE
         const y = random() * SIZE
         const length = 6 + random() * 16
-        brush.globalAlpha = 0.05 + random() * 0.07
+        brush.globalAlpha = 0.03 + random() * 0.05
         brush.strokeStyle = random() > 0.5 ? '#fff6dd' : '#240a33'
-        brush.lineWidth = 1 + random() * 3
+        brush.lineWidth = 2 + random() * 4
         brush.beginPath()
         brush.moveTo(x, y)
         brush.quadraticCurveTo(x + length * 0.5, y - length * 0.2, x + length, y - length * 0.75)
@@ -284,14 +287,39 @@ function widened(source, radius, color) {
     pen.fillRect(0, 0, sheet.width, sheet.height)
     return sheet
 }
+// Finds the painted area and moves it into the middle, as large as the margin allows.
+function fitted(source) {
+    const pixels = source.getContext('2d').getImageData(0, 0, source.width, source.height).data
+    let [left, top, right, bottom] = [source.width, source.height, 0, 0]
+    for (let index = 3; index < pixels.length; index += 4) {
+        if (pixels[index] < 90) continue
+        const x = (index >> 2) % source.width
+        const y = (index >> 2) / source.width | 0
+        left = Math.min(left, x)
+        right = Math.max(right, x)
+        top = Math.min(top, y)
+        bottom = Math.max(bottom, y)
+    }
+    const room = (SIZE - 2 * MARGIN) * SCALE
+    const zoom = Math.min(1.15, room / (right - left), room / (bottom - top))
+    const sheet = canvas(SIZE * SCALE)
+    const pen = sheet.getContext('2d')
+    pen.imageSmoothingQuality = 'high'
+    pen.translate(sheet.width / 2, sheet.height / 2)
+    pen.scale(zoom, zoom)
+    pen.drawImage(source, -(left + right) / 2, -(top + bottom) / 2)
+    return sheet
+}
 // The finished picture: shadow, light rim, ink outline, painting.
 function render(number) {
-    const painting = canvas(SIZE * SCALE)
-    brush = painting.getContext('2d')
+    const field = canvas((SIZE + 2 * SPARE) * SCALE)
+    brush = field.getContext('2d')
     brush.scale(SCALE, SCALE)
+    brush.translate(SPARE, SPARE)
     matrix = new DOMMatrix()
     icons[number].draw()
     streaks(number)
+    const painting = fitted(field)
     const large = canvas(SIZE * SCALE)
     const pen = large.getContext('2d')
     const rim = widened(painting, 5.4, '#fff0d0')

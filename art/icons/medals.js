@@ -62,7 +62,7 @@ icon(94, 'study', () => pylon('#a272ea', 'book', 50))
 function rune(seed, color, name, size = 66) {
     const stone = '#7b7288'
     const slab = blob(64, 64, 55, 5, seed, 9)
-    shape(slab, stone, { edge: 9 })
+    shape(slab, stone, { edge: 7 })
     within(slab, () => {
         const random = dice(seed)
         for (let index = 0; index < 16; index++) spot(blob(random() * 128, random() * 128, 5, 2, index + seed, 7), random() > 0.5 ? '#3d3350' : '#b9b0c2', 0.28)
@@ -74,7 +74,7 @@ function rune(seed, color, name, size = 66) {
 }
 icon(100, 'ricochet', () => rune(3, '#ff9a3c', 'ricochet', 58))
 icon(101, 'frost', () => rune(5, '#7fe4ff', 'snowflake', 66))
-icon(102, 'vampire', () => rune(8, '#ff4a5e', 'fangs', 62))
+icon(102, 'vampire', () => rune(8, '#ff4a5e', 'bat', 66))
 icon(103, 'giant', () => rune(9, '#ffb84a', 'giant', 60))
 icon(104, 'swarm', () => rune(14, '#b6f05a', 'swarm', 64))
 icon(105, 'echo', () => rune(16, '#c99aff', 'echo', 60))

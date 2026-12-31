@@ -30,7 +30,7 @@ icon(22, 'final-notice', () => {
         line('M-28 -34L8 -34M-28 -18L24 -18M-28 26L-6 26M-28 38L2 38', '#b08e74', 5)
     })
     centered(74, 66, 104, () => {
-        shape(BOLT, '#58c4ff', { edge: 6, depth: 0.25 })
+        shape(BOLT, '#2f9cf4', { edge: 6, depth: 0.3 })
         spot('M62 10L30 50L48 50L62 10Z', '#effbff', 0.85)
     })
 })
@@ -81,8 +81,6 @@ icon(27, 'guard-dog', () => {
 })
 icon(28, 'paper-clip', () => {
     place(64, 64, 38, 1, () => tube('M-10 -22L-10 30C-10 46 16 46 16 30L16 -32C16 -62 -30 -62 -30 -32L-30 32', '#9fb8dc', 11, { line: 8 }))
-    sparkle(26, 24, 12)
-    sparkle(106, 104, 10)
 })
 icon(29, 'counterclaim', () => {
     for (const [x, y, turn] of [[64, 16, 0], [112, 40, 62], [104, 82, 108], [24, 82, 252], [16, 40, 298]]) place(x, y, turn, 1, () => shape('M-13 16L0 -14L13 16Z', '#eef3e0', { edge: 3 }))
@@ -110,8 +108,7 @@ function link(x, y, turn, color = IRON) {
 icon(31, 'chain-letter', () => {
     place(64, 62, 0, 1.02, () => envelope('#f1dcae', null))
     for (const [x, y] of [[18, 34], [48, 53], [80, 73], [111, 92]]) link(x, y, 32, '#8f9ab4')
-    shape(circle(64, 63, 0.1), IRON, { line: 0 })
-    flame(104, 32, 46)
+    flame(102, 30, 62)
 })
 function pile(x, bottom, count, wide = 32, color = GOLD) {
     for (let index = 0; index < count; index++) {
@@ -149,6 +146,7 @@ function clerk(suit, hat = '#3a3350') {
     shape('M-9 17L9 17L0 40Z', '#fff4dc', { edge: 1, line: 3 })
     spot('M-4 24L4 24L5 44L0 50L-5 44Z', '#d63a46')
     shape(circle(0, -4, 20), '#e98d74', { edge: 5 })
+    spot('M-14 -4L-3 1C-5 7 -14 6 -14 -4ZM14 -4L3 1C5 7 14 6 14 -4Z', '#fff0a0')
     shape('M-19 -12C-19 -44 19 -44 19 -12Z', hat, { edge: 4 })
     shape(rounded(-30, -16, 60, 10, 5), hat, { edge: 3 })
 }
@@ -176,7 +174,6 @@ icon(36, 'bigger-shelf', () => {
     plank(8, 56, 112)
     plank(8, 105, 112)
     shape('M96 6L122 34L107 34L107 54L85 54L85 34L70 34Z', '#9be564', { edge: 5 })
-    place(90, 104, -90, 1, () => {})
     book(64, 104, 16, 38, '#c23b46', 14)
 })
 icon(37, 'panic-clause', () => {
@@ -189,41 +186,20 @@ icon(37, 'panic-clause', () => {
     shape(circle(98, 82, 12), '#ffd75e', { edge: 4 })
 })
 
-function stamp(color) {
-    place(48, 46, -14, 0.96, () => {
-        shape('M-12 -8C-6 -2 -10 10 -14 18L14 18C10 10 6 -2 12 -8Z', WOOD, { edge: 4 })
-        shape(circle(0, -20, 20), WOOD, { edge: 7 })
-        shape(rounded(-40, 14, 80, 20, 6), lighter(WOOD, 0.12), { edge: 5 })
-        shape(rounded(-36, 32, 72, 11, 3), color, { edge: 3 })
-    })
+// The rubber stamp carries its effect on the block.
+function stamp(color, draw) {
+    shape('M50 34C56 42 52 50 46 60L82 60C76 50 72 42 78 34Z', WOOD, { edge: 5 })
+    shape(ellipse(64, 22, 25, 19), WOOD, { edge: 7 })
+    gloss(ellipse(54, 15, 8, 4), 0.7)
+    shape(rounded(14, 100, 100, 18, 4), '#7a2438', { edge: 3 })
+    shape(rounded(6, 50, 116, 56, 9), color, { edge: 7 })
+    centered(64, 78, 42, draw)
 }
-icon(40, 'shelve', () => {
-    stamp(BLUE)
-    book(70, 100, 14, 32, '#6ab8f4')
-    book(85, 100, 16, 38, '#3f8fe0')
-    book(102, 100, 13, 30, '#8fd6ff')
-    shape(rounded(58, 98, 66, 14, 4), '#d8eeff', { edge: 3 })
-})
-icon(41, 'twice', () => {
-    stamp(GOLD)
-    place(74, 84, -6, 1, () => shape(rounded(-18, -20, 36, 44, 4), '#fff0b8', { edge: 3 }))
-    place(98, 94, 6, 1, () => {
-        shape(rounded(-20, -24, 40, 48, 4), GOLD, { edge: 4 })
-        line('M-8 -8C-8 -18 9 -18 9 -8C9 0 -8 4 -9 14L10 14', '#5a2410', 7)
-    })
-})
-icon(42, 'shred', () => {
-    stamp(RED)
-    shape('M68 62L116 62L116 88L68 88Z', PAPER, { edge: 3 })
-    for (const [x, high] of [[68, 30], [81, 24], [94, 32], [107, 22]]) shape(`M${x} 88L${x + 9} 88L${x + 7} ${88 + high}L${x - 2} ${86 + high}Z`, PAPER, { edge: 2, line: 3 })
-    shape(rounded(58, 78, 66, 14, 5), RED, { edge: 4 })
-})
-icon(43, 'redraw', () => {
-    stamp(GREEN)
-    const half = () => {
-        tube('M-25 2C-25 -16 -8 -27 9 -22', '#6fd06a', 11)
-        shape('M4 -40L32 -20L2 -5Z', '#6fd06a', { edge: 4 })
-    }
-    place(91, 86, 0, 0.98, half)
-    place(91, 86, 180, 0.98, half)
-})
+function printed(sign) {
+    strokes(sign.map(([data, width]) => [data, (width || 0) + 20]), INK)
+    strokes(sign, '#fff6dc')
+}
+icon(40, 'shelve', () => stamp(BLUE, () => printed([['M-34 88L134 88', 15], ['M-24 20L4 20L4 76L-24 76ZM14 4L40 4L40 76L14 76ZM50 26L76 26L76 76L50 76ZM88 12L114 6L128 72L102 78Z', 0]])))
+icon(41, 'twice', () => stamp('#e09a1e', () => printed([['M-20 32L22 80M22 32L-20 80', 17], ['M52 24C54 -2 98 -2 98 26C98 48 56 62 52 88L104 88', 17]])))
+icon(42, 'shred', () => stamp(RED, () => printed([['M-30 40L130 40', 13], ['M-8 -4L108 -4L108 30L-8 30ZM-8 52L10 52L6 100L-12 100ZM27 52L45 52L45 100L27 100ZM58 52L76 52L78 100L60 100ZM90 52L108 52L114 100L96 100Z', 0]])))
+icon(43, 'redraw', () => stamp(GREEN, () => place(50, 50, 0, 1.22, () => place(-50, -50, 0, 1, () => printed(TURNING)))))
