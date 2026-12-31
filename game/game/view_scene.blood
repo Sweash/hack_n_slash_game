@@ -67,12 +67,12 @@ fn World.draw_lobby(mut world: World) {
     if near < BUILDINGS.len() { world.lamp(BUILDINGS[near].x, BUILDINGS[near].y + 60.0, 170.0, 1.5, false, BUILDINGS[near].color) }
     for index in 0..BUILDINGS.len() { world.lamp(BUILDINGS[index].x, BUILDINGS[index].y + FOOT + 12.0, 120.0, 1.0, index % 2 == 0, BUILDINGS[index].color) }
     for piece in FURNITURE {
-        if piece.figure == 71 { world.lamp(piece.x, piece.y - 14.0, 200.0, 1.7, true, 0xffbe70) }
+        if piece.figure == 71 { world.lamp(piece.x, piece.y - 6.0, 200.0, 1.7, true, 0xffbe70) }
         if piece.figure == 105 { world.lamp(piece.x, piece.y - 10.0, 150.0, 1.8, true, 0xff8838) }
         if piece.figure == 100 { world.lamp(piece.x, piece.y - 20.0, 170.0, 1.0, false, 0x6fb8ff) }
     }
     world.drawing.layer(LAYER_GROUND)
-    world.drawing.decal(83, 480.0, 318.0, 1.05, 0.0, 0x9a86c8, 0.4)
+    world.drawing.decal(83, 480.0, 318.0, 1.05, 0.0, 0x8f7ad0, 0.26)
     for paper in 0..9 { world.drawing.decal(if paper % 3 == 0 { 81 } else { 82 }, 60.0 + (paper * 217 % 850).to_f32(), 214.0 + (paper * 131 % 270).to_f32(), 0.7, paper.to_f32() * 1.7, 0, 0.6) }
     world.drawing.patch(PATCH_RING, world.lobby_x, world.lobby_y + 20.0, 22.0, 1.0, 0.0, 0x8ff0a0, 0.6)
     world.drawing.layer(LAYER_WORLD)
@@ -103,8 +103,8 @@ fn World.draw_lobby(mut world: World) {
     if moment < 3.6 {
         let (x, y) = queue_place(turn % QUEUE_LENGTH)
         let alpha = std.f32.min(std.f32.min(moment * 5.0, (3.6 - moment) * 3.0), 1.0)
-        world.drawing.panel(x + 20.0, y + 22.0, 212.0, 26.0, PANEL_PAPER, 0, alpha)
-        world.drawing.text_within(GOSSIP[turn % GOSSIP.len()], x + 20.0, y + 22.5, 13.5, ALIGN_CENTER, 194.0, 0x2a2030, alpha)
+        world.drawing.panel(x - 40.0, y + 25.0, 212.0, 26.0, PANEL_PAPER, 0, alpha)
+        world.drawing.text_within(GOSSIP[turn % GOSSIP.len()], x - 40.0, y + 25.5, 13.5, ALIGN_CENTER, 194.0, 0x2a2030, alpha)
     }
     world.draw_top_bar()
 }
@@ -142,13 +142,13 @@ fn World.draw_plaza_item(mut world: World, kind: u64, index: u64, near: u64) {
             let building = BUILDINGS[index]
             let foot = building.y + FOOT
             world.drawing.model(90 + index.to_u32(), building.x, foot, 1.0, 0, 0, if near == index { MODEL_ELITE } else { 0 }, 1.0)
-            if index == BUILDING_PYLON { world.drawing.beam(building.x, foot - 90.0, 120.0, 11.0, -std.f32.PI * 0.5, PYLONS[world.progress.pylon].color, 0.5) }
+            if index == BUILDING_PYLON { world.drawing.beam(building.x, foot - 112.0, 150.0, 10.0, -std.f32.PI * 0.5, PYLONS[world.progress.pylon].color, 0.5) }
         }
         PLAZA_FURNITURE => {
             let piece = FURNITURE[index]
             world.drawing.model(piece.figure, piece.x, piece.y, piece.scale, 0, 0, 0, 1.0)
             if piece.figure == 105 { world.drawing.flame(piece.x, piece.y - 28.0, 34.0, 24.0, piece.x * 0.01, 0xff9028, 1.0) }
-            if piece.figure == 71 { world.drawing.glow(piece.x, piece.y - 78.0, 44.0, 0xffc070, 0.6) }
+            if piece.figure == 71 { for side in 0..2 { world.drawing.glow(piece.x - 19.0 + side.to_f32() * 38.0, piece.y - 47.0, 24.0, 0xffc070, 0.75) } }
         }
         PLAZA_QUEUE => {
             let (x, y) = queue_place(index)

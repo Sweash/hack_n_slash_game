@@ -18,8 +18,11 @@ export async function startShots(wasmBytes) {
     }
     let drawn = 0
     let drawTime = 0
+    // A path is a list of held keys with their number of steps.
     for (let step = 0; step < (wish.steps ?? 0); step += 1) {
-      game.step((wish.held ?? 0))
+      let past = step
+      const leg = (wish.path ?? []).find(([, length]) => (past -= length) < 0)
+      game.step(leg ? leg[0] : 0)
       const before = performance.now()
       game.frame()
       drawTime += performance.now() - before
@@ -30,7 +33,7 @@ export async function startShots(wasmBytes) {
     let best = null
     let bestCount = -1
     for (let step = 0; step < (wish.search ?? 1); step += 1) {
-      if (step) game.step(wish.held ?? 0)
+      if (step) game.step(0)
       const { shapes, texts } = game.frame()
       let count = 0
       for (let offset = 0; offset < shapes.length; offset += STRIDE) if ([16, 17, 18, 20, 21, 23, 24].includes(shapes[offset])) count += (shapes[offset] === 16 || shapes[offset] === 21 ? 1 : 6) * (shapes[offset] === wish.seek ? 40 : 1)

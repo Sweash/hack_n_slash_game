@@ -54,7 +54,7 @@ vec3 toScreen(vec3 value) { return pow(max(value, 0.0), vec3(0.4545)); }
 // Many lamps in one place add up without burning out the picture.
 vec3 lampLight(vec2 spot) {
   vec3 light = textureLod(lightColor, spot, 0.0).rgb;
-  return light / (1.0 + 0.44 * max(light.r, max(light.g, light.b)));
+  return light / (1.0 + 0.66 * max(light.r, max(light.g, light.b)));
 }
 // Direction to the light in screen coordinates (y down) with height.
 vec3 aimOfLight(vec4 aim) {
@@ -185,7 +185,7 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
       result = mix(result, vec3(1.9, 0.5, 0.07) * (0.12 + 1.3 * grey(result) + 0.55 * tongue), 0.22 + 0.4 * smoothstep(0.4, 0.75, tongue) * (0.35 + 0.65 * share.y));
     }
     if ((flags & 4) != 0) result = mix(result, vec3(0.32, 0.72, 1.15) * (grey(result) * 1.5 + 0.09), 0.6) + vec3(0.1, 0.24, 0.36) * pow(1.0 - normal.z, 2.0);
-    if ((flags & 1) != 0) result = mix(result, vec3(0.92, 0.8, 0.66) * (0.25 + 0.6 * normal.z) + result * 0.7, 0.5);
+    if ((flags & 1) != 0) result = mix(result, vec3(0.95, 0.62, 0.4) * (0.2 + 0.55 * normal.z) + result * 0.8, 0.4);
   }
   result += edgeGlow;
   vec4 body = vec4(result * alpha * visible, alpha * visible);
@@ -881,6 +881,9 @@ void main() {
   float vignette = 1.0 - smoothstep(0.16, 0.62, dot(centered, centered) * 1.35) * 0.72;
   value *= vignette;
   value *= mood.x;
+  // Very bright spots keep some color and never cover the figures in white
+  float peak = max(value.r, max(value.g, value.b));
+  value *= 1.0 / (1.0 + max(peak - 1.1, 0.0) * 0.4);
   value = value * (1.0 + value * 0.07) / (1.0 + value * 0.62);
   value = pow(max(value, 0.0), vec3(0.4545));
   float middle = dot(value, vec3(0.3, 0.59, 0.11));

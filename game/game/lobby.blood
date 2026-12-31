@@ -149,7 +149,7 @@ pub fn World.near_building(world: World) -> u64 {
 
 fn blocked(x: f32, y: f32) -> bool {
     for building in BUILDINGS {
-        if std.f32.abs(x - building.x) < 60.0 && y > building.y - 66.0 && y < building.y + 46.0 { return true }
+        if std.f32.abs(x - building.x) < 66.0 && y > building.y - 66.0 && y < building.y + 76.0 { return true }
     }
     // The fountain in the middle.
     std.f32.abs(x - 480.0) < 46.0 && y > 284.0 && y < 316.0

@@ -14,15 +14,15 @@ const { chromium } = createRequire(join(globals, 'index.js'))('playwright')
 const wishes = {
   title: { steps: 200 },
   lobby: { keys: ['confirm'], steps: 150 },
-  'lobby-near': { keys: ['confirm'], steps: 80, held: 1 },
+  'lobby-near': { keys: ['confirm'], steps: 130, path: [[1, 52], [4, 26]] },
   pause: { minute: 6, steps: 60, keys: [] },
   arena: { minute: 4, mode: 1, steps: 400, search: 60 },
 }
 for (let place = 0; place < 4; place += 1) {
-  for (const minute of [1, 5, 10, 15, 20]) wishes[`place${place}-minute${minute}`] = { minute: minute - 0.2, place, steps: 700, search: 90, seed: place + minute, hero: place }
+  for (const minute of [1, 5, 10, 15, 20]) wishes[`place${place}-minute${minute}`] = { minute: minute - 0.2, place, steps: minute === 20 ? 260 : 700, search: 90, seed: place + minute, hero: place }
 }
 for (let boss = 1; boss <= 4; boss += 1) {
-  for (let moment = 0; moment < 3; moment += 1) wishes[`boss${boss}-${moment}`] = { minute: 10, mode: boss === 1 ? 2 : 0, place: boss - 1, boss, steps: 260 + moment * 300, search: 260, seek: 20, seed: boss }
+  for (let moment = 0; moment < 3; moment += 1) wishes[`boss${boss}-${moment}`] = { minute: 10, mode: boss === 1 ? 2 : 0, place: boss - 1, boss, steps: 200 + moment * 420, search: 260, seek: 20, seed: boss }
 }
 
 const asked = (process.argv[2] ?? 'title,lobby,minute10').split(',')

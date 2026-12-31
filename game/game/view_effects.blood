@@ -8,7 +8,8 @@ const NUMBER_LIMIT: u64 = 16
 fn World.draw_effects_over(mut world: World, shift_x: f32, shift_y: f32) {
     let hero_x = world.hero_x + shift_x
     let hero_y = world.hero_y + shift_y
-    world.stage.calm = std.f32.clamp(16.0 / (world.marks.len() + 1).to_f32(), 0.3, 1.0)
+    world.stage.calm = std.f32.clamp(10.0 / (world.marks.len() + 1).to_f32(), 0.16, 1.0)
+    let sparkle = std.f32.clamp(70.0 / (world.particles.len() + 1).to_f32(), 0.3, 1.0)
     world.draw_dangers_over(shift_x, shift_y)
     for index in 0..world.particles.len() {
         let particle = world.particles[index]
@@ -17,11 +18,13 @@ fn World.draw_effects_over(mut world: World, shift_x: f32, shift_y: f32) {
         if x < -20.0 || y < -20.0 || x > 980.0 || y > 560.0 { continue }
         let share = particle.left / particle.life
         let size = match particle.kind { PARTICLE_SMOKE => particle.size * (2.6 - 1.4 * share), PARTICLE_SPARK => particle.size * 2.6, PARTICLE_EMBER => particle.size * 2.4, PARTICLE_MAGIC => particle.size * 3.4, PARTICLE_INK => particle.size * 1.5, _ => particle.size * 1.6 }
-        let alpha = if particle.kind == PARTICLE_SMOKE { 0.3 * share } else { std.f32.min(share * 2.0, 1.0) * (if particle.kind == PARTICLE_SPARK { 0.35 + 0.65 * world.stage.calm } else { 1.0 }) }
+        let alpha = if particle.kind == PARTICLE_SMOKE { 0.3 * share } else { std.f32.min(share * 2.0, 1.0) * (if particle.kind == PARTICLE_SPARK { sparkle * (0.3 + 0.7 * world.stage.calm) } else if particle.kind == PARTICLE_MAGIC || particle.kind == PARTICLE_EMBER { sparkle } else { 1.0 }) }
         world.drawing.particle(particle.kind, x, y, size, particle.turn, particle.color, alpha)
     }
     world.draw_flying(shift_x, shift_y)
     for index in 0..world.marks.len() { world.draw_mark(world.marks[index], shift_x, shift_y, hero_x, hero_y) }
+    // The hero shines through, so that nobody loses sight of him under all the tools.
+    if world.stage.calm < 0.75 { world.draw_hero(shift_x, shift_y, std.f32.min((0.75 - world.stage.calm) * 2.0, 0.7)) }
     if world.level_glow > 0.0 { world.drawing.beam(hero_x, hero_y + 14.0, 230.0, 30.0 * world.level_glow, -std.f32.PI * 0.5, 0xffe2a0, 0.8 * world.level_glow) }
     if world.health < world.health_full {
         let share = std.f32.max(world.health / world.health_full, 0.0)
@@ -120,7 +123,7 @@ fn World.draw_mark(mut world: World, mark: Mark, shift_x: f32, shift_y: f32, her
             let length: f32 = 330.0
             world.drawing.bolt(x + std.f32.sin(lean) * length, y - std.f32.cos(lean) * length, length, 2.3, std.f32.PI * 0.5 + lean, 0x5cb0ff, 0.75 * age * (0.5 + 0.5 * calm))
             world.drawing.glow(x, y, mark.size * 1.6, 0x5fb8ff, 0.5 * age * calm)
-            world.drawing.shockwave(x, y, mark.size * (1.2 - age * 0.7), 12.0, 0.35 * age, 0x9fdcff, 0.8 * age)
+            world.drawing.shockwave(x, y, mark.size * (1.2 - age * 0.7), 12.0, 0.3 * age * calm, 0x9fdcff, 0.7 * age * calm)
         }
         MARK_BELL => {
             world.drawing.shockwave(x, y, mark.size * (1.0 - age * age), 30.0, 0.9 * age, 0xc9a7ff, 1.0 * std.f32.min(age * 1.6, 1.0))
@@ -142,6 +145,7 @@ fn World.draw_mark(mut world: World, mark: Mark, shift_x: f32, shift_y: f32, her
             world.drawing.shockwave(x, y, mark.size * (1.0 - age * age), 60.0, 1.4 * age, 0xffc070, age)
         }
         MARK_HIT => {
+            if calm < 0.45 && (mark.x * 7.0).to_i64() % 3 != 0 { return }
             let warm: u32 = TOOLS[mark.info].color
             let turn = (mark.x * 0.31 + mark.y * 0.17)
             world.drawing.beam(x - std.f32.cos(turn) * mark.size, y - std.f32.sin(turn) * mark.size, mark.size * 2.0, 2.0, turn, warm, 0.8 * age * calm)

@@ -170,8 +170,8 @@ fn World.light_field(mut world: World, shift_x: f32, shift_y: f32, props: Vec<Pr
         let y = mark.y + shift_y
         match mark.kind {
             MARK_BOMB => world.lamp(x, y, 640.0, 5.0 * age, false, 0xffb060)
-            MARK_BLAST => world.lamp(x, y, mark.size * 3.0, 3.0 * age, false, 0xff9040)
-            MARK_ZAP => world.lamp(x, y, 170.0, 3.2 * age, false, 0x8fd4ff)
+            MARK_BLAST => world.lamp(x, y, mark.size * 2.6, 2.6 * age * (0.3 + 0.7 * world.stage.calm), false, 0xff9040)
+            MARK_ZAP => world.lamp(x, y, 150.0, 2.2 * age * world.stage.calm, false, 0x7fc4ff)
             MARK_LEVEL => world.lamp(x, y, 260.0, 3.0 * age, false, 0xffe0a0)
             MARK_BELL => world.lamp(x, y, mark.size * 1.4, 1.1 * age, false, 0xc9a7ff)
             MARK_SHATTER => world.lamp(x, y, 130.0, 1.6 * age, false, 0x9fe4ff)
@@ -205,7 +205,7 @@ fn World.light_field(mut world: World, shift_x: f32, shift_y: f32, props: Vec<Pr
     for prop in props {
         match prop.kind {
             65 => world.lamp(prop.x + shift_x, prop.y + shift_y - 24.0, 150.0, 1.4, true, 0xffb45e)
-            71 => world.lamp(prop.x + shift_x, prop.y + shift_y - 20.0, 210.0, 1.6, true, 0xffc070)
+            71 => world.lamp(prop.x + shift_x, prop.y + shift_y - 12.0, 210.0, 1.6, true, 0xffc070)
             67 => world.lamp(prop.x + shift_x, prop.y + shift_y - 10.0, 90.0, 0.8, false, 0x7fc8ff)
             _ => {}
         }
@@ -415,7 +415,7 @@ fn World.draw_item_of(mut world: World, kind: u64, index: u64, shift_x: f32, shi
             let height: f32 = if part == 15 { zone.size * 1.1 } else { 46.0 + 12.0 * std.f32.sin(part.to_f32() * 2.3) }
             world.drawing.flame(zone.x + shift_x + std.f32.cos(zone.angle) * along, zone.y + shift_y + std.f32.sin(zone.angle) * along + 8.0, height, height * 0.72, part.to_f32() * 0.17 + zone.x * 0.01, 0xff3a14, 0.95 * alpha)
         }
-        ITEM_HERO => world.draw_hero(shift_x, shift_y)
+        ITEM_HERO => world.draw_hero(shift_x, shift_y, 1.0)
         _ => {}
     }
 }
@@ -439,7 +439,8 @@ fn World.draw_rival(mut world: World, index: u64, shift_x: f32, shift_y: f32) {
         if attack < 4 { frame = 8 + attack }
     }
     let flags: u32 = 0
-    if enemy.flash > 0.0 { flags += MODEL_FLASH }
+    // In a storm of hits only some light up, otherwise the crowd is one pale cloud.
+    if enemy.flash > 0.0 && enemy.flash < 0.13 && (world.stage.calm > 0.5 || enemy.serial % 4 == 0) { flags += MODEL_FLASH }
     if enemy.burn_left > 0.0 { flags += MODEL_BURN }
     if enemy.slow_left > 0.0 || enemy.frozen_left > 0.0 { flags += MODEL_SLOW }
     if enemy.elite { flags += MODEL_ELITE }
@@ -458,7 +459,8 @@ fn World.draw_prop(mut world: World, prop: Prop, shift_x: f32, shift_y: f32) {
     let x = prop.x + shift_x
     let y = prop.y + shift_y
     world.drawing.model(prop.kind.to_u32(), x, y, 1.0, 0, 0, 0, 1.0)
-    if prop.kind == 65 { world.drawing.flame(x, y - 47.0, 19.0, 11.0, prop.x * 0.01, 0xffa030, 0.9) }
+    if prop.kind == 71 { for side in 0..2 { world.drawing.glow(x - 19.0 + side.to_f32() * 38.0, y - 47.0, 21.0, 0xffc070, 0.65) } }
+    if prop.kind == 65 { world.drawing.glow(x, y - 32.0, 34.0, 0xffa840, 0.5) }
 }
 
 fn World.draw_drop(mut world: World, drop: Drop, shift_x: f32, shift_y: f32) {
@@ -514,10 +516,10 @@ fn World.draw_site(mut world: World, site: Site, shift_x: f32, shift_y: f32) {
     }
 }
 
-fn World.draw_hero(mut world: World, shift_x: f32, shift_y: f32) {
+fn World.draw_hero(mut world: World, shift_x: f32, shift_y: f32, alpha: f32) {
     let x = world.hero_x + shift_x
     let y = world.hero_y + shift_y + 14.0
     let frame = if world.moving { world.walk_phase.to_u32() % 8 } else { 0 }
     let flags: u32 = if world.hurt_left > HURT_SECONDS - 0.12 { MODEL_FLASH } else { 0 }
-    world.drawing.model_tinted(hero_figure(world.progress.hero, world.pawned).to_u32(), x, y, 1.24, world.aim.to_u32(), frame, flags + MODEL_ELITE, 0xbfe6ff, 1.0)
+    world.drawing.model_tinted(hero_figure(world.progress.hero, world.pawned).to_u32(), x, y, 1.24, world.aim.to_u32(), frame, flags + MODEL_ELITE, 0xbfe6ff, alpha)
 }
