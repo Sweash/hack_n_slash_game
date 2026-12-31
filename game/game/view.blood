@@ -42,15 +42,21 @@ pub fn World.draw(mut world: World) {
         world.draw_title()
         return
     }
+    if world.phase == .Wardrobe {
+        world.draw_wardrobe()
+        return
+    }
     world.draw_field()
     if world.phase == .Playing { world.draw_bars() }
     match world.phase {
         .Forms => world.draw_forms()
         .Writs => world.draw_writs()
+        .Gear => world.draw_gear()
+        .Seals => world.draw_seals()
         .Paused => world.draw_sheet()
         .Over => world.draw_result("CASE CLOSED", "The crowd won this round.", "Enter: back to the office")
         .Won => world.draw_result("DEBT SETTLED", "The Auditor signed everything.", "Enter: overtime without end     Esc: back to the office")
-        .Playing | .Title => {}
+        .Playing | .Title | .Wardrobe => {}
     }
     if world.notice_left > 0.0 && world.phase == .Playing {
         let alpha = std.f32.min(world.notice_left, 1.0)
@@ -101,7 +107,10 @@ fn World.draw_field(mut world: World) {
         let x = drop.x + shift_x
         let y = drop.y + shift_y
         if x < -10.0 || y < -10.0 || x > 970.0 || y > 550.0 { continue }
-        if drop.stamp {
+        if drop.prize >= 2 {
+            world.drawing.glow(x, y, 30.0, if drop.prize == 2 { 0x5b8def } else { GOLD }, 0.8)
+            world.drawing.sprite(if drop.prize == 2 { 21 } else { 22 }, x, y, 28.0, 0.0, 1.0)
+        } else if drop.stamp {
             world.drawing.glow(x, y, 26.0, STAMP_RED, 0.8)
             world.drawing.sprite(10, x, y, 26.0, 0.0, 1.0)
         } else if drop.snack {
@@ -125,6 +134,7 @@ fn World.draw_field(mut world: World) {
         if enemy.flash > 0.0 { sprite += 200 }
         if enemy.elite { world.drawing.ring(x, y + size * 0.3, size * 0.42, 3.0, GOLD, 0.9) }
         if enemy.burn_left > 0.0 { world.drawing.glow(x, y, size * 0.7, 0xff6a1f, 0.7) }
+        if enemy.slow_left > 0.0 { world.drawing.ring(x, y + size * 0.35, size * 0.36, 2.0, 0x9fe4ff, 0.8) }
         let hop = std.f32.abs(std.f32.sin(world.seconds * 7.0 + enemy.serial.to_f32())) * 2.5
         world.drawing.sprite(sprite, x, y - hop, size, 0.0, 1.0)
         if enemy.kind >= KIND_BOSS || enemy.elite {
@@ -134,6 +144,14 @@ fn World.draw_field(mut world: World) {
         }
     }
     world.draw_hero()
+    for dog in world.dogs {
+        let run = std.f32.abs(std.f32.sin(world.seconds * 12.0 + dog.x * 0.02)) * 3.0
+        world.drawing.ring(dog.x + shift_x, dog.y + shift_y + 11.0, 9.0, 2.0, 0x8fd694, 0.6)
+        world.drawing.sprite(if dog.left { 119 } else { 19 }, dog.x + shift_x, dog.y + shift_y - run, 32.0, 0.0, 1.0)
+    }
+    for clip in world.clips {
+        world.drawing.sprite(20, clip.x + shift_x, clip.y + shift_y, 34.0 * world.sheets[TOOL_CLIP].area, clip.age * 16.0, 1.0)
+    }
     if world.has_tool(TOOL_CHANGE) {
         for coin in 0..world.sheets[TOOL_CHANGE].count {
             let (x, y) = world.coin_place(coin)
@@ -161,6 +179,19 @@ fn World.draw_field(mut world: World) {
             world.drawing.rect(x + mark.angle, y - 105.0, 3.0, 66.0, mark.angle * -0.02, 0xe8f8ff, age)
         } else if mark.kind == MARK_BELL {
             world.drawing.ring(x, y, mark.size * (1.0 - age * 0.7), 5.0 * age + 1.0, 0xc9a7ff, age)
+        } else if mark.kind == MARK_TAPE {
+            // The tape stays attached to the hero, x holds half its width.
+            let middle_x = 480.0 + std.f32.cos(mark.angle) * mark.size * 0.5
+            let middle_y = 270.0 + std.f32.sin(mark.angle) * mark.size * 0.5
+            world.drawing.rect(middle_x, middle_y, mark.size, mark.x * 2.0 * age, mark.angle, 0xff6f91, 0.75 * age)
+            world.drawing.rect(middle_x, middle_y, mark.size, 2.0, mark.angle, 0xffe3ea, age)
+        } else if mark.kind == MARK_SPIKES {
+            world.drawing.ring(x, y, mark.size, 2.0, 0x9be564, 0.6 * age)
+            for spike in 0..14 {
+                let turn = mark.angle + spike.to_f32() * std.f32.TAU / 14.0
+                let away = mark.size * (0.95 - 0.35 * age)
+                world.drawing.rect(x + std.f32.cos(turn) * away, y + std.f32.sin(turn) * away, 26.0 * age + 6.0, 5.0, turn, 0x9be564, age)
+            }
         } else if mark.kind == MARK_BLAST {
             world.drawing.glow(x, y, mark.size * (1.6 - age * 0.6), 0xff4d6d, age)
         } else {
@@ -174,8 +205,14 @@ fn World.draw_field(mut world: World) {
     }
 }
 
+pub fn hero_sprite(hero: u64, pawned: bool) -> u32 {
+    let own = HEROES[hero].sprite
+    if !pawned { return own }
+    if own == 0 { 1 } else { own + 3 }
+}
+
 fn World.draw_hero(mut world: World) {
-    let sprite: u32 = if world.pawned { 1 } else { 0 }
+    let sprite = hero_sprite(world.progress.hero, world.pawned)
     if world.face_left { sprite += 100 }
     if world.hurt_left > HURT_SECONDS - 0.1 { sprite += 200 }
     world.drawing.ring(480.0, 288.0, 13.0, 2.0, 0x8fd694, 0.8)
@@ -193,7 +230,7 @@ fn World.draw_bars(mut world: World) {
     world.drawing.rect(84.0, 30.0 + 0.5 * (40.0 + 17.0 * world.tools.len().to_f32()), 168.0, 44.0 + 17.0 * world.tools.len().to_f32(), 0.0, PANEL, 0.72)
     world.drawing.rect(480.0, 40.0, 210.0, 54.0, 0.0, PANEL, 0.72)
     world.drawing.rect(770.0, 27.0, 370.0, 26.0, 0.0, PANEL, 0.72)
-    world.drawing.rect(180.0, 526.0, 360.0, 22.0, 0.0, PANEL, 0.72)
+    world.drawing.rect(225.0, 526.0, 450.0, 22.0, 0.0, PANEL, 0.72)
     let level = world.level
     world.drawing.text("Level $level", 14.0, 28.0, 17.0, ALIGN_LEFT, LIGHT, 1.0)
     let health = short_number(std.f32.ceil(world.health))
@@ -202,11 +239,11 @@ fn World.draw_bars(mut world: World) {
     world.drawing.text(clock(world.seconds), 480.0, 32.0, 26.0, ALIGN_CENTER, LIGHT, 1.0)
     let crowd = world.enemies.len()
     let kills = short_number(world.kills.to_f32())
-    world.drawing.text("$crowd here, $kills settled", 480.0, 54.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
+    world.drawing.text(if world.case_level > 0 { "case ${world.case_level}, $crowd here, $kills settled" } else { "$crowd here, $kills settled" }, 480.0, 54.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
     world.draw_stamps(946.0, 28.0)
     let sign = if world.auto_sign { "on" } else { "off" }
     let walk = if world.auto_walk { "on" } else { "off" }
-    world.drawing.text("Q auto sign $sign   E auto walk $walk   Esc details", 14.0, 526.0, 12.0, ALIGN_LEFT, MUTED, 1.0)
+    world.drawing.text_within("Q auto sign $sign   F prefers ${FOCUSES[world.progress.focus].name}   E auto walk $walk   Esc details", 14.0, 526.0, 12.0, ALIGN_LEFT, 420.0, MUTED, 1.0)
     for index in 0..world.tools.len() {
         let tool = world.tools[index]
         let y = 74.0 + index.to_f32() * 17.0
@@ -369,18 +406,19 @@ fn World.draw_sheet(mut world: World) {
     let regen = one_digit(world.regen)
     let speed = one_digit(world.move_speed / HERO_SPEED * 100.0)
     let gain = one_digit(world.xp_gain * 100.0)
-    world.drawing.text("Bailiff, tier ${world.tiers[OWNER_HERO]}:  armor $armor   health per second $regen   movement $speed%   experience $gain%", 40.0, 252.0, 15.0, ALIGN_LEFT, LIGHT, 1.0)
+    world.drawing.text("${HEROES[world.progress.hero].name}, tier ${world.tiers[OWNER_HERO]}:  armor $armor   health per second $regen   movement $speed%   experience $gain%", 40.0, 242.0, 15.0, ALIGN_LEFT, LIGHT, 1.0)
+    world.draw_case_details()
     let owned: u64 = 0
     for writ in 0..WRIT_COUNT {
         let amount = world.writs[writ]
         if amount == 0 { continue }
         let kind = WRITS[writ]
-        world.drawing.text("${kind.name} x$amount: ${kind.about}, ${kind.detail}", 40.0, 286.0 + owned.to_f32() * 21.0, 14.0, ALIGN_LEFT, GOLD, 1.0)
+        world.drawing.text("${kind.name} x$amount: ${kind.about}, ${kind.detail}", 40.0, 394.0 + owned.to_f32() * 17.0, 13.0, ALIGN_LEFT, GOLD, 1.0)
         owned += 1
     }
-    if owned == 0 { world.drawing.text("No writs yet. Bosses carry them at 5, 10 and 15 minutes.", 40.0, 286.0, 14.0, ALIGN_LEFT, MUTED, 1.0) }
-    world.drawing.text("Damage = (base + flat) x (1 + increases) x more. Critical chance above 100% becomes critical damage.", 40.0, 466.0, 13.0, ALIGN_LEFT, MUTED, 1.0)
-    world.drawing.text("Esc or Enter: continue     X: end the run     M: mute", 480.0, 506.0, 15.0, ALIGN_CENTER, LIGHT, 1.0)
+    if owned == 0 { world.drawing.text("No writs yet. Bosses carry them at 5, 10 and 15 minutes.", 40.0, 394.0, 13.0, ALIGN_LEFT, MUTED, 1.0) }
+    world.drawing.text("Damage = (base + flat) x (1 + increases) x more. Critical chance above 100% becomes critical damage.", 40.0, 484.0, 13.0, ALIGN_LEFT, MUTED, 1.0)
+    world.drawing.text("Esc or Enter: continue     X: end the run     M: mute", 480.0, 512.0, 15.0, ALIGN_CENTER, LIGHT, 1.0)
 }
 
 fn World.draw_result(mut world: World, title: str, line: str, hint: str) {
@@ -405,11 +443,7 @@ fn World.draw_title(mut world: World) {
     world.drawing.rect(480.0, 92.0, 504.0, 80.0, -0.03, 0x120c1a, 0.35)
     world.drawing.text("OVERDUE", 480.0, 95.0, 72.0, ALIGN_CENTER, PAPER, 1.0)
     world.drawing.text("The damned are behind on their payments. You are the bailiff.", 480.0, 168.0, 17.0, ALIGN_CENTER, LIGHT, 1.0)
-    let sprite: u32 = if world.progress.pawned { 1 } else { 0 }
-    world.drawing.sprite(sprite, 290.0, 226.0, 80.0, 0.0, 1.0)
-    world.drawing.sprite(102, 660.0, 226.0, 62.0, 0.0, 1.0)
-    world.drawing.sprite(104, 716.0, 238.0, 72.0, 0.0, 1.0)
-    world.drawing.sprite(106, 772.0, 226.0, 60.0, 0.0, 1.0)
+    world.draw_choices()
     world.drawing.rect(START_AREA.x, START_AREA.y, START_AREA.width, START_AREA.height, 0.0, STAMP_RED, 1.0)
     world.drawing.text("Start shift  Enter", START_AREA.x, START_AREA.y + 1.0, 22.0, ALIGN_CENTER, LIGHT, 1.0)
     let fees = short_number(world.progress.fees.to_f32())
@@ -426,8 +460,215 @@ fn World.draw_title(mut world: World) {
     }
     world.drawing.rect(PAWN_AREA.x, PAWN_AREA.y, PAWN_AREA.width, PAWN_AREA.height, 0.0, if world.progress.pawned { STAMP_RED } else { 0x3a2f45 }, 1.0)
     let pawn = if world.progress.pawned { "Uniform pawned: half health, 35% more damage  C" } else { "C  Pawn the uniform: half health, 35% more damage" }
-    world.drawing.text_within(pawn, PAWN_AREA.x, PAWN_AREA.y + 1.0, 15.0, ALIGN_CENTER, 490.0, LIGHT, 1.0)
+    world.drawing.text_within(pawn, PAWN_AREA.x, PAWN_AREA.y + 1.0, 15.0, ALIGN_CENTER, 450.0, LIGHT, 1.0)
+    world.draw_button(WARDROBE_AREA, "G  Wardrobe (${world.progress.item_count()} pieces)", true)
     let best = clock(world.progress.best_seconds.to_f32())
     world.drawing.text("Best $best, level ${world.progress.best_level}, ${world.progress.wins} wins in ${world.progress.runs} runs", 480.0, 490.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
-    world.drawing.text("WASD, arrows or held mouse: walk    Q auto sign    E auto walk    M mute", 400.0, 516.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
+    world.drawing.text("Walk: WASD, arrows or held mouse    Q auto sign    F its taste    E auto walk    M mute", 400.0, 516.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
+}
+
+/// Button in the usual color, gray if it does nothing right now.
+fn World.draw_button(mut world: World, area: Area, label: str, open: bool) {
+    world.drawing.rect(area.x, area.y, area.width, area.height, 0.0, if open { STAMP_RED } else { 0x4a3f52 }, 1.0)
+    world.drawing.text_within(label, area.x, area.y + 1.0, 15.0, ALIGN_CENTER, area.width - 14.0, LIGHT, 1.0)
+}
+
+/// Title: hero on the left, case level on the right.
+fn World.draw_choices(mut world: World) {
+    let hero = world.progress.hero
+    let kind = HEROES[hero]
+    let open = world.progress.hero_open(hero)
+    world.drawing.rect(HERO_AREA.x, HERO_AREA.y, HERO_AREA.width, HERO_AREA.height, 0.0, PANEL, 0.85)
+    world.drawing.sprite(hero_sprite(hero, world.progress.pawned), 168.0, 218.0, 66.0, 0.0, if open { 1.0 } else { 0.35 })
+    world.drawing.text_within(kind.name, 204.0, 190.0, 16.0, ALIGN_LEFT, 126.0, LIGHT, 1.0)
+    let text = kind.about.clone()
+    if kind.need_level > 0 && !open { text = "Locked: reach level ${kind.need_level}" }
+    if kind.need_minutes > 0 && !open { text = "Locked: survive ${kind.need_minutes} minutes" }
+    let tool = TOOLS[kind.tool].name
+    world.drawing.text_within("Starts with $tool", 204.0, 211.0, 12.0, ALIGN_LEFT, 126.0, TOOLS[kind.tool].color, 1.0)
+    world.drawing.text("Click, left or right", 204.0, 231.0, 12.0, ALIGN_LEFT, MUTED, 1.0)
+    world.drawing.text_within(text, 236.0, 257.0, 12.0, ALIGN_CENTER, 190.0, if open { GOLD } else { 0xff8f98 }, 1.0)
+    let level = world.progress.case_level
+    let best = world.progress.case_best
+    world.drawing.rect(720.0, 222.0, 212.0, 92.0, 0.0, PANEL, 0.85)
+    world.drawing.text("Case $level of $best", 720.0, 194.0, 16.0, ALIGN_CENTER, LIGHT, 1.0)
+    world.draw_button(EASIER_AREA, "-", level > 0)
+    world.draw_button(HARDER_AREA, "+", level < best)
+    let health = short_number(std.f32.pow(1.4, level.to_f32()) * 100.0)
+    world.drawing.text("Debtors $health%", 720.0, 224.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
+    world.drawing.text("Fees ${100 + 40 * level}%", 720.0, 241.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
+    world.drawing.text(if level < best { "Up for a harder case" } else { "Win to open the next case" }, 720.0, 260.0, 11.0, ALIGN_CENTER, GOLD, 1.0)
+}
+
+/// Pause: sockets of every tool on the left, worn equipment on the right.
+fn World.draw_case_details(mut world: World) {
+    world.drawing.text("SEALS", 40.0, 270.0, 13.0, ALIGN_LEFT, MUTED, 1.0)
+    for row in 0..world.tools.len() {
+        let tool = world.tools[row]
+        let y = 290.0 + row.to_f32() * 18.0
+        world.drawing.text_within(TOOLS[tool].name, 40.0, y, 13.0, ALIGN_LEFT, 96.0, TOOLS[tool].color, 1.0)
+        for place in 0..SOCKETS {
+            let socket = world.sockets[tool * SOCKETS + place]
+            let x = 144.0 + place.to_f32() * 72.0
+            if socket.level == 0 { world.drawing.text("empty", x, y, 12.0, ALIGN_LEFT, 0x6b5a78, 1.0) }
+            else { world.drawing.text("${SEALS[socket.seal].name} ${socket.level}", x, y, 13.0, ALIGN_LEFT, SEALS[socket.seal].color, 1.0) }
+        }
+        let clause = world.clause_of(tool)
+        if clause < CLAUSES.len() { world.drawing.text_within(CLAUSES[clause].name, 362.0, y, 13.0, ALIGN_LEFT, 120.0, GOLD, 1.0) }
+    }
+    world.drawing.text("EQUIPMENT", 500.0, 270.0, 13.0, ALIGN_LEFT, MUTED, 1.0)
+    for slot in 0..SLOT_COUNT {
+        let item = world.worn[slot]
+        let y = 290.0 + slot.to_f32() * 18.0
+        if !item.real {
+            world.drawing.text("${SLOT_NAMES[slot]}: none", 500.0, y, 13.0, ALIGN_LEFT, 0x6b5a78, 1.0)
+            continue
+        }
+        world.drawing.text_within(item.name(), 500.0, y, 13.0, ALIGN_LEFT, 190.0, RARITY_COLORS[item.rarity], 1.0)
+        let line = ""
+        for index in 0..4 {
+            if item.stats[index] == STAT_NONE { continue }
+            if line.len() > 0 { line.push(", ") }
+            line.push(effect_text(item.stats[index], item.values[index]))
+        }
+        world.drawing.text_within(line, 700.0, y, 12.0, ALIGN_LEFT, 236.0, LIGHT, 1.0)
+    }
+}
+
+/// A piece of equipment as a card. An empty slot is shown as such.
+fn World.draw_item(mut world: World, item: Item, area: Area, title: str) {
+    let left = area.x - area.width * 0.5 + 14.0
+    let top = area.y - area.height * 0.5
+    let room = area.width - 28.0
+    world.draw_paper(area, false, PAPER)
+    world.drawing.rect(area.x, top + 5.0, area.width, 10.0, 0.0, RARITY_COLORS[item.rarity], 1.0)
+    world.drawing.text(title, left, top + 26.0, 13.0, ALIGN_LEFT, 0x6b5a68, 1.0)
+    if !item.real {
+        world.drawing.text("${SLOT_NAMES[item.slot]}: nothing worn", left, top + 52.0, 17.0, ALIGN_LEFT, 0x6b5a68, 1.0)
+        return
+    }
+    world.drawing.text_within(item.name(), left, top + 50.0, 18.0, ALIGN_LEFT, room, INK, 1.0)
+    for index in 0..4 {
+        if item.stats[index] == STAT_NONE { continue }
+        let value = item.values[index]
+        world.drawing.text_within(effect_text(item.stats[index], value), left, top + 80.0 + index.to_f32() * 21.0, 15.0, ALIGN_LEFT, room, if value >= 0.0 { 0x1f6b3a } else { 0xa3222c }, 1.0)
+    }
+    let office = SETS[item.office]
+    let pieces = world.set_pieces(item.office)
+    world.drawing.text_within("${office.name} set, $pieces worn", left, top + 176.0, 13.0, ALIGN_LEFT, room, 0x6b5a68, 1.0)
+    world.drawing.text_within("2: ${effect_text(office.two_stat, office.two_value)}   4: ${effect_text(office.four_stat, office.four_value)}", left, top + 194.0, 13.0, ALIGN_LEFT, room, INK, 1.0)
+}
+
+fn World.draw_gear(mut world: World) {
+    world.drawing.rect(480.0, 270.0, 960.0, 540.0, 0.0, 0x120c1a, 0.85)
+    world.drawing.text("LOST PROPERTY", 480.0, 60.0, 26.0, ALIGN_CENTER, LIGHT, 1.0)
+    if world.found.len() == 0 { return }
+    let item = world.found[world.found.len() - 1]
+    let worn = world.worn[item.slot]
+    world.drawing.text("Merging makes the worn piece stronger, without limit. A parcel keeps the find forever.", 480.0, 94.0, 14.0, ALIGN_CENTER, MUTED, 1.0)
+    world.draw_item(worn, Area { x: 312.0, y: 254.0, width: 310.0, height: 226.0 }, "You wear")
+    world.draw_item(item, Area { x: 648.0, y: 254.0, width: 310.0, height: 226.0 }, "You found")
+    let growth = 8 * (item.rarity + 1)
+    let full = world.progress.item_count() >= LOCKER_LIMIT
+    let heads: [str; 4] = ["1  Wear", "2  Merge", "3  Mail home", "4  Leave"]
+    let lines: [str; 4] = ["replaces the worn piece", "worn piece +$growth%", if full { "wardrobe is full" } else { "${world.parcels} parcels left" }, "3 fees"]
+    for index in 0..4 {
+        let area = gear_area(index)
+        let open = match index { 1 => worn.real, 2 => world.parcels > 0 && !full, _ => true }
+        world.draw_paper(area, world.selected == index, if open { STAMP_RED } else { 0x4a3f52 })
+        world.drawing.text(heads[index], area.x, area.y - 13.0, 19.0, ALIGN_CENTER, LIGHT, 1.0)
+        world.drawing.text_within(lines[index], area.x, area.y + 15.0, 13.0, ALIGN_CENTER, 186.0, PAPER, 1.0)
+    }
+}
+
+fn World.draw_seals(mut world: World) {
+    world.drawing.rect(480.0, 270.0, 960.0, 540.0, 0.0, 0x120c1a, 0.88)
+    world.drawing.text("PRESS A SEAL INTO A TOOL", 380.0, 40.0, 24.0, ALIGN_CENTER, LIGHT, 1.0)
+    world.drawing.text("Equal seals raise the level. The right order forms a clause.", 380.0, 68.0, 14.0, ALIGN_CENTER, MUTED, 1.0)
+    for index in 0..world.seal_offers.len() {
+        let seal = SEALS[world.seal_offers[index]]
+        let area = seal_area(index)
+        world.draw_paper(area, world.seal_chosen == index, PAPER)
+        world.drawing.circle(area.x - 70.0, area.y, 16.0, seal.color, 1.0)
+        world.drawing.text("${index + 1}  ${seal.name}", area.x - 46.0, area.y - 12.0, 17.0, ALIGN_LEFT, INK, 1.0)
+        world.drawing.text_within(effect_text(seal.stat, seal.value), area.x - 46.0, area.y + 12.0, 13.0, ALIGN_LEFT, 134.0, 0x1f6b3a, 1.0)
+    }
+    for row in 0..world.tools.len() {
+        let tool = world.tools[row]
+        let y = socket_area(row, 0).y
+        world.drawing.text_within(TOOLS[tool].name, 26.0, y - 8.0, 16.0, ALIGN_LEFT, 170.0, TOOLS[tool].color, 1.0)
+        let clause = world.clause_of(tool)
+        let line = if clause < CLAUSES.len() { CLAUSES[clause].name } else { "tier ${world.tiers[tool]}" }
+        world.drawing.text_within(line, 26.0, y + 11.0, 13.0, ALIGN_LEFT, 170.0, if clause < CLAUSES.len() { GOLD } else { MUTED }, 1.0)
+        for place in 0..SOCKETS {
+            let area = socket_area(row, place)
+            let socket = world.sockets[tool * SOCKETS + place]
+            if world.selected == row * SOCKETS + place { world.drawing.rect(area.x, area.y, area.width + 6.0, area.height + 6.0, 0.0, GOLD, 1.0) }
+            world.drawing.rect(area.x, area.y, area.width, area.height, 0.0, 0x3a2f45, 1.0)
+            if socket.level == 0 {
+                world.drawing.text("socket ${place + 1}", area.x, area.y + 1.0, 13.0, ALIGN_CENTER, MUTED, 0.8)
+                continue
+            }
+            world.drawing.circle(area.x - 38.0, area.y, 12.0, SEALS[socket.seal].color, 1.0)
+            world.drawing.text_within("${SEALS[socket.seal].name} ${socket.level}", area.x - 20.0, area.y + 1.0, 15.0, ALIGN_LEFT, 72.0, LIGHT, 1.0)
+        }
+    }
+    world.draw_button(SEAL_SKIP_AREA, "Leave it  C", true)
+    world.drawing.rect(812.0, 270.0, 268.0, 500.0, 0.0, PANEL, 1.0)
+    world.drawing.text("CLAUSES  ${world.progress.clauses.len()} / ${CLAUSES.len()} found", 812.0, 42.0, 15.0, ALIGN_CENTER, GOLD, 1.0)
+    for clause in 0..CLAUSES.len() {
+        let kind = CLAUSES[clause]
+        let known = world.progress.clauses.contains(clause)
+        let y = 74.0 + clause.to_f32() * 55.0
+        world.drawing.text(if known { kind.name } else { "Not found yet" }, 688.0, y, 14.0, ALIGN_LEFT, if known { LIGHT } else { MUTED }, 1.0)
+        let first = SEALS[kind.seals[0]].name
+        let order = if known { "$first, ${SEALS[kind.seals[1]].name}, ${SEALS[kind.seals[2]].name}" } else { "$first, ?, ?" }
+        world.drawing.text_within(order, 688.0, y + 17.0, 13.0, ALIGN_LEFT, 250.0, 0x9fc2ff, 1.0)
+        if known { world.drawing.text_within(kind.about, 688.0, y + 33.0, 12.0, ALIGN_LEFT, 250.0, GOLD, 1.0) }
+    }
+    world.drawing.text("Every clause: 30% more damage", 812.0, 506.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
+}
+
+fn World.draw_wardrobe(mut world: World) {
+    world.drawing.rect(480.0, 270.0, 960.0, 540.0, 0.0, 0x120c1a, 0.75)
+    let count = world.progress.item_count()
+    world.drawing.text("WARDROBE  $count / $LOCKER_LIMIT", 330.0, 44.0, 24.0, ALIGN_CENTER, LIGHT, 1.0)
+    for place in 0..LOCKER_LIMIT {
+        let area = locker_area(place)
+        if place >= count {
+            world.drawing.rect(area.x, area.y, area.width, area.height, 0.0, 0x3a2f45, 0.5)
+            continue
+        }
+        let item = world.progress.item(place)
+        let worn = world.progress.dressed[item.slot] == place + 1
+        world.draw_paper(area, world.selected == place, if worn { PAPER } else { PAPER_OLD })
+        world.drawing.rect(area.x, area.y - 31.0, area.width, 8.0, 0.0, RARITY_COLORS[item.rarity], 1.0)
+        world.drawing.text(SLOT_NAMES[item.slot], area.x, area.y - 13.0, 14.0, ALIGN_CENTER, INK, 1.0)
+        world.drawing.text_within(SETS[item.office].name, area.x, area.y + 5.0, 12.0, ALIGN_CENTER, 68.0, 0x6b5a68, 1.0)
+        let state = if worn { "WORN" } else if item.merges > 0 { "+${item.merges}" } else { "" }
+        world.drawing.text(state, area.x, area.y + 23.0, 13.0, ALIGN_CENTER, STAMP_RED, 1.0)
+    }
+    if count == 0 {
+        world.drawing.text("Empty. Elites drop equipment, a parcel sends it here.", 330.0, 230.0, 17.0, ALIGN_CENTER, LIGHT, 1.0)
+    } else {
+        let place = std.num.min(world.selected, count - 1)
+        let item = world.progress.item(place)
+        world.draw_item(item, Area { x: 780.0, y: 220.0, width: 296.0, height: 226.0 }, "Stored piece")
+        let worn = world.progress.dressed[item.slot] == place + 1
+        world.draw_button(WEAR_AREA, if worn { "Take off  Enter" } else { "Wear  Enter" }, true)
+        world.draw_button(SCRAP_AREA, "Scrap  X", true)
+        world.drawing.text("Scrapping pays ${15 * (item.rarity + 1) + 5 * item.merges} fees", 780.0, 412.0, 13.0, ALIGN_CENTER, GOLD, 1.0)
+    }
+    let shown: u64 = 0
+    for office in 0..SETS.len() {
+        let pieces = world.set_pieces(office)
+        if pieces < 2 { continue }
+        let kind = SETS[office]
+        let bonus = effect_text(kind.two_stat, kind.two_value)
+        if pieces >= 4 { bonus = "$bonus, ${effect_text(kind.four_stat, kind.four_value)}" }
+        world.drawing.text("${kind.name} x$pieces: $bonus", 46.0, 412.0 + shown.to_f32() * 20.0, 14.0, ALIGN_LEFT, GOLD, 1.0)
+        shown += 1
+    }
+    world.drawing.text("Worn pieces come along on every shift and keep the merges of the run.", 330.0, 466.0, 14.0, ALIGN_CENTER, MUTED, 1.0)
+    world.draw_button(BACK_AREA, "Back to the office  Esc", true)
 }

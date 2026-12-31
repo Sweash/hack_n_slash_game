@@ -54,6 +54,8 @@ const KEY_MAP = {
   KeyQ: KEYS.autoSign,
   KeyE: KEYS.autoWalk,
   KeyC: KEYS.pawn,
+  KeyF: KEYS.focus,
+  KeyG: KEYS.wardrobe,
 }
 
 const canvas = document.querySelector('canvas')

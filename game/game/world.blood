@@ -2,7 +2,7 @@
 /// same run, so everything can be tested without a browser.
 namespace game
 
-@derive(Copy, Eq, Show) pub enum Phase { Title, Playing, Forms, Writs, Paused, Over, Won }
+@derive(Copy, Eq, Show) pub enum Phase { Title, Playing, Forms, Writs, Gear, Seals, Wardrobe, Paused, Over, Won }
 
 pub const KEY_LEFT: u32 = 1
 pub const KEY_RIGHT: u32 = 2
@@ -22,6 +22,8 @@ pub const KEY_REDRAW: u32 = 1048576
 pub const KEY_AUTO_SIGN: u32 = 2097152
 pub const KEY_AUTO_WALK: u32 = 4194304
 pub const KEY_PAWN: u32 = 8388608
+pub const KEY_FOCUS: u32 = 16777216
+pub const KEY_WARDROBE: u32 = 33554432
 
 pub const SOUND_START: u32 = 1
 pub const SOUND_PICKUP: u32 = 2
@@ -67,6 +69,7 @@ pub const SOUND_DENY: u32 = 14
     pub burn_power: f32 = 0.0
     pub push_x: f32 = 0.0
     pub push_y: f32 = 0.0
+    pub slow_left: f32 = 0.0
     pub wait: f32 = 0.0
 }
 
@@ -81,8 +84,11 @@ pub const SOUND_DENY: u32 = 14
 }
 @derive(Copy) pub struct Shot { pub x: f32, pub y: f32, pub speed_x: f32, pub speed_y: f32, pub left: f32, pub damage: f32 }
 @derive(Copy) pub struct Fire { pub x: f32, pub y: f32, pub radius: f32, pub left: f32, pub tick: f32 }
-/// Experience, stamps and sandwiches on the ground.
-@derive(Copy) pub struct Drop { pub x: f32, pub y: f32, pub value: f32, pub stamp: bool = false, pub snack: bool = false, pub pulled: bool = false }
+/// Experience, sandwiches and prizes on the ground. Prize 1 is a stamp, 2 a seal, 3 equipment.
+@derive(Copy) pub struct Drop { pub x: f32, pub y: f32, pub value: f32, pub stamp: bool = false, pub snack: bool = false, pub prize: u64 = 0, pub pulled: bool = false }
+@derive(Copy) pub struct Dog { pub x: f32, pub y: f32, pub bite: f32, pub left: bool = false }
+@derive(Copy) pub struct Clip { pub x: f32, pub y: f32, pub way_x: f32, pub way_y: f32, pub age: f32, pub tick: f32 }
+@derive(Copy) pub struct Socket { pub seal: u64 = 0, pub level: u64 = 0 }
 /// Repeated casts and explosions wait here for a moment.
 @derive(Copy) pub struct Pending { pub tool: u64, pub left: f32 }
 @derive(Copy) pub struct Blast { pub x: f32, pub y: f32, pub damage: f32 }
@@ -92,6 +98,8 @@ pub const MARK_ZAP: u64 = 1
 pub const MARK_BELL: u64 = 2
 pub const MARK_BLAST: u64 = 3
 pub const MARK_DEATH: u64 = 4
+pub const MARK_TAPE: u64 = 5
+pub const MARK_SPIKES: u64 = 6
 @derive(Copy) pub struct Mark { pub kind: u64, pub x: f32, pub y: f32, pub size: f32, pub angle: f32, pub left: f32, pub life: f32 }
 @derive(Copy) pub struct Figure { pub x: f32, pub y: f32, pub value: f32, pub left: f32, pub crit: bool }
 
@@ -105,6 +113,8 @@ pub const MARK_DEATH: u64 = 4
     pub multi: f32 = 0.0
     pub count: u64 = 1
     pub burn: f32 = 0.0
+    pub slow: f32 = 0.0
+    pub clause: u64 = 99
 }
 
 /// What stays after a run. The host stores it as JSON. New fields need a default so that old
@@ -117,11 +127,25 @@ pub const MARK_DEATH: u64 = 4
     pub fees: u64 = 0
     pub office: Vec<u64> = []
     pub pawned: bool = false
+    pub hero: u64 = 0
+    pub focus: u64 = 0
+    pub case_level: u64 = 0
+    pub case_best: u64 = 0
+    /// Pieces of equipment, `ITEM_NUMBERS` numbers each.
+    pub locker: Vec<f32> = []
+    /// Per slot the place in the locker plus 1, or 0.
+    pub dressed: Vec<u64> = []
+    /// Clauses found so far.
+    pub clauses: Vec<u64> = []
 }
 
 /// Unreadable saves count as empty.
 pub fn Progress.parse(saved: str) -> Progress {
     let progress = std.json.decode<Progress>(saved) catch { std.json.Bad { .. } => Progress {} }
+    if progress.hero >= HEROES.len() { progress.hero = 0 }
+    if progress.focus >= FOCUSES.len() { progress.focus = 0 }
+    progress.case_level = std.num.min(progress.case_level, progress.case_best)
+    progress.repair_locker()
     progress
 }
 
@@ -147,6 +171,7 @@ pub struct World {
     pub notice_left: f32 = 0.0
 
     pub seconds: f32 = 0.0
+    pub case_level: u64 = 0
     pub pawned: bool = false
     pub hero_x: f32 = 0.0
     pub hero_y: f32 = 0.0
@@ -173,6 +198,18 @@ pub struct World {
     pub selected: u64 = 0
     pub open_seconds: f32 = 0.0
     pub hired: u64 = 0
+
+    pub worn: Vec<Item> = []
+    pub gear_sum: Vec<f32> = []
+    pub found: Vec<Item> = []
+    pub parcels: u64 = 1
+    pub sockets: Vec<Socket> = []
+    pub seals_open: u64 = 0
+    pub seal_offers: Vec<u64> = []
+    pub seal_chosen: u64 = 0
+    pub tool_kills: Vec<f32> = []
+    pub dogs: Vec<Dog> = []
+    pub clips: Vec<Clip> = []
 
     pub sheets: Vec<Sheet> = []
     pub health_full: f32 = 100.0
@@ -218,6 +255,7 @@ pub fn World.new(seed: u64) -> World {
 
 fn World.reset_run(mut world: World) {
     world.seconds = 0.0
+    world.case_level = world.progress.case_level
     world.pawned = world.progress.pawned
     world.hero_x = 0.0
     world.hero_y = 0.0
@@ -227,7 +265,8 @@ fn World.reset_run(mut world: World) {
     world.levels_open = 0
     world.writs_open = 0
     world.hired = 0
-    world.tools = [TOOL_GAVEL]
+    let hero = HEROES[world.progress.hero]
+    world.tools = [hero.tool]
     world.tiers = Vec.filled(OWNER_COUNT, 1)
     world.bonus = Vec.filled(OWNER_COUNT * STAT_WIDTH, 0.0)
     world.writs = Vec.filled(WRIT_COUNT, 0)
@@ -245,6 +284,18 @@ fn World.reset_run(mut world: World) {
             world.bonus[OWNER_HERO * STAT_WIDTH + kind.stat] += kind.value * world.progress.office_level(index).to_f32()
         }
     }
+    world.bonus[OWNER_HERO * STAT_WIDTH + hero.stat_a] += hero.value_a
+    world.bonus[OWNER_HERO * STAT_WIDTH + hero.stat_b] += hero.value_b
+    world.bonus[OWNER_HERO * STAT_WIDTH + hero.stat_c] += hero.value_c
+    world.found.clear()
+    world.parcels = 1
+    world.sockets = Vec.filled(TOOL_COUNT * SOCKETS, Socket {})
+    world.seals_open = 0
+    world.seal_offers.clear()
+    world.tool_kills = Vec.filled(TOOL_COUNT, 0.0)
+    world.dogs.clear()
+    world.clips.clear()
+    world.dress()
     world.enemies.clear()
     world.letters.clear()
     world.shots.clear()
@@ -268,6 +319,10 @@ fn World.reset_run(mut world: World) {
 }
 
 pub fn World.start_run(mut world: World) {
+    if !world.progress.hero_open(world.progress.hero) {
+        world.sounds.push(SOUND_DENY)
+        return
+    }
     world.reset_run()
     world.phase = .Playing
     world.tell("Collect what they owe. Survive until 20:00.")
@@ -295,6 +350,11 @@ pub fn World.step(mut world: World, input: Input) {
         world.auto_walk = !world.auto_walk
         world.tell(if world.auto_walk { "Auto walk on" } else { "Auto walk off" })
     }
+    if pressed & KEY_FOCUS != 0 {
+        world.progress.focus = (world.progress.focus + 1) % FOCUSES.len()
+        world.save_pending = true
+        world.tell("Auto sign prefers: ${FOCUSES[world.progress.focus].name}")
+    }
     let confirm = pressed & (KEY_CONFIRM | KEY_ACTION) != 0
     let click = pressed & KEY_POINTER != 0
     let pause = pressed & KEY_PAUSE != 0
@@ -303,6 +363,9 @@ pub fn World.step(mut world: World, input: Input) {
         .Playing => if pause { world.phase = .Paused } else { world.play(input) }
         .Forms => world.step_forms(input, pressed)
         .Writs => world.step_writs(input, pressed)
+        .Gear => world.step_gear(input, pressed)
+        .Seals => world.step_seals(input, pressed)
+        .Wardrobe => world.step_wardrobe(input, pressed)
         .Paused => {
             if pressed & KEY_SHRED != 0 { world.finish(false) } else if pause || confirm || click { world.phase = .Playing }
         }
@@ -335,11 +398,41 @@ fn World.step_title(mut world: World, input: Input, pressed: u32) {
         world.sounds.push(SOUND_SHELVE)
         return
     }
+    if pressed & KEY_WARDROBE != 0 || click && WARDROBE_AREA.holds(input.pointer_x, input.pointer_y) {
+        world.phase = .Wardrobe
+        world.selected = 0
+        return
+    }
+    let count = HEROES.len()
+    if pressed & KEY_RIGHT != 0 || click && HERO_AREA.holds(input.pointer_x, input.pointer_y) { world.choose_hero((world.progress.hero + 1) % count) }
+    if pressed & KEY_LEFT != 0 { world.choose_hero((world.progress.hero + count - 1) % count) }
+    let harder = pressed & KEY_UP != 0 || click && HARDER_AREA.holds(input.pointer_x, input.pointer_y)
+    let easier = pressed & KEY_DOWN != 0 || click && EASIER_AREA.holds(input.pointer_x, input.pointer_y)
+    if harder && world.progress.case_level < world.progress.case_best {
+        world.progress.case_level += 1
+        world.save_pending = true
+    }
+    if easier && world.progress.case_level > 0 {
+        world.progress.case_level -= 1
+        world.save_pending = true
+    }
     for index in 0..OFFICE.len() {
         if pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 || click && office_area(index).holds(input.pointer_x, input.pointer_y) {
             world.buy_office(index)
         }
     }
+}
+
+/// Heroes unlock through the best level or the longest shift.
+pub fn Progress.hero_open(progress: Progress, hero: u64) -> bool {
+    progress.best_level >= HEROES[hero].need_level && progress.best_seconds >= HEROES[hero].need_minutes * 60
+}
+
+/// Locked heroes can be looked at, but not started with.
+fn World.choose_hero(mut world: World, hero: u64) {
+    world.progress.hero = hero
+    world.save_pending = true
+    world.sounds.push(SOUND_PICKUP)
 }
 
 pub fn World.buy_office(mut world: World, index: u64) {
@@ -361,8 +454,12 @@ pub fn World.finish(mut world: World, won: bool) {
     world.progress.best_seconds = std.num.max(world.progress.best_seconds, world.seconds.to_u64())
     world.progress.best_level = std.num.max(world.progress.best_level, world.level)
     if !world.endless { world.progress.runs += 1 }
-    if won { world.progress.wins += 1 }
-    world.progress.fees += world.fees.to_u64()
+    if won {
+        world.progress.wins += 1
+        if world.progress.case_level == world.progress.case_best { world.progress.case_best += 1 }
+    }
+    world.keep_merges()
+    world.progress.fees += (world.fees * (1.0 + 0.4 * world.case_level.to_f32())).to_u64()
     world.fees = 0.0
     world.save_pending = true
     world.sounds.push(if won { SOUND_BOSS } else { SOUND_OVER })
@@ -385,6 +482,8 @@ fn World.play(mut world: World, input: Input) {
     world.use_tools()
     world.move_letters()
     world.burn_fires()
+    world.run_dogs()
+    world.fly_clips()
     world.run_blasts()
     world.bury_dead()
     world.collect_drops()
@@ -397,7 +496,10 @@ fn World.play(mut world: World, input: Input) {
         return
     }
     if world.phase != .Playing { return }
-    if world.writs_open > 0 { world.open_writs() } else if world.levels_open > 0 { world.open_forms() }
+    if world.writs_open > 0 { world.open_writs() }
+    else if world.found.len() > 0 { world.open_gear() }
+    else if world.seals_open > 0 { world.open_seals() }
+    else if world.levels_open > 0 { world.open_forms() }
 }
 
 fn World.move_hero(mut world: World, input: Input) {
@@ -428,5 +530,6 @@ pub fn World.hurt(mut world: World, damage: f32) {
     if world.hurt_left > 0.0 { return }
     world.health -= std.f32.max(damage - world.armor, damage * 0.2)
     world.hurt_left = HURT_SECONDS
+    if world.has_tool(TOOL_CLAIM) { world.pending.push(Pending { tool: TOOL_CLAIM, left: 0.0 }) }
     world.sounds.push(SOUND_HURT)
 }

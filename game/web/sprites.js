@@ -32,6 +32,24 @@ const FIGURES = [
   ['........', '........', '.....kkk', '....kyyy', '...kywwy', '..kywyyy', '..kyyygg', '..kyyygy', '..kyyygy', '..kyyygg', '..kgyyyy', '...kgyyy', '....kggg', '.....kkk', '........', '........'],
   // 12 sandwich
   ['........', '........', '........', '....kkkk', '...kgggg', '..kggggg', '..kkkkkk', '..kttttt', '..krrrrr', '..kyyyyy', '..kkkkkk', '..kggggg', '...kkkkk', '........', '........', '........'],
+  // 13 postwoman
+  ['.....kkk', '....kyyy', '...kyyyy', '...kkkkk', '..knnhhh', '..knkhkh', '..knhhhh', '..kn.khh', '...kyyyw', '..kyyyyr', '..kykyyy', '..khkggg', '...kkBBB', '....kBBk', '....khk.', '....kkk.'],
+  // 14 night watchman
+  ['....kkkk', '...kSSSS', '...kSSyy', '..kkkkkk', '....khhh', '....khkh', '....kwww', '....kwhh', '..kkSSSS', '.kSSSSSy', '.kSkSSSS', '.khkSSSy', '..kkkkkk', '...kPPPk', '...kPPk.', '...kkkk.'],
+  // 15 archivist
+  ['....kkkk', '...kwwww', '..kwwwww', '..kwhhhh', '...khhhh', '...kkwkk', '...khhhh', '....khnh', '...kkQQw', '..kQQQQw', '..kQkQQr', '..khkQQQ', '...kkQQQ', '....kQQk', '....kQk.', '....kkk.'],
+  // 16 to 18 the same three without uniform
+  ['.....kkk', '....kyyy', '...kyyyy', '...kkkkk', '..knnhhh', '..knkhkh', '..knhhhh', '..kn.khh', '...kwwww', '..khwwrw', '..khkwww', '..khkwrw', '...kkwww', '....khhk', '....khk.', '....kkk.'],
+  ['....kkkk', '...kSSSS', '...kSSyy', '..kkkkkk', '....khhh', '....khkh', '....kwww', '....kwhh', '..kkhhhh', '.khhhhhd', '.khkhhhh', '.khkwrwr', '..kkwwww', '...khhhk', '...khhk.', '...kkkk.'],
+  ['....kkkk', '...kwwww', '..kwwwww', '..kwhhhh', '...khhhh', '...kkwkk', '...khhhh', '....khnh', '...khhhh', '..khhhhd', '..khkhhh', '..khkyoy', '...kkoyo', '....khhk', '....khk.', '....kkk.'],
+  // 19 guard dog, looks to the right
+  ['................', '................', '................', '..........kk.k..', '.........knnknk.', '.k.......knggggk', 'kgk......kggkggk', 'kgk.....kkgggggk', '.kgkkkkkrrkgggk.', '.kggggggrrykkk..', '..kggggggggk....', '..kggnnngggk....', '..kgkkkkkgkgk...', '..kgk...kgkgk...', '..kkk...kkkkk...', '................'],
+  // 20 paper clip
+  ['................', '................', '................', '..kkkkkkkkkkk...', '.kssssssssssskk.', '.kskkkkkkkkkssk.', '.ksk.......kkssk', '.ksk.kkkkkkkkksk', '.ksk.kssssssksk.', '.ksk.kkkkkkkksk.', '.kskkkkkkkkkssk.', '.kssssssssssskk.', '..kkkkkkkkkkk...', '................', '................', '................'],
+  // 21 seal of wax
+  ['........', '........', '....kk.k', '...kbbkb', '..kbbbbb', '..kbbkkk', '...kbkll', '..kbbklk', '..kbbklk', '...kbkll', '..kbbkkk', '..kbbbbb', '...kbbkb', '....kk.k', '........', '........'],
+  // 22 lost property parcel
+  ['........', '........', '......kk', '.....krr', '.kkkkkkr', '.kgggggr', '.kgggggr', '.krrrrrr', '.kgggggr', '.kgggggr', '.kgggggr', '.kgggggr', '.kggnggr', '.kkkkkkk', '........', '........'],
 ]
 
 const cache = new Map()

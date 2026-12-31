@@ -80,8 +80,8 @@ pub fn World.add_enemy(mut world: World, kind: u64, elite: bool) {
     let (x, y) = world.edge_place()
     let minutes = world.minutes()
     let factor: f32 = if elite { 9.0 } else { 1.0 }
-    let health = ENEMIES[kind].health * toughness(minutes) * factor
-    let damage = ENEMIES[kind].damage * menace(minutes) * (if elite { 1.4 } else { 1.0 })
+    let health = ENEMIES[kind].health * toughness(minutes) * factor * std.f32.pow(1.4, world.case_level.to_f32())
+    let damage = ENEMIES[kind].damage * menace(minutes) * std.f32.pow(1.12, world.case_level.to_f32()) * (if elite { 1.4 } else { 1.0 })
     world.serial += 1
     let wait = world.rng.range_f32(1.0, 4.0)
     world.enemies.push(Enemy { serial: world.serial, kind, x, y, health, health_full: health, damage, elite, wait })
@@ -153,6 +153,7 @@ pub fn World.move_crowd(mut world: World) {
         let radius = enemy.radius()
         let speed = ENEMIES[kind].speed
         if kind == KIND_CLERK && distance < 230.0 { speed = 0.0 }
+        if enemy.slow_left > 0.0 { speed = speed * (if kind >= KIND_BOSS { 0.8 } else { 0.4 }) }
         if distance < radius + HERO_RADIUS {
             touch = std.f32.max(touch, enemy.damage)
             speed = 0.0
@@ -186,6 +187,7 @@ pub fn World.move_crowd(mut world: World) {
         enemy.push_x = enemy.push_x * 0.88
         enemy.push_y = enemy.push_y * 0.88
         enemy.flash = std.f32.max(enemy.flash - STEP_SECONDS, 0.0)
+        enemy.slow_left = std.f32.max(enemy.slow_left - STEP_SECONDS, 0.0)
         if enemy.burn_left > 0.0 {
             enemy.burn_left -= STEP_SECONDS
             enemy.health -= enemy.burn_power * STEP_SECONDS
@@ -249,17 +251,27 @@ pub fn World.bury_dead(mut world: World) {
         world.fees += if enemy.kind >= KIND_BOSS { 60.0 } else if enemy.elite { 8.0 } else { 0.08 }
         let value = kind.xp * (1.0 + world.minutes() * 0.05) * (if enemy.elite { 8.0 } else { 1.0 })
         world.leave_drop(Drop { x: enemy.x, y: enemy.y, value })
-        if enemy.elite { world.drops.push(Drop { x: enemy.x + 12.0, y: enemy.y, value: 0.0, stamp: true }) }
+        if enemy.elite { world.leave_prize(enemy.x + 12.0, enemy.y) }
         if world.rng.unit_f32() < SNACK_CHANCE { world.drops.push(Drop { x: enemy.x, y: enemy.y - 10.0, value: 0.0, snack: true }) }
         if world.marks.len() < 160 {
             world.marks.push(Mark { kind: MARK_DEATH, x: enemy.x, y: enemy.y, size: enemy.radius(), angle: 0.0, left: 0.25, life: 0.25 })
         }
         if enemy.kind >= KIND_BOSS {
             world.writs_open += 1
+            world.parcels += 1
+            let item = world.roll_item(1)
+            world.found.push(item)
             if enemy.kind == KIND_AUDITOR && !world.endless { won = true }
         }
     }
     if won { world.finish(true) }
+}
+
+/// Elites leave a stamp, a seal or a piece of equipment.
+fn World.leave_prize(mut world: World, x: f32, y: f32) {
+    let roll = world.rng.below(100)
+    let prize: u64 = if roll < 38 { 1 } else if roll < 76 { 2 } else { 3 }
+    world.drops.push(Drop { x, y, value: 0.0, stamp: prize == 1, prize })
 }
 
 /// Limits the number of drops: surplus experience joins an existing drop.
@@ -269,7 +281,7 @@ fn World.leave_drop(mut world: World, drop: Drop) {
         return
     }
     let place = world.rng.below(world.drops.len())
-    if world.drops[place].stamp || world.drops[place].snack { world.drops.push(drop) } else { world.drops[place].value += drop.value }
+    if world.drops[place].prize > 0 || world.drops[place].snack { world.drops.push(drop) } else { world.drops[place].value += drop.value }
 }
 
 pub fn World.collect_drops(mut world: World) {
@@ -279,6 +291,8 @@ pub fn World.collect_drops(mut world: World) {
     let gained: f32 = 0.0
     let stamps: u64 = 0
     let snacks: f32 = 0.0
+    let seals: u64 = 0
+    let items: u64 = 0
     for drop in mut world.drops {
         let away_x = hero_x - drop.x
         let away_y = hero_y - drop.y
@@ -296,12 +310,14 @@ pub fn World.collect_drops(mut world: World) {
         }
         if distance < 16.0 {
             if drop.stamp { stamps += 1 }
+            if drop.prize == 2 { seals += 1 }
+            if drop.prize == 3 { items += 1 }
             if drop.snack { snacks += 1.0 }
             gained += drop.value
             drop.value = -1.0
         }
     }
-    if gained == 0.0 && stamps == 0 && snacks == 0.0 { return }
+    if gained == 0.0 && stamps + seals + items == 0 && snacks == 0.0 { return }
     world.health = std.f32.min(world.health + snacks * SNACK_HEAL * world.health_full, world.health_full)
     world.drops.retain { drop => drop.value >= 0.0 }
     world.sounds.push(SOUND_PICKUP)
@@ -309,6 +325,11 @@ pub fn World.collect_drops(mut world: World) {
         let stamp = world.rng.below(4)
         world.stamps[stamp] += 1
         world.tell("Stamp found: ${STAMP_NAMES[stamp]}")
+    }
+    world.seals_open += seals
+    for _ in 0..items {
+        let item = world.roll_item(0)
+        world.found.push(item)
     }
     world.gain_xp(gained)
 }
@@ -356,7 +377,7 @@ pub fn World.plan_walk(mut world: World) {
             let distance = std.f32.hypot(away_x, away_y)
             if distance > 420.0 || distance < 1.0 { continue }
             let toward = (away_x * turn_x + away_y * turn_y) / distance
-            score += toward * (if drop.stamp || drop.snack { 60.0 } else { 9.0 }) / (distance + 60.0)
+            score += toward * (if drop.prize > 0 || drop.snack { 60.0 } else { 9.0 }) / (distance + 60.0)
         }
         if score > best_score {
             best_score = score

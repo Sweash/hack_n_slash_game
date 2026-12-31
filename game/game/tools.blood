@@ -25,6 +25,10 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
     if world.writs[WRIT_PANIC] > 0 && world.health < world.health_full * 0.5 {
         damage = damage * (1.0 + 0.5 * world.writs[WRIT_PANIC].to_f32())
     }
+    let slowed = world.enemies[index].slow_left > 0.0
+    if slowed { damage = damage * (if sheet.clause == CLAUSE_FROZEN { 2.4 } else { 1.2 }) }
+    if sheet.clause == CLAUSE_FEE { damage = damage * (1.0 + 0.001 * world.tool_kills[tool]) }
+    if world.rng.unit_f32() < sheet.slow { world.enemies[index].slow_left = 1.6 * std.f32.max(sheet.slow, 1.0) }
     let crit = world.rng.unit_f32() < sheet.crit
     if crit { damage = damage * sheet.crit_damage }
     if world.rng.unit_f32() < sheet.burn {
@@ -34,6 +38,17 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
     }
     world.dealt[tool] += damage
     world.wound(index, damage, crit)
+    let boss = world.enemies[index].kind >= KIND_BOSS
+    if sheet.clause == CLAUSE_FORECLOSURE && !boss && world.enemies[index].health < world.enemies[index].health_full * 0.15 { world.enemies[index].health = 0.0 }
+    if world.enemies[index].health <= 0.0 {
+        world.tool_kills[tool] += 1.0
+        if sheet.clause == CLAUSE_BLOOD { world.health = std.f32.min(world.health + 0.4, world.health_full) }
+    }
+    if sheet.clause == CLAUSE_SCORCHED && world.blasts.len() < 24 && world.rng.unit_f32() < 0.1 {
+        let x = world.enemies[index].x
+        let y = world.enemies[index].y
+        world.blasts.push(Blast { x, y, damage: damage * 0.6 })
+    }
     if world.enemies[index].health <= 0.0 && world.writs[WRIT_CHAIN] > 0 {
         let chance = 0.15 * world.writs[WRIT_CHAIN].to_f32()
         if world.rng.unit_f32() < chance && world.blasts.len() < 24 {
@@ -69,6 +84,8 @@ pub fn World.use_tools(mut world: World) {
     world.orbit += STEP_SECONDS * 2.6
     for index in 0..world.tools.len() {
         let tool = world.tools[index]
+        // Dogs decide for themselves when to bite.
+        if tool == TOOL_DOG { continue }
         world.cooldowns[tool] -= STEP_SECONDS
         if world.cooldowns[tool] > 0.0 { continue }
         world.cooldowns[tool] = std.f32.max(world.cooldowns[tool] + world.sheets[tool].cooldown, 0.0)
@@ -96,7 +113,11 @@ pub fn World.cast(mut world: World, tool: u64) {
         2 => world.call_lightning()
         3 => world.circle_coins()
         4 => world.light_files()
-        _ => world.ring_bell()
+        5 => world.ring_bell()
+        6 => world.stretch_tape()
+        8 => world.throw_clips()
+        9 => world.raise_spikes()
+        _ => {}
     }
 }
 
@@ -244,6 +265,142 @@ fn World.ring_bell(mut world: World) {
     }
     world.marks.push(Mark { kind: MARK_BELL, x: world.hero_x, y: world.hero_y, size: radius, angle: 0.0, left: 0.45, life: 0.45 })
     world.sounds.push(SOUND_BELL)
+}
+
+/// Strikes everything along a line. More amount means more lines in other directions.
+fn World.stretch_tape(mut world: World) {
+    let sheet = world.sheets[TOOL_TAPE]
+    let length = TOOLS[TOOL_TAPE].radius * sheet.area
+    let .Some(target) = world.nearest_enemy(length) else {
+        world.cooldowns[TOOL_TAPE] = 0.05
+        return
+    }
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    let first = std.f32.atan2(world.enemies[target].y - hero_y, world.enemies[target].x - hero_x)
+    let count = std.num.min(sheet.count, 16)
+    let near = world.enemies_near(hero_x, hero_y, length)
+    for line in 0..count {
+        let angle = first + line.to_f32() * std.f32.TAU / count.to_f32()
+        let way_x = std.f32.cos(angle)
+        let way_y = std.f32.sin(angle)
+        for index in near {
+            let away_x = world.enemies[index].x - hero_x
+            let away_y = world.enemies[index].y - hero_y
+            let along = away_x * way_x + away_y * way_y
+            let beside = std.f32.abs(away_x * way_y - away_y * way_x)
+            if along > 0.0 && beside < 14.0 * sheet.area + world.enemies[index].radius() { world.strike(index, TOOL_TAPE) }
+        }
+        world.marks.push(Mark { kind: MARK_TAPE, x: 14.0 * sheet.area, y: 0.0, size: length, angle, left: 0.22, life: 0.22 })
+    }
+    world.sounds.push(SOUND_HIT)
+}
+
+fn World.throw_clips(mut world: World) {
+    let sheet = world.sheets[TOOL_CLIP]
+    let .Some(target) = world.nearest_enemy(420.0) else {
+        world.cooldowns[TOOL_CLIP] = 0.05
+        return
+    }
+    let first = std.f32.atan2(world.enemies[target].y - world.hero_y, world.enemies[target].x - world.hero_x)
+    let count = std.num.min(sheet.count, 16)
+    for index in 0..count {
+        if world.clips.len() >= 40 { return }
+        let angle = first + index.to_f32() * std.f32.TAU / count.to_f32()
+        world.clips.push(Clip { x: world.hero_x, y: world.hero_y, way_x: std.f32.cos(angle), way_y: std.f32.sin(angle), age: 0.0, tick: 0.0 })
+    }
+}
+
+/// Clips slow down, turn around and return to the hand.
+pub fn World.fly_clips(mut world: World) {
+    let radius = TOOLS[TOOL_CLIP].radius * world.sheets[TOOL_CLIP].area
+    for number in 0..world.clips.len() {
+        let clip = world.clips[number]
+        clip.age += STEP_SECONDS
+        clip.tick -= STEP_SECONDS
+        let speed = 430.0 * (1.0 - clip.age / 0.65)
+        if speed > 0.0 {
+            clip.x += clip.way_x * speed * STEP_SECONDS
+            clip.y += clip.way_y * speed * STEP_SECONDS
+        } else {
+            let away_x = world.hero_x - clip.x
+            let away_y = world.hero_y - clip.y
+            let distance = std.f32.max(std.f32.hypot(away_x, away_y), 1.0)
+            let reach = std.f32.min(-speed + 120.0, 520.0) * STEP_SECONDS / distance
+            clip.x += away_x * reach
+            clip.y += away_y * reach
+            if distance < 18.0 { clip.age = 9.0 }
+        }
+        if clip.tick <= 0.0 {
+            clip.tick = 0.13
+            for index in world.enemies_near(clip.x, clip.y, radius) { world.strike(index, TOOL_CLIP) }
+        }
+        world.clips[number] = clip
+    }
+    world.clips.retain { clip => clip.age < 4.0 }
+}
+
+/// Spikes around the hero, regularly and as an answer to every hit taken.
+fn World.raise_spikes(mut world: World) {
+    let sheet = world.sheets[TOOL_CLAIM]
+    let radius = TOOLS[TOOL_CLAIM].radius * sheet.area
+    for _ in 0..std.num.min(sheet.count, 8) {
+        for index in world.enemies_near(world.hero_x, world.hero_y, radius) { world.strike(index, TOOL_CLAIM) }
+    }
+    world.marks.push(Mark { kind: MARK_SPIKES, x: world.hero_x, y: world.hero_y, size: radius, angle: world.orbit, left: 0.3, life: 0.3 })
+    world.sounds.push(SOUND_HIT)
+}
+
+pub fn World.run_dogs(mut world: World) {
+    if !world.has_tool(TOOL_DOG) { return }
+    let sheet = world.sheets[TOOL_DOG]
+    let wanted = std.num.min(sheet.count, 14)
+    let missing = if world.dogs.len() < wanted { wanted - world.dogs.len() } else { 0 }
+    for _ in 0..missing { world.dogs.push(Dog { x: world.hero_x, y: world.hero_y, bite: 0.0 }) }
+    world.dogs.truncate(wanted)
+    for number in 0..wanted {
+        let dog = world.dogs[number]
+        dog.bite -= STEP_SECONDS
+        let home_x = world.hero_x + std.f32.cos(number.to_f32() * 2.4) * 44.0
+        let home_y = world.hero_y + std.f32.sin(number.to_f32() * 2.4) * 44.0
+        let goal_x = home_x
+        let goal_y = home_y
+        let prey = NOBODY
+        // The leash keeps dogs close enough to protect the hero.
+        if std.f32.hypot(dog.x - world.hero_x, dog.y - world.hero_y) < 280.0 {
+            let best: f32 = 1000000.0
+            for index in world.enemies_near(dog.x, dog.y, TOOLS[TOOL_DOG].radius * sheet.area) {
+                let distance = std.f32.hypot(world.enemies[index].x - dog.x, world.enemies[index].y - dog.y)
+                if distance < best {
+                    best = distance
+                    prey = index
+                }
+            }
+        }
+        if prey != NOBODY {
+            goal_x = world.enemies[prey].x
+            goal_y = world.enemies[prey].y
+        }
+        let away_x = goal_x - dog.x
+        let away_y = goal_y - dog.y
+        let distance = std.f32.hypot(away_x, away_y)
+        if distance > 4.0 {
+            let reach = std.f32.min(250.0 * STEP_SECONDS / distance, 1.0)
+            dog.x += away_x * reach
+            dog.y += away_y * reach
+            dog.left = away_x < 0.0
+        }
+        if prey != NOBODY && dog.bite <= 0.0 && distance < world.enemies[prey].radius() + 16.0 {
+            dog.bite = sheet.cooldown
+            let bites = 1 + sheet.multi.to_u64()
+            if world.rng.unit_f32() < std.f32.fract(sheet.multi) { bites += 1 }
+            // A bite also reaches whoever stands right next to the prey.
+            for index in world.enemies_near(dog.x, dog.y, 20.0 * sheet.area) {
+                for _ in 0..std.num.min(bites, 8) { world.strike(index, TOOL_DOG) }
+            }
+        }
+        world.dogs[number] = dog
+    }
 }
 
 pub fn World.age_marks(mut world: World) {
