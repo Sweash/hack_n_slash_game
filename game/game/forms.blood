@@ -258,7 +258,7 @@ pub fn World.redraw(mut world: World) {
 
 /// No signature: a snack instead. Hiring is only postponed to the next level.
 pub fn World.skip_forms(mut world: World) {
-    world.health = std.f32.min(world.health + world.health_full * 0.25, world.health_full)
+    world.heal(world.health_full * 0.25)
     world.sounds.push(SOUND_SNACK)
     world.close_forms()
 }

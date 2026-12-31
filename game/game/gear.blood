@@ -1,6 +1,8 @@
 /// Equipment: rolling, wearing, merging, mailing home, and the wardrobe.
 namespace game
 
+/// Merges never end, but above this a saved piece would stop being a number.
+const VALUE_LIMIT: f32 = 10000000.0
 /// Numbers per piece in the saved locker.
 pub const ITEM_NUMBERS: u64 = 12
 
@@ -30,13 +32,13 @@ pub fn Progress.item(progress: Progress, place: u64) -> Item {
         slot: progress.locker[start].to_u64(),
         rarity: progress.locker[start + 1].to_u64(),
         office: progress.locker[start + 2].to_u64(),
-        merges: progress.locker[start + 3].to_u64(),
+        merges: std.num.min(progress.locker[start + 3].to_u64(), SAVE_LIMIT / 1000),
         real: true,
         home: place + 1,
     }
     for index in 0..4 {
         item.stats[index] = progress.locker[start + 4 + index].to_u64()
-        item.values[index] = progress.locker[start + 8 + index]
+        item.values[index] = std.f32.clamp(progress.locker[start + 8 + index], -VALUE_LIMIT, VALUE_LIMIT)
     }
     item
 }
@@ -57,7 +59,7 @@ pub fn Progress.repair_locker(mut progress: Progress) {
             let item = progress.item(place)
             if item.slot >= SLOT_COUNT || item.rarity >= RARITY_NAMES.len() || item.office >= SETS.len() { sound = false }
             for index in 0..4 {
-                if item.stats[index] >= STAT_WIDTH || !std.f32.is_finite(item.values[index]) { sound = false }
+                if item.stats[index] >= STAT_WIDTH || !std.f32.is_finite(progress.locker[place * ITEM_NUMBERS + 8 + index]) { sound = false }
             }
         }
     }
@@ -70,7 +72,6 @@ pub fn Progress.repair_locker(mut progress: Progress) {
         if home > progress.item_count() { progress.dressed[slot] = 0 }
         else if home > 0 && progress.item(home - 1).slot != slot { progress.dressed[slot] = 0 }
     }
-    progress.clauses.retain { clause => clause < CLAUSES.len() }
 }
 
 /// Puts on what the wardrobe says and recalculates.
@@ -160,7 +161,11 @@ pub fn World.decide_gear(mut world: World, choice: u64) {
     if world.found.len() == 0 { return }
     let item = world.found[world.found.len() - 1]
     match choice {
-        0 => world.worn[item.slot] = item
+        0 => {
+            // The piece that comes off keeps its merges at home.
+            world.keep_merges()
+            world.worn[item.slot] = item
+        }
         1 => {
             if !world.worn[item.slot].real {
                 world.sounds.push(SOUND_DENY)
@@ -168,7 +173,7 @@ pub fn World.decide_gear(mut world: World, choice: u64) {
             }
             let factor = 1.0 + MERGE_GROWTH * (item.rarity + 1).to_f32()
             for index in 0..4 {
-                if world.worn[item.slot].values[index] > 0.0 { world.worn[item.slot].values[index] = world.worn[item.slot].values[index] * factor }
+                if world.worn[item.slot].values[index] > 0.0 { world.worn[item.slot].values[index] = std.f32.min(world.worn[item.slot].values[index] * factor, VALUE_LIMIT) }
             }
             world.worn[item.slot].merges += 1
             world.count(COUNT_MERGES, 1)
@@ -236,7 +241,7 @@ pub fn World.toggle_item(mut world: World, place: u64) {
     world.progress.dressed[slot] = if world.progress.dressed[slot] == place + 1 { 0 } else { place + 1 }
     world.save_pending = true
     world.sounds.push(SOUND_GEAR)
-    world.dress()
+    world.reset_run()
 }
 
 pub fn World.scrap_item(mut world: World, place: u64) {
@@ -252,7 +257,7 @@ pub fn World.scrap_item(mut world: World, place: u64) {
     world.progress.fees += 15 * (item.rarity + 1) + 5 * item.merges
     world.save_pending = true
     world.sounds.push(SOUND_SHRED)
-    world.dress()
+    world.reset_run()
 }
 
 fn World.step_wardrobe(mut world: World, input: Input, pressed: u32) {

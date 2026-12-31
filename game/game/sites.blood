@@ -46,7 +46,7 @@ fn World.post_guards(mut world: World, x: f32, y: f32) {
     for number in 0..count {
         let kind = world.pick_kind()
         let angle = number.to_f32() * std.f32.TAU / count.to_f32()
-        world.guest(kind, x + std.f32.cos(angle) * 58.0, y + std.f32.sin(angle) * 58.0)
+        if !world.guest(kind, x + std.f32.cos(angle) * 58.0, y + std.f32.sin(angle) * 58.0) { return }
         let last = world.enemies.len() - 1
         world.enemies[last].elite = true
         world.enemies[last].guard = true
@@ -96,10 +96,10 @@ pub fn World.run_sites(mut world: World) {
                 let guests = 3 + (world.minutes() * 0.8).to_u64()
                 for _ in 0..std.num.min(guests, 24) {
                     let guest = world.pick_kind()
-                    world.add_enemy(guest, false)
+                    if world.has_room() { world.add_enemy(guest, false) }
                 }
                 let leader = world.pick_kind()
-                if kind == SITE_RITUAL && site.charge > 5.0 { world.add_enemy(leader, true) }
+                if kind == SITE_RITUAL && site.charge > 5.0 && world.has_room() { world.add_enemy(leader, true) }
             }
         }
         if site.charge >= site.goal() {
@@ -137,10 +137,7 @@ pub fn World.finish_site(mut world: World, site: Site) {
             world.refresh_sheets()
             world.tell("${PYLONS[pylon].name} charged: ${effect_text(PYLONS[pylon].stat, value)}")
         }
-        SITE_CHEST => {
-            world.hear(SOUND_CHEST)
-            world.open_chest(site.x, site.y)
-        }
+        SITE_CHEST => world.open_chest(site.x, site.y)
         SITE_TRIAL => {
             world.hear(SOUND_RUNE)
             world.runes_open += 1

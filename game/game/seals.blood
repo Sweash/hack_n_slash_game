@@ -114,6 +114,11 @@ fn World.press_automatically(mut world: World) {
             }
         }
     }
+    // Every socket is full and no seal fits: a level or a clause would be lost.
+    if best_score <= 0.0 {
+        world.close_seals()
+        return
+    }
     world.seal_chosen = best_offer
     world.press_seal(best_index / SOCKETS, best_index % SOCKETS)
 }
