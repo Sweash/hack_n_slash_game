@@ -10,8 +10,8 @@ const PINK = '#ee5a9c'
 const STEEL = '#aab4c8'
 const IRON = '#5f6478'
 const PAPER = '#f4e4bd'
-const WOOD = '#a8642f'
-const LEATHER = '#8a4d2c'
+const WOOD = '#c07636'
+const LEATHER = '#a8623a'
 const CLOTH = '#6764ae'
 const BRASS = '#d99a2b'
 const BONE = '#f0e2c4'
@@ -33,7 +33,7 @@ function coin(x, y, size, color = GOLD, high = 1) {
     place(x, y, 0, size / 100, () => {
         shape(circle(0, 0, 50), color, { edge: 6 })
         spot(ring(0, 0, 40, 35), darker(color, 0.5), 0.8, 'evenodd')
-        place(-50, -50, 0, 1, () => emboss(PARAGRAPH.map(([data]) => [data, 8.5]), color, '#fff0a8'))
+        place(0, 0, 0, 0.84, () => place(-50, -50, 0, 1, () => emboss(PARAGRAPH.map(([data]) => [data, 10]), color, '#fff0a8')))
     }, size / 100 * high)
 }
 // A blade that points up, grip at the bottom, about 100 high.

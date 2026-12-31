@@ -107,7 +107,7 @@ function link(x, y, turn, color = IRON) {
 }
 icon(31, 'chain-letter', () => {
     place(64, 62, 0, 1.02, () => envelope('#f1dcae', null))
-    for (const [x, y] of [[18, 34], [48, 53], [80, 73], [111, 92]]) link(x, y, 32, '#8f9ab4')
+    for (const [x, y] of [[27, 40], [57, 59], [87, 78]]) link(x, y, 32, '#8f9ab4')
     flame(102, 30, 62)
 })
 function pile(x, bottom, count, wide = 32, color = GOLD) {

@@ -18,23 +18,34 @@ const chosen = words.filter(word => /^\d+$/.test(word)).map(Number)
 const globalFolder = execSync('npm root -g').toString().trim()
 const { chromium } = createRequire(join(globalFolder, 'index.js'))('playwright')
 const browser = await chromium.launch()
-const page = await browser.newPage({ viewport: { width: 1360, height: 300 } })
-page.on('pageerror', error => { console.error(error.stack); process.exitCode = 1 })
-await page.setContent('<!doctype html><body></body>')
-for (const file of ['brush.js', 'signs.js', 'values.js', 'tools.js', 'medals.js', 'things.js', 'portraits.js']) {
-    await page.addScriptTag({ content: readFileSync(join(folder, file), 'utf8') + '\n//# sourceURL=' + file })
+async function studio() {
+    const page = await browser.newPage({ viewport: { width: 1360, height: 300 } })
+    page.on('pageerror', error => { console.error(error.stack); process.exitCode = 1 })
+    await page.setContent('<!doctype html><body></body>')
+    for (const file of ['brush.js', 'signs.js', 'values.js', 'tools.js', 'medals.js', 'things.js', 'portraits.js']) {
+        await page.addScriptTag({ content: readFileSync(join(folder, file), 'utf8') + '\n//# sourceURL=' + file })
+    }
+    return page
 }
+const pages = await Promise.all([studio(), studio(), studio(), studio()])
+const page = pages[0]
 const list = await page.evaluate(() => Object.entries(icons).map(([number, entry]) => ({ number: Number(number), name: entry.name })))
 const wanted = list.filter(entry => !chosen.length || chosen.includes(entry.number))
 const pictures = []
-for (const entry of wanted) {
-    const picture = await page.evaluate(number => render(number), entry.number)
-    for (const file of readdirSync(folder)) {
-        if (file.startsWith(entry.number + '-') && file.endsWith('.png')) rmSync(join(folder, file))
+let next = 0
+async function work(table) {
+    while (next < wanted.length) {
+        const place = next++
+        const entry = wanted[place]
+        const picture = await table.evaluate(number => render(number), entry.number)
+        for (const file of readdirSync(folder)) {
+            if (file.startsWith(entry.number + '-') && file.endsWith('.png')) rmSync(join(folder, file))
+        }
+        writeFileSync(join(folder, `${entry.number}-${entry.name}.png`), Buffer.from(picture.split(',')[1], 'base64'))
+        pictures[place] = { ...entry, picture }
     }
-    writeFileSync(join(folder, `${entry.number}-${entry.name}.png`), Buffer.from(picture.split(',')[1], 'base64'))
-    pictures.push({ ...entry, picture })
 }
+await Promise.all(pages.map(work))
 
 if (sheets) {
     mkdirSync(sheets, { recursive: true })
