@@ -144,7 +144,7 @@ fn World.draw_shelved(mut world: World, form: Form, area: Area, number: u64, cho
     if !single { world.draw_value(line.stat_b, world.form_value(form, line.value_b), area.left() + 62.0, top + 48.0, 18.0, 92.0, true) }
     let power = world.form_power(form)
     world.drawing.bar(area.x - 26.0, top + 75.0, 100.0, 9.0, std.f32.min(world.interest_rate() * form.waited.to_f32() / 2.0, 1.0), 0x6fae3f, 1.0)
-    world.drawing.heading("${one_digit(power * 100.0)}%", area.right() - 12.0, top + 75.0, 16.0, ALIGN_RIGHT, 54.0, 0x7a2430, 1.0)
+    world.drawing.heading("x${one_digit(power)}", area.right() - 12.0, top + 75.0, 17.0, ALIGN_RIGHT, 52.0, INK, 1.0)
     world.drawing.circle(area.right() - 13.0, top + 13.0, 8.5, 0x3a2430, 0.92)
     world.drawing.text("$number", area.right() - 13.0, top + 13.0, 13.0, ALIGN_CENTER, 0xffe2b8, 1.0)
 }

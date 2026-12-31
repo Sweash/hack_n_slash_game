@@ -13,8 +13,8 @@ const PANEL: u32 = 0x1d1626
 pub fn short_number(value: f32) -> str {
     if value < 10000.0 { return "${std.f32.round(value).to_u64()}" }
     if value < 1000000.0 { return "${one_digit(value / 1000.0)}k" }
-    if value < 1000000000.0 { return "${one_digit(value / 1000000.0)}M" }
-    "${one_digit(std.f32.min(value / 1000000000.0, 1000000000.0))}B"
+    if value < 1000000000.0 { return "${one_digit(value / 1000000.0)}m" }
+    "${one_digit(std.f32.min(value / 1000000000.0, 1000000000.0))}b"
 }
 
 pub fn one_digit(value: f32) -> str {

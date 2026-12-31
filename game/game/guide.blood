@@ -36,7 +36,7 @@ pub const GUIDE_FORMS: [GuideEntry; 7] = [
 
 pub const GUIDE_LOBBY: [GuideEntry; 10] = [
     GuideEntry { title: "Dungeons", text: "Four departments with their own rules, rivals and bosses. Long shifts and wins open new ones. Case levels raise danger and pay. There is no highest one.", icon: 155, figure: 90, chips: "9 +40%|37 +12%|120 +40%" },
-    GuideEntry { title: "Arena", text: "A closed ring where time runs twice as fast. Sign 6 forms first. Every 30 seconds is a wave.", icon: 149, figure: 91, chips: "134 6|149 30 s|145 150 s" },
+    GuideEntry { title: "Arena", text: "A closed ring where time runs twice as fast. Sign 6 forms first. Every 30 seconds is a wave.", icon: 149, figure: 91, chips: "134 6|149 0:30|145 2:30" },
     GuideEntry { title: "Boss Hunt", text: "Sign 18 forms, carve 2 runes, face one boss. Every victory opens the next tier. The winner sends equipment home.", icon: 145, figure: 92, chips: "134 18|100 2|136 1" },
     GuideEntry { title: "Altar", text: "Permanent upgrades for fees. Each step costs 22% more than the last. There is no maximum.", icon: 146, figure: 93, chips: "120 +22%" },
     GuideEntry { title: "Pylons", text: "Choose what pylons in the field give. Every pylon you ever charge makes its kind 3% stronger. Forever.", icon: 148, figure: 94, chips: "148 +3%" },
@@ -182,7 +182,7 @@ pub fn World.guide_text(world: World, tab: u64, index: u64) -> Vec<str> {
             ["Works only in the tool it is pressed into. The same seal in the same socket raises its level. There is no limit."]
         }
         7 => if index < GUIDE_GEAR.len() { [GUIDE_GEAR[index].text.clone()] } else { ["Wear two pieces for the first bonus. Wear four and get both."] }
-        9 => [RUNES[index].about.clone(), RUNE_TEXTS[index].clone()]
+        9 => [RUNE_TEXTS[index].clone()]
         _ => [RIVAL_TEXTS[index].clone(), "Health and damage grow with every minute."]
     }
 }

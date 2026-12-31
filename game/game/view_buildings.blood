@@ -7,7 +7,7 @@ fn World.draw_building_head(mut world: World, building: u64) {
     world.draw_backdrop(kind.color, 0.9)
     world.draw_frame(kind.color)
     world.drawing.glow(92.0, 62.0, 90.0, kind.color, 0.3)
-    world.drawing.model((90 + building).to_u32(), 92.0, 98.0, 0.46, 0, 0, MODEL_UNLIT, 1.0)
+    world.drawing.model((90 + building).to_u32(), 92.0, 84.0, 0.42, 0, 0, MODEL_UNLIT, 1.0)
     world.drawing.icon(building_icon(building).to_u32(), 180.0, 52.0, 44.0, 1.0)
     world.drawing.heading(kind.name, 210.0, 44.0, 30.0, ALIGN_LEFT, 380.0, 0xffe2b8, 1.0)
     world.drawing.text(kind.about, 211.0, 71.0, 15.0, ALIGN_LEFT, QUIET, 1.0)
@@ -120,13 +120,13 @@ fn World.draw_arena(mut world: World) {
     world.drawing.glow(272.0, 250.0, 170.0, 0xff7a33, 0.4 + 0.1 * world.pulse(2.0))
     // Contenders walk around the ring, half of them behind it.
     for half in 0..2 {
-        if half == 1 { world.drawing.model(91, 272.0, 340.0, 1.35, 0, 0, MODEL_UNLIT, 1.0) }
+        if half == 1 { world.drawing.model(91, 272.0, 318.0, 1.2, 0, 0, MODEL_UNLIT, 1.0) }
         for spot in 0..5 {
             let angle = world.blink * 0.35 + spot.to_f32() * std.f32.TAU / 5.0
             if std.f32.sin(angle) > 0.0 != (half == 1) { continue }
             let way = direction_of(-std.f32.sin(angle), std.f32.cos(angle) * 0.45)
-            let x = 272.0 + std.f32.cos(angle) * 172.0
-            let y = 318.0 + std.f32.sin(angle) * 78.0
+            let x = 272.0 + std.f32.cos(angle) * 176.0
+            let y = 326.0 + std.f32.sin(angle) * 88.0
             world.draw_shadow(x, y, 18.0, 6.0, 0x000000, 0.4)
             world.drawing.model(ENEMIES[[KIND_DEBTOR, KIND_RUNNER, KIND_BRUTE, KIND_CLERK, KIND_GHOST][spot]].figure.to_u32(), x, y, 1.1, way.to_u32(), (world.blink * 7.0).to_u32() % 8, MODEL_UNLIT, 1.0)
         }
@@ -135,7 +135,7 @@ fn World.draw_arena(mut world: World) {
     world.drawing.icon(144, 562.0, 176.0, 84.0, 1.0)
     world.drawing.heading("${world.progress.wave_best}", 622.0, 168.0, 54.0, ALIGN_LEFT, 160.0, GOLD, 1.0)
     world.drawing.text("best wave", 624.0, 208.0, 16.0, ALIGN_LEFT, QUIET, 1.0)
-    let facts: [(u64, str, str); 4] = [(134, "$ARENA_LEVELS", "forms first"), (121, "30 s", "per wave"), (14, "x2.4", "experience"), (145, "150 s", "per boss")]
+    let facts: [(u64, str, str); 4] = [(134, "$ARENA_LEVELS", "forms first"), (121, "0:30", "per wave"), (14, "x2.4", "experience"), (145, "2:30", "per boss")]
     for index in 0..4 {
         let (icon, value, label) = facts[index]
         world.draw_tile(icon, value, label, Area { x: 592.0 + (index % 2).to_f32() * 196.0, y: 272.0 + (index / 2).to_f32() * 76.0, width: 184.0, height: 66.0 })
@@ -235,8 +235,9 @@ fn World.draw_rituals(mut world: World) {
             let y = area.top() + 64.0 + line.to_f32() * 36.0
             let good = line == 1
             world.drawing.icon((if good { ritual.gain_icon } else { ritual.price_icon }).to_u32(), area.left() + 118.0, y, 29.0, 1.0)
-            world.draw_chevron(area.left() + 146.0, y, 13.0, good, dark_color(good))
-            world.drawing.heading(if good { ritual.gain_short } else { ritual.price_short }, area.left() + 160.0, y, 21.0, ALIGN_LEFT, 116.0, dark_color(good), 1.0)
+            let change = if good { ritual.gain_short } else { ritual.price_short }
+            world.draw_chevron(area.left() + 146.0, y, 13.0, change.starts_with("+") || change.starts_with("x"), dark_color(good))
+            world.drawing.heading(change, area.left() + 160.0, y, 21.0, ALIGN_LEFT, 116.0, dark_color(good), 1.0)
         }
         world.drawing.icon(120, area.left() + 32.0, area.bottom() - 25.0, 25.0, 1.0)
         world.drawing.heading("+${one_digit(ritual.fees * 100.0)}%", area.left() + 50.0, area.bottom() - 25.0, 18.0, ALIGN_LEFT, 60.0, GOLD, 1.0)

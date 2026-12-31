@@ -42,8 +42,10 @@ fn World.draw_tile(mut world: World, icon: u64, value: str, label: str, area: Ar
 fn World.draw_menu(mut world: World) {
     let running = world.menu_from == .Playing
     if running { world.draw_field() } else { world.draw_lobby() }
-    world.draw_backdrop(if running { 0x66c7f4 } else { STAMP_RED }, 0.72)
-    world.drawing.panel(480.0, 350.0, 344.0, 316.0, PANEL_GLASS, 0, 1.0)
+    world.draw_backdrop(if running { 0x66c7f4 } else { STAMP_RED }, if running { 0.76 } else { 0.97 })
+    let high = 28.0 + 48.0 * world.menu_actions().len().to_f32()
+    let middle = 192.0 + high * 0.5
+    world.drawing.panel(480.0, middle, 344.0, high, PANEL_GLASS, 0, 1.0)
     world.drawing.panel(480.0, 62.0, 360.0, 58.0, PANEL_BANNER, 0, 1.0)
     world.drawing.heading(if running { "Shift paused" } else { "Menu" }, 480.0, 61.0, 32.0, ALIGN_CENTER, 320.0, 0xffe9c9, 1.0)
     if running {
@@ -52,16 +54,17 @@ fn World.draw_menu(mut world: World) {
             let (icon, value) = tiles[index]
             world.draw_tile(icon, value, "", Area { x: 249.0 + index.to_f32() * 154.0, y: 134.0, width: 144.0, height: 50.0 })
         }
-        world.draw_tool_shares(Area { x: 156.0, y: 350.0, width: 272.0, height: 316.0 }, "Tools")
-        world.draw_pause_person(Area { x: 804.0, y: 340.0, width: 272.0, height: 296.0 })
+        world.draw_tool_shares(Area { x: 156.0, y: middle, width: 272.0, height: high }, "Tools")
+        world.draw_pause_person(Area { x: 804.0, y: middle, width: 272.0, height: high })
     } else {
-        world.drawing.panel(156.0, 350.0, 272.0, 316.0, PANEL_GLASS, 0, 1.0)
-        world.draw_walker(world.progress.hero, 156.0, 440.0, 3.0, false)
-        world.drawing.heading(HEROES[world.progress.hero].name, 156.0, 480.0, 22.0, ALIGN_CENTER, 250.0, 0xffe2b8, 1.0)
+        world.drawing.panel(156.0, middle, 272.0, high, PANEL_GLASS, 0, 1.0)
+        world.drawing.glow(156.0, 340.0, 130.0, 0xffb14a, 0.2)
+        world.draw_walker(world.progress.hero, 156.0, 398.0, 2.7, false)
+        world.drawing.heading(HEROES[world.progress.hero].name, 156.0, 434.0, 22.0, ALIGN_CENTER, 250.0, 0xffe2b8, 1.0)
         let tiles: [(u64, str, str); 4] = [(120, short_number(world.progress.fees.to_f32()), "fees"), (121, clock(world.progress.best_seconds.to_f32()), "longest shift"), (144, "${world.progress.wins}", "cases won"), (155, "${world.progress.cases.len()} / ${CASES.len()}", "case files")]
         for index in 0..4 {
             let (icon, value, label) = tiles[index]
-            world.draw_tile(icon, value, label, Area { x: 804.0, y: 224.0 + index.to_f32() * 74.0, width: 250.0, height: 64.0 })
+            world.draw_tile(icon, value, label, Area { x: 804.0, y: 220.5 + index.to_f32() * 70.3, width: 272.0, height: 57.0 })
         }
     }
     world.draw_entries()
@@ -98,7 +101,7 @@ fn World.draw_pause_person(mut world: World, area: Area) {
         let (icon, value) = lines[index]
         let y = area.top() + 34.0 + index.to_f32() * 38.0
         world.drawing.icon(icon, area.x + 2.0, y, 30.0, 1.0)
-        world.drawing.heading(value, area.x + 24.0, y, 20.0, ALIGN_LEFT, 104.0, LIGHT, 1.0)
+        world.drawing.heading(value, area.x + 24.0, y, 20.0, ALIGN_LEFT, 98.0, LIGHT, 1.0)
     }
     for slot in 0..SLOT_COUNT { world.draw_piece(world.worn[slot], Area { x: area.left() + 32.0 + slot.to_f32() * 52.0, y: area.top() + 176.0, width: 46.0, height: 46.0 }, false) }
     let shown: u64 = 0
@@ -126,24 +129,25 @@ fn World.draw_result(mut world: World) {
     let title = if won { "Debt settled" } else if left { "Shift ended" } else { "Case closed" }
     world.drawing.heading(title, 504.0, 54.0, 38.0, ALIGN_CENTER, 370.0, 0xffe9c9, 1.0)
     let line = if won { if hunt { "Tier ${world.boss_tier + 1} is open" } else { "The Auditor signed everything" } } else if left { "You left early. Nobody noticed" } else { "Cause: ${hurt_name(world.hurt_by)}" }
-    world.drawing.text(line, 480.0, 106.0, 17.0, ALIGN_CENTER, LIGHT, 1.0)
+    world.drawing.text(line, 480.0, 104.0, 17.0, ALIGN_CENTER, LIGHT, 1.0)
     let last: (u64, str, str) = if world.mode == MODE_ARENA { (149, "${world.wave()}", "wave, best ${world.progress.wave_best}") } else if hunt { (145, "${world.boss_tier}", "boss tier") } else { (149, "${world.most_enemies}", "largest crowd") }
     let tiles: [(u64, str, str); 4] = [(121, clock(world.seconds), "on duty"), (123, "${world.level}", "level"), (122, short_number(world.kills.to_f32()), "settled"), last]
     for index in 0..4 {
         let (icon, value, label) = tiles[index]
-        world.draw_tile(icon, value, label, Area { x: 126.0 + index.to_f32() * 236.0, y: 158.0, width: 222.0, height: 66.0 })
+        world.draw_tile(icon, value, label, Area { x: 126.0 + index.to_f32() * 236.0, y: 154.0, width: 222.0, height: 66.0 })
     }
-    world.draw_tool_shares(Area { x: 246.0, y: 319.0, width: 462.0, height: 246.0 }, "Damage")
-    let pay = Area { x: 716.0, y: if world.mailed.len() > 0 { 259.0 } else { 319.0 }, width: 450.0, height: if world.mailed.len() > 0 { 118.0 } else { 238.0 } }
+    world.draw_tool_shares(Area { x: 246.0, y: 319.0, width: 462.0, height: 238.0 }, "Damage")
+    let pay = Area { x: 718.0, y: if world.mailed.len() > 0 { 259.0 } else { 319.0 }, width: 454.0, height: if world.mailed.len() > 0 { 118.0 } else { 238.0 } }
     world.drawing.panel(pay.x, pay.y, pay.width, pay.height, PANEL_GLASS, GOLD, 1.0)
     let counted = std.f32.clamp((world.open_seconds - 0.3) / 1.4, 0.0, 1.0)
-    world.drawing.glow(pay.left() + 78.0, pay.y - 8.0, 80.0, GOLD, 0.25 + 0.15 * world.pulse(3.0))
-    world.drawing.icon(120, pay.left() + 78.0, pay.y - 8.0, 78.0, 1.0)
-    world.drawing.heading("+${short_number(std.f32.floor(world.booked.to_f32() * counted))}", pay.left() + 140.0, pay.y - 14.0, 46.0, ALIGN_LEFT, 280.0, GOLD, 1.0)
-    world.drawing.text("${short_number(world.progress.fees.to_f32())} fees in total", pay.left() + 142.0, pay.y + 26.0, 16.0, ALIGN_LEFT, QUIET, 1.0)
+    let large: f32 = if world.mailed.len() > 0 { 1.0 } else { 1.35 }
+    world.drawing.glow(pay.left() + 78.0, pay.y - 8.0, 110.0 * large, GOLD, 0.25 + 0.15 * world.pulse(3.0))
+    world.drawing.icon(120, pay.left() + 78.0, pay.y - 8.0, 78.0 * large, 1.0)
+    world.drawing.heading("+${short_number(std.f32.floor(world.booked.to_f32() * counted))}", pay.left() + 140.0, pay.y - 14.0, 46.0 * large, ALIGN_LEFT, 290.0, GOLD, 1.0)
+    world.drawing.text("${short_number(world.progress.fees.to_f32())} fees in total", pay.left() + 142.0, pay.y + 26.0 * large, 16.0, ALIGN_LEFT, QUIET, 1.0)
     if world.mailed.len() > 0 {
         let item = world.mailed[0]
-        let area = Area { x: 716.0, y: 382.0, width: 450.0, height: 112.0 }
+        let area = Area { x: 718.0, y: 382.0, width: 454.0, height: 112.0 }
         world.draw_parchment(area, false, shaded(RARITY_COLORS[item.rarity], 0.75))
         world.draw_medallion(slot_icon(item.slot), area.left() + 58.0, area.y, 37.0, RARITY_COLORS[item.rarity], true)
         world.drawing.heading("${SETS[item.office].name} ${SLOT_NAMES[item.slot]}", area.left() + 110.0, area.top() + 24.0, 19.0, ALIGN_LEFT, 230.0, INK, 1.0)
