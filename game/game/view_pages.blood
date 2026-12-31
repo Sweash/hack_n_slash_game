@@ -25,7 +25,7 @@ fn World.draw_doll(mut world: World, bright: u64) {
     world.draw_shadow(DOLL_AREA.x, 346.0, 82.0, 26.0, shaded(color, 0.45), 0.8)
     world.draw_shadow(DOLL_AREA.x, 343.0, 78.0, 23.0, shaded(color, 0.28), 1.0)
     world.draw_walker(hero, DOLL_AREA.x, 346.0, 3.1, false)
-    for slot in 0..SLOT_COUNT { world.draw_piece(world.worn[slot], doll_slot_area(slot), bright == slot) }
+    for slot in 0..SLOT_COUNT { world.draw_piece(world.worn[slot], doll_slot_area(slot), bright == slot || world.phase == .Wardrobe && world.points(doll_slot_area(slot))) }
 }
 
 /// Active set bonuses in one line under the doll.
@@ -176,7 +176,7 @@ fn World.draw_wardrobe(mut world: World) {
             continue
         }
         let stored = world.progress.item(spot)
-        world.draw_piece(stored, area, world.selected == spot)
+        world.draw_piece(stored, area, world.selected == spot || world.points(area))
         world.drawing.icon(stat_icon(stored.stats[0]).to_u32(), area.right() - 17.0, area.top() + 15.0, 19.0, 0.95)
         if world.progress.dressed[stored.slot] == spot + 1 { world.drawing.icon(125, area.left() + 12.0, area.top() + 12.0, 19.0, 1.0) }
     }

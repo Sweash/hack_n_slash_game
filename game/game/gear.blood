@@ -268,12 +268,12 @@ fn World.step_wardrobe(mut world: World, input: Input, pressed: u32) {
     if pressed & KEY_DOWN != 0 { world.selected += LOCKER_COLUMNS }
     if pressed & KEY_UP != 0 && world.selected >= LOCKER_COLUMNS { world.selected -= LOCKER_COLUMNS }
     world.selected = std.num.min(world.selected, count - 1)
-    for place in 0..count { if world.hovers(locker_area(place)) { world.selected = place } }
     if click {
         for place in 0..count {
             if !locker_area(place).holds(input.pointer_x, input.pointer_y) { continue }
+            // The first click only looks, so that nothing is worn or scrapped by accident.
+            if world.selected == place { world.toggle_item(place) }
             world.selected = place
-            world.toggle_item(place)
             return
         }
         for slot in 0..SLOT_COUNT { if doll_slot_area(slot).holds(input.pointer_x, input.pointer_y) && world.progress.dressed[slot] > 0 { world.toggle_item(world.progress.dressed[slot] - 1) } }

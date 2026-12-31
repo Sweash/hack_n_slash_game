@@ -200,7 +200,7 @@ pub const HINT_PAYDAY: u64 = 11
 pub struct HintKind { pub text: str, pub icon: u64 }
 /// Each line is shown once in a lifetime.
 pub const HINTS: [HintKind; 12] = [
-    HintKind { text: "Walk. Your tools do the arguing", icon: 12 },
+    HintKind { text: "WASD or hold the mouse. Tools fight alone", icon: 12 },
     HintKind { text: "Sign one form. Numbers 1 to 4 are faster", icon: 134 },
     HintKind { text: "Follow the arrow and stand in the ring", icon: 146 },
     HintKind { text: "H shelves a form. It grows while it waits", icon: 40 },

@@ -21,7 +21,7 @@ pub const GUIDE_BASICS: [GuideEntry; 9] = [
     GuideEntry { title: "Fees", text: "Every settled debtor pays a fee. Fees are booked when a shift ends, even if you lose. Spend them at the Altar.", icon: 120, chips: "154 8 per elite|145 60 per boss" },
     GuideEntry { title: "Auto mode", text: "Q signs for you. F changes its taste. E walks for you and chases places, prizes and experience. You still do it better yourself.", icon: 135, chips: "134 Q|135 E|153 F" },
     GuideEntry { title: "Red ground", text: "Bosses, brutes and monks warn you first. Red ground fills up, then it hurts. Walk out in time and nothing happens.", icon: 143, figure: 16, chips: "143 leave it" },
-    GuideEntry { title: "Menu", text: "Escape opens the menu. Nothing moves meanwhile. Not even your deadline.", icon: 128, chips: "128 Esc" },
+    GuideEntry { title: "Menu", text: "Escape opens the menu, also while you choose. Nothing moves meanwhile. Not even your deadline.", icon: 128, chips: "128 Esc|142 M|155 V full" },
 ]
 
 pub const GUIDE_FORMS: [GuideEntry; 7] = [

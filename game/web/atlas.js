@@ -140,13 +140,14 @@ async function openImage(base64, premultiplied) {
 }
 
 // Decodes once. The result survives a lost graphics context.
-export async function loadAtlas(description, files) {
+export async function loadAtlas(description, files, report = () => {}) {
   const atlas = description ? { pages: description.pages, pageSize: description.pageSize, figures: { ...description.figures }, icons: { ...description.icons } } : { pages: 0, pageSize: 2048, figures: {}, icons: {} }
   const colors = []
   const normals = []
   for (let page = 0; page < atlas.pages; page += 1) {
     colors.push(await openImage(files[`color-${page}`], true))
     normals.push(await openImage(files[`normal-${page}`], false))
+    await report((page + 1) / atlas.pages)
   }
   const extra = paintPlaceholders(atlas.pageSize, atlas)
   colors.push(extra.color)

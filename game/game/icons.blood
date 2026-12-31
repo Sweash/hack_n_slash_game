@@ -34,7 +34,7 @@ pub fn building_icon(building: u64) -> u64 {
 }
 
 pub fn action_icon(action: u64) -> u64 {
-    match action { ACTION_CONTINUE => 126, ACTION_CHARACTER => 127, ACTION_GUIDE => 128, ACTION_END => 129, ACTION_CASES => 144, _ => 130 }
+    match action { ACTION_CONTINUE => 126, ACTION_CHARACTER => 127, ACTION_GUIDE => 128, ACTION_END => 129, ACTION_CASES => 144, ACTION_SETTINGS => ICON_COG, _ => 130 }
 }
 
 pub fn site_icon(kind: u64) -> u64 {

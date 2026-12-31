@@ -15,7 +15,7 @@ test "the start menu leads to the lobby, the character, the guide and out" {
     let world = World.new(1)
     world.tap(KEY_CONFIRM)
     assert world.phase == .Lobby
-    let expected = [Phase.Lobby, Phase.Character, Phase.Guide, Phase.Cases, Phase.Quit]
+    let expected = [Phase.Lobby, Phase.Character, Phase.Guide, Phase.Cases, Phase.Settings, Phase.Quit]
     for index in 0..5 {
         let next = World.new(1)
         next.tap(KEY_CHOICE_1 << index.to_u32())
@@ -59,8 +59,8 @@ test "the menu can end a shift and books its fees" {
     world.fees = 50.0
     world.tap(KEY_PAUSE)
     assert world.phase == .Paused
-    assert world.menu_actions().len() == 6
-    world.tap(KEY_CHOICE_1 << 4)
+    assert world.menu_actions().len() == 7
+    world.tap(KEY_CHOICE_1 << 5)
     assert world.phase == .Over
     assert world.progress.fees == 50
     world.tap(KEY_CONFIRM)
@@ -72,7 +72,7 @@ test "quitting from a shift saves the fees as well" {
     world.start_mode(MODE_DUNGEON)
     world.fees = 50.0
     world.tap(KEY_PAUSE)
-    world.tap(KEY_CHOICE_1 << 5)
+    world.tap(KEY_CHOICE_1 << 6)
     assert world.phase == .Quit
     assert world.progress.fees == 50
     assert world.save_pending

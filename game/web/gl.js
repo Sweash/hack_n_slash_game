@@ -33,7 +33,7 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' })
   if (!gl) return null
 
-  const automatic = !(wish in QUALITY_NAMES)
+  let automatic = !(wish in QUALITY_NAMES)
   let quality = automatic ? QUALITIES.length - 1 : QUALITY_NAMES[wish]
   let slowFrames = 0
   let lastDraw = 0
@@ -471,5 +471,12 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
   }
 
   world = setup()
-  return { draw, quality: () => quality, finish: () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)) }
+  function setQuality(name) {
+    automatic = !(name in QUALITY_NAMES)
+    quality = automatic ? QUALITIES.length - 1 : QUALITY_NAMES[name]
+    trial = null
+    slowFrames = 0
+  }
+
+  return { draw, setQuality, quality: () => quality, finish: () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)) }
 }

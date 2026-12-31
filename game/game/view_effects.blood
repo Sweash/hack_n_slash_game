@@ -216,6 +216,7 @@ fn World.draw_goal(mut world: World, shift_x: f32, shift_y: f32) {
 }
 
 fn World.draw_figures(mut world: World, shift_x: f32, shift_y: f32) {
+    if world.progress.silent_hits { return }
     let plain: u64 = 0
     let golden: u64 = 0
     for index in 0..world.figures.len() {

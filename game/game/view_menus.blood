@@ -5,12 +5,13 @@ namespace game
 fn World.draw_entries(mut world: World) {
     let actions = world.menu_actions()
     for index in 0..actions.len() {
-        let area = menu_area(index)
+        let area = menu_area(index, actions.len())
         let label = match actions[index] {
             ACTION_CONTINUE => if world.phase == .Title { "Start" } else { "Continue" }
             ACTION_CHARACTER => "Character"
             ACTION_CASES => "Case files"
             ACTION_GUIDE => "Guide"
+            ACTION_SETTINGS => "Settings"
             ACTION_END => "End shift"
             _ => "Quit"
         }
@@ -18,7 +19,8 @@ fn World.draw_entries(mut world: World) {
         if chosen { world.drawing.glow(area.x, area.y, 150.0, 0xffb14a, 0.22) }
         let place = if chosen { area.grown(3.0 + 1.5 * world.pulse(3.2)) } else { area }
         world.drawing.panel(place.x, place.y, place.width, place.height, if chosen { PANEL_BUTTON_CHOSEN } else { PANEL_BUTTON }, if index == 0 { 0x9c2430 } else { 0 }, 1.0)
-        world.drawing.icon(action_icon(actions[index]).to_u32(), area.left() + 38.0, area.y, if chosen { 38.0 } else { 33.0 }, 1.0)
+        if actions[index] == ACTION_SETTINGS { world.draw_cog(area.left() + 38.0, area.y, if chosen { 34.0 } else { 30.0 }) }
+        else { world.drawing.icon(action_icon(actions[index]).to_u32(), area.left() + 38.0, area.y, if chosen { 38.0 } else { 33.0 }, 1.0) }
         world.drawing.heading(label, area.left() + 74.0, area.y, 22.0, ALIGN_LEFT, 170.0, 0xfff0d6, 1.0)
         world.drawing.text("${index + 1}", area.right() - 20.0, area.y, 14.0, ALIGN_CENTER, 0xd9c3a0, 0.8)
     }
@@ -40,10 +42,11 @@ fn World.draw_tile(mut world: World, icon: u64, value: str, label: str, area: Ar
 }
 
 fn World.draw_menu(mut world: World) {
-    let running = world.menu_from == .Playing
+    let running = world.on_shift()
     if running { world.draw_field() } else { world.draw_lobby() }
     world.draw_backdrop(if running { 0x66c7f4 } else { STAMP_RED }, if running { 0.76 } else { 0.97 })
-    let high = 28.0 + 48.0 * world.menu_actions().len().to_f32()
+    let count = world.menu_actions().len()
+    let high = 28.0 + menu_step(count) * count.to_f32()
     let middle = 192.0 + high * 0.5
     world.drawing.panel(480.0, middle, 344.0, high, PANEL_GLASS, 0, 1.0)
     world.drawing.panel(480.0, 62.0, 360.0, 58.0, PANEL_BANNER, 0, 1.0)
@@ -64,11 +67,11 @@ fn World.draw_menu(mut world: World) {
         let tiles: [(u64, str, str); 4] = [(120, short_number(world.progress.fees.to_f32()), "fees"), (121, clock(world.progress.best_seconds.to_f32()), "longest shift"), (144, "${world.progress.wins}", "cases won"), (155, "${world.progress.cases.len()} / ${CASES.len()}", "case files")]
         for index in 0..4 {
             let (icon, value, label) = tiles[index]
-            world.draw_tile(icon, value, label, Area { x: 804.0, y: 220.5 + index.to_f32() * 70.3, width: 272.0, height: 57.0 })
+            world.draw_tile(icon, value, label, Area { x: 804.0, y: 220.5 + index.to_f32() * (high - 57.0) / 3.0, width: 272.0, height: 57.0 })
         }
     }
     world.draw_entries()
-    world.draw_hints(24.0, 524.0, [("Esc", "continue"), ("M", "mute")])
+    world.draw_hints(24.0, 524.0, [("Esc", "continue"), ("M", "mute"), ("V", "full screen")])
 }
 
 /// Bars with the share of the damage per tool.
@@ -163,7 +166,7 @@ fn World.draw_result(mut world: World) {
     if won && !hunt {
         world.draw_button(AGAIN_AREA, 121, "Overtime", "Enter", .Chosen, 0x9c2430)
         world.draw_button(LEAVE_AREA, 129, "Go home", "Esc", .Plain, 0)
-    } else { world.draw_button(Area { x: 480.0, y: LEAVE_AREA.y, width: 280.0, height: 46.0 }, 129, "To the lobby", "Enter", .Chosen, 0x9c2430) }
+    } else { world.draw_button(HOME_AREA, 129, "To the lobby", "Enter", .Chosen, 0x9c2430) }
 }
 
 fn World.draw_goodbye(mut world: World) {
@@ -174,5 +177,5 @@ fn World.draw_goodbye(mut world: World) {
     world.drawing.icon(151, 334.0, 386.0, 34.0, 1.0)
     world.drawing.heading("Saved. You can close the window", 360.0, 386.0, 20.0, ALIGN_LEFT, 330.0, LIGHT, 1.0)
     world.drawing.text("The damned will wait. They have nowhere to go.", 480.0, 420.0, 16.0, ALIGN_CENTER, QUIET, 1.0)
-    world.draw_button(Area { x: 480.0, y: 468.0, width: 260.0, height: 44.0 }, 131, "Come back", "Enter", .Chosen, 0)
+    world.draw_button(GOODBYE_AREA, 131, "Come back", "Enter", .Chosen, 0)
 }

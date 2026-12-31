@@ -56,7 +56,7 @@ fn World.draw_stamp(mut world: World, area: Area, stamp: u64, key: str, open: bo
     world.drawing.panel(area.x, area.y, area.width, area.height, if !open { PANEL_BUTTON_OFF } else if lit { PANEL_BUTTON_CHOSEN } else { PANEL_BUTTON }, 0, 1.0)
     world.drawing.icon(stamp_icon(stamp).to_u32(), area.x - 16.0, area.y, 30.0, if open { 1.0 } else { 0.35 })
     world.drawing.heading("${world.stamps[stamp]}", area.x + 8.0, area.y, 18.0, ALIGN_CENTER, 20.0, if open { 0xfff0d6 } else { 0x9a8fa0 }, 1.0)
-    if key.len() > 0 { world.drawing.text(key, area.x + 24.0, area.y, 13.0, ALIGN_CENTER, GOLD, 1.0) }
+    if key.len() > 0 { world.drawing.text(world.key_name(key), area.x + 24.0, area.y, 13.0, ALIGN_CENTER, GOLD, 1.0) }
 }
 
 fn World.draw_corner(mut world: World, area: Area, number: u64) {
@@ -129,7 +129,7 @@ fn World.draw_shelf(mut world: World, count: u64) {
         world.drawing.panel(button.x, button.y, button.width, button.height, if !open { PANEL_BUTTON_OFF } else if world.points(button) { PANEL_BUTTON_CHOSEN } else { PANEL_BUTTON }, 0, 1.0)
         world.drawing.icon(stamp_icon(STAMP_TWICE).to_u32(), button.x - 26.0, button.y, 22.0, if open { 1.0 } else { 0.35 })
         world.drawing.heading("x2", button.x, button.y, 16.0, ALIGN_CENTER, 30.0, if open { 0xfff0d6 } else { 0x9a8fa0 }, 1.0)
-        world.drawing.text("T", button.x + 26.0, button.y, 13.0, ALIGN_CENTER, GOLD, if open { 1.0 } else { 0.4 })
+        if world.selected == count + index { world.drawing.text(world.key_name("T"), button.x + 26.0, button.y, 13.0, ALIGN_CENTER, GOLD, if open { 1.0 } else { 0.4 }) }
     }
 }
 
@@ -322,7 +322,7 @@ fn World.draw_seals(mut world: World) {
         let seal = SEALS[number]
         let area = seal_area(index)
         let chosen = world.seal_chosen == index
-        world.draw_parchment(area, chosen, seal.color)
+        world.draw_parchment(area, chosen || world.points(area), seal.color)
         if chosen { world.drawing.glow(area.left() + 44.0, area.y, 50.0, seal.color, 0.5) }
         world.drawing.icon(seal_icon(number).to_u32(), area.left() + 44.0, area.y, 62.0, 1.0)
         world.drawing.heading(seal.name, area.left() + 82.0, area.y - 17.0, 20.0, ALIGN_LEFT, 76.0, INK, 1.0)
@@ -393,7 +393,7 @@ fn World.draw_runes(mut world: World) {
         let rune = RUNES[number]
         let area = rune_area(index)
         let chosen = world.rune_chosen == index
-        world.draw_parchment(area, chosen, shaded(rune.color, 0.7))
+        world.draw_parchment(area, chosen || world.points(area), shaded(rune.color, 0.7))
         if chosen { world.drawing.glow(area.left() + 52.0, area.y, 62.0, rune.color, 0.5) }
         world.drawing.icon(rune_icon(number).to_u32(), area.left() + 52.0, area.y, 78.0, 1.0)
         world.drawing.heading(rune.name, area.left() + 98.0, area.y - 34.0, 22.0, ALIGN_LEFT, 116.0, INK, 1.0)

@@ -2,7 +2,7 @@
 /// same run, so everything can be tested without a browser.
 namespace game
 
-@derive(Copy, Eq, Show) pub enum Phase { Title, Playing, Forms, Writs, Gear, Seals, Wardrobe, Paused, Over, Won, Lobby, Building, Character, Guide, Quit, Runes, Cases }
+@derive(Copy, Eq, Show) pub enum Phase { Title, Playing, Forms, Writs, Gear, Seals, Wardrobe, Paused, Over, Won, Lobby, Building, Character, Guide, Quit, Runes, Cases, Settings }
 
 pub const KEY_LEFT: u32 = 1
 pub const KEY_RIGHT: u32 = 2
@@ -24,6 +24,8 @@ pub const KEY_AUTO_WALK: u32 = 4194304
 pub const KEY_PAWN: u32 = 8388608
 pub const KEY_FOCUS: u32 = 16777216
 pub const KEY_WARDROBE: u32 = 33554432
+/// The host sets this bit while a gamepad was used last, so that key caps show its buttons.
+pub const KEY_GAMEPAD: u32 = 1073741824
 /// Not on any keyboard: tools/balance.mjs lets auto walk play like a veteran.
 pub const KEY_VETERAN: u32 = 536870912
 
@@ -229,6 +231,10 @@ pub const MARK_REVEAL: u64 = 17
     /// Closed case files and hints that were already shown.
     pub cases: Vec<u64> = []
     pub hints: Vec<u64> = []
+    /// Settings: 0 auto, 1 high, 2 medium, 3 low, then no screen shake and no damage numbers.
+    pub quality: u64 = 0
+    pub steady: bool = false
+    pub silent_hits: bool = false
 }
 
 /// Unreadable saves count as empty.
@@ -241,6 +247,7 @@ pub fn Progress.parse(saved: str) -> Progress {
     if progress.pylon >= PYLONS.len() { progress.pylon = 0 }
     progress.rituals.retain { ritual => ritual < RITUALS.len() }
     progress.cases.retain { number => number < CASES.len() }
+    if progress.quality >= QUALITY_NAMES.len() { progress.quality = 0 }
     progress.repair_locker()
     progress
 }
@@ -262,6 +269,7 @@ pub struct World {
     pub pointer_x: f32 = 0.0
     pub pointer_y: f32 = 0.0
     pub pointer_moved: bool = false
+    pub gamepad: bool = false
     pub progress: Progress = Progress {}
     /// Set when the host should store `progress`.
     pub save_pending: bool = false
@@ -591,6 +599,7 @@ pub fn World.step(mut world: World, input: Input) {
     world.sounds.clear()
     world.blink += STEP_SECONDS
     let pressed = input.held & ~world.previous_held
+    world.gamepad = input.held & KEY_GAMEPAD != 0
     world.previous_held = input.held
     world.pointer_moved = input.pointer_x != world.pointer_x || input.pointer_y != world.pointer_y
     world.pointer_x = input.pointer_x
@@ -601,6 +610,7 @@ pub fn World.step(mut world: World, input: Input) {
     world.case_news_left = std.f32.max(world.case_news_left - STEP_SECONDS, 0.0)
     world.shake = std.f32.max(world.shake - STEP_SECONDS * 2.4, 0.0)
     world.level_glow = std.f32.max(world.level_glow - STEP_SECONDS, 0.0)
+    if world.phase == .Playing && pressed & KEY_POINTER != 0 { pressed |= world.pressed_switch(input) }
     if pressed & KEY_AUTO_SIGN != 0 {
         world.auto_sign = !world.auto_sign
         world.tell(if world.auto_sign { "Auto sign on" } else { "Auto sign off" })
@@ -622,13 +632,15 @@ pub fn World.step(mut world: World, input: Input) {
     let phase_before = world.phase
     let place_before = world.menu_place()
     let page_before = world.page + 10 * world.guide_tab
-    match world.phase {
+    if pause && world.choosing() { world.open_menu() }
+    else { match world.phase {
         .Title | .Paused => world.step_menu(input, pressed)
         .Lobby => world.step_lobby(input, pressed)
         .Building => world.step_building(input, pressed)
         .Character => world.step_character(input, pressed)
         .Guide => world.step_guide(input, pressed)
-        .Quit => if confirm || click { world.to_title() }
+        .Settings => world.step_settings(input, pressed)
+        .Quit => if confirm || click && GOODBYE_AREA.holds(input.pointer_x, input.pointer_y) { world.to_title() }
         .Playing => if pause { world.open_menu() } else { world.play(input) }
         .Forms => world.step_forms(input, pressed)
         .Writs => world.step_writs(input, pressed)
@@ -638,16 +650,17 @@ pub fn World.step(mut world: World, input: Input) {
         .Runes => world.step_runes(input, pressed)
         .Cases => world.step_cases(input, pressed)
         // A held mouse button of the last fight must not skip the result.
-        .Over => if confirm || click && world.open_seconds > 0.6 { world.to_lobby() }
+        .Over => if confirm || pause || click && world.open_seconds > 0.6 && HOME_AREA.holds(input.pointer_x, input.pointer_y) { world.to_lobby() }
         .Won => {
-            if world.mode == MODE_BOSS && (confirm || click || pause) { world.to_lobby() }
-            else if confirm || click && AGAIN_AREA.holds(input.pointer_x, input.pointer_y) {
+            if world.mode == MODE_BOSS {
+                if confirm || pause || click && world.open_seconds > 0.6 && HOME_AREA.holds(input.pointer_x, input.pointer_y) { world.to_lobby() }
+            } else if confirm || click && AGAIN_AREA.holds(input.pointer_x, input.pointer_y) {
                 world.endless = true
                 world.phase = .Playing
                 world.tell("Overtime. There is no end now.")
             } else if pause || click && LEAVE_AREA.holds(input.pointer_x, input.pointer_y) { world.to_lobby() }
         }
-    }
+    } }
     world.hear_menu(phase_before, place_before, page_before)
 }
 

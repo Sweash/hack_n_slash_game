@@ -93,9 +93,20 @@ pub fn socket_area(row: u64, place: u64) -> Area {
 pub const SEAL_SKIP_AREA: Area = Area { x: 100.0, y: 518.0, width: 176.0, height: 36.0 }
 
 /// The start menu shares its screen with a title scene, so the entries stay inside x 320 to 640, y 210 to 500.
-pub fn menu_area(index: u64) -> Area {
-    Area { x: 480.0, y: 234.0 + index.to_f32() * 48.0, width: 300.0, height: 42.0 }
+/// More than six entries move closer together.
+pub fn menu_step(count: u64) -> f32 { if count > 6 { 41.0 } else { 48.0 } }
+pub fn menu_area(index: u64, count: u64) -> Area {
+    let step = menu_step(count)
+    Area { x: 480.0, y: 210.0 + (index.to_f32() + 0.5) * step, width: 300.0, height: step - 6.0 }
 }
+/// The only button of a lost shift or a boss hunt, and of the goodbye.
+pub const HOME_AREA: Area = Area { x: 480.0, y: 470.0, width: 280.0, height: 46.0 }
+pub const GOODBYE_AREA: Area = Area { x: 480.0, y: 468.0, width: 260.0, height: 44.0 }
+
+/// A building in the lobby with its name plate.
+pub fn lobby_area(building: u64) -> Area { Area { x: BUILDINGS[building].x, y: BUILDINGS[building].y - 6.0, width: 158.0, height: 172.0 } }
+/// Switches for auto sign, auto walk and what auto sign prefers.
+pub fn switch_area(index: u64) -> Area { Area { x: 26.0 + index.to_f32() * 44.0, y: 515.0, width: 34.0, height: 34.0 } }
 pub const AGAIN_AREA: Area = Area { x: 350.0, y: 470.0, width: 240.0, height: 44.0 }
 pub const LEAVE_AREA: Area = Area { x: 610.0, y: 470.0, width: 240.0, height: 44.0 }
 

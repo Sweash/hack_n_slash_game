@@ -96,6 +96,7 @@ fn World.draw_lobby(mut world: World) {
     world.draw_drift(34, 0.6)
     world.drawing.layer(LAYER_INTERFACE)
     for index in 0..BUILDINGS.len() { if index != near { world.draw_nameplate(index, false) } }
+    if near >= BUILDINGS.len() { world.draw_lobby_help() }
     if near < BUILDINGS.len() { world.draw_nameplate(near, true) }
     // Once more above plates and statues, the player must always find himself.
     if near < BUILDINGS.len() || world.lobby_y < 300.0 { world.draw_plaza_item(PLAZA_HERO, 0, near) }
@@ -122,20 +123,41 @@ fn World.draw_top_bar(mut world: World) {
     world.drawing.heading("${world.progress.cases.len()}/${CASES.len()}", 895.0, 25.0, 17.0, ALIGN_LEFT, 56.0, HUD_TEXT, 1.0)
 }
 
+/// How to get around, and for a new player where to go.
+fn World.draw_lobby_help(mut world: World) {
+    let fresh = world.progress.runs == 0
+    world.drawing.panel(480.0, 512.0, 344.0, 42.0, PANEL_TOOLTIP, if fresh { 0xffd75e } else { 0 }, 1.0)
+    if !fresh {
+        world.draw_hints(330.0, 512.0, [("WASD", "walk"), ("G", "wardrobe"), ("Esc", "menu")])
+        return
+    }
+    let door = BUILDINGS[BUILDING_DUNGEONS]
+    let y = 38.0 + 5.0 * std.f32.sin(world.blink * 5.0)
+    world.drawing.glow(door.x, y, 60.0, GOLD, 0.5)
+    world.draw_chevron(door.x, y, 34.0, false, 0x1a1020)
+    world.draw_chevron(door.x, y, 28.0, false, GOLD)
+    world.draw_hints(326.0, 512.0, [("WASD", "walk")])
+    world.drawing.icon(153, 434.0, 512.0, 24.0, 1.0)
+    world.drawing.text("click", 450.0, 512.0, 14.0, ALIGN_LEFT, QUIET, 1.0)
+    world.drawing.icon(155, 512.0, 512.0, 28.0, 1.0)
+    world.drawing.heading("Dungeons first", 532.0, 512.5, 16.0, ALIGN_LEFT, 112.0, GOLD, 1.0)
+}
+
 /// Name plate in front of a building. The near one also says what waits inside.
 fn World.draw_nameplate(mut world: World, index: u64, near: bool) {
     let building = BUILDINGS[index]
     let y = building.y + FOOT + 16.0
-    let width: f32 = if near { 158.0 } else { 124.0 }
-    world.drawing.panel(building.x, y, width, if near { 34.0 } else { 26.0 }, if near { PANEL_BUTTON_CHOSEN } else { PANEL_GLASS }, if near { 0 } else { building.color }, 1.0)
-    world.drawing.icon(building_icon(index).to_u32(), building.x - width * 0.5 + 16.0, y, if near { 29.0 } else { 22.0 }, 1.0)
-    world.drawing.heading(building.name, building.x + 13.0, y + 0.5, if near { 18.0 } else { 15.0 }, ALIGN_CENTER, width - 38.0, if near { 0xfff2d8 } else { HUD_TEXT }, 1.0)
+    let lit = near || world.points(lobby_area(index))
+    let width: f32 = if lit { 158.0 } else { 124.0 }
+    world.drawing.panel(building.x, y, width, if lit { 34.0 } else { 26.0 }, if lit { PANEL_BUTTON_CHOSEN } else { PANEL_GLASS }, if lit { 0 } else { building.color }, 1.0)
+    world.drawing.icon(building_icon(index).to_u32(), building.x - width * 0.5 + 16.0, y, if lit { 29.0 } else { 22.0 }, 1.0)
+    world.drawing.heading(building.name, building.x + 13.0, y + 0.5, if lit { 18.0 } else { 15.0 }, ALIGN_CENTER, width - 38.0, if lit { 0xfff2d8 } else { HUD_TEXT }, 1.0)
     if !near { return }
     world.drawing.panel(480.0, 512.0, 344.0, 42.0, PANEL_TOOLTIP, building.color, 1.0)
     world.drawing.icon(building_icon(index).to_u32(), 332.0, 512.0, 32.0, 1.0)
     world.drawing.text_within(building.about, 356.0, 512.5, 15.0, ALIGN_LEFT, 214.0, HUD_TEXT, 1.0)
     world.drawing.panel(612.0, 512.0, 58.0, 24.0, PANEL_BUTTON_CHOSEN, 0, 1.0)
-    world.drawing.text("Enter", 612.0, 512.5, 14.0, ALIGN_CENTER, 0xfff2d8, 1.0)
+    world.drawing.text(world.key_name("Enter"), 612.0, 512.5, 14.0, ALIGN_CENTER, 0xfff2d8, 1.0)
 }
 
 fn World.draw_plaza_item(mut world: World, kind: u64, index: u64, near: u64) {

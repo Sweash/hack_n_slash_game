@@ -42,7 +42,7 @@ fn World.draw_place_card(mut world: World, index: u64) {
     let open = world.progress.place_open(index)
     let chosen = world.selected == index
     let color = PLACE_COLORS[index]
-    world.draw_plate(area, chosen, if chosen { 0 } else { shaded(color, 0.7) })
+    world.draw_plate(area, chosen || world.points(area), if chosen { 0 } else { shaded(color, 0.7) })
     // Scene: floor in the colors of the place, its things and its people.
     let middle = area.top() + 70.0
     let light: f32 = if open { 2.1 } else { 0.9 }

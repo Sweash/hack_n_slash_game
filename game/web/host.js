@@ -8,12 +8,19 @@ import { createSound } from './audio.js'
 
 const VIEW = { width: 960, height: 540 }
 // Number from game_stat in game/wasm.blood
+const PHASE_PLAYING = 1
 const PHASE_QUIT = 14
 const STEP_MS = 1000 / 60
 const SAVE_KEY = 'overdue-progress'
 const SOUND_KEY = 'overdue-sound'
-// auto, high, medium or low
+// auto, high, medium or low. Only for tests, players use the settings of the game.
 const QUALITY_KEY = 'overdue-quality'
+// Order of `QUALITY_NAMES` in game/settings.blood
+const QUALITY_ORDER = ['auto', 'high', 'medium', 'low']
+// Numbers of game_stat
+const STAT_PHASE = 0
+const STAT_QUALITY = 20
+const STAT_AUTO_WALK = 21
 
 // Entry of the drawing list that names the floor, see game/draw.blood
 const SHAPE_GROUND = 14
@@ -52,6 +59,9 @@ const KEY_MAP = {
 }
 
 const canvas = document.querySelector('canvas')
+const controls = document.querySelector('#controls')
+const menuButton = document.querySelector('#menu')
+const fullButton = document.querySelector('#full')
 const muteButton = document.querySelector('#mute')
 const volumeSlider = document.querySelector('#volume')
 
@@ -59,6 +69,9 @@ let held = 0
 // A short tap counts as held for at least one time step.
 let tapped = 0
 const pointer = { x: 0, y: 0 }
+// The key caps on the screen show what was used last.
+let usesGamepad = false
+let game = null
 
 function resize() {
   const ratio = Math.min(window.devicePixelRatio || 1, 2)
@@ -70,6 +83,19 @@ function resize() {
   const height = Math.max(Math.round(VIEW.height * scale * ratio), 1)
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
+  placeControls(scale)
+}
+
+// The controls sit in the free lower right corner of the picture, or below it where the window is taller.
+function placeControls(scale) {
+  const coarse = window.matchMedia('(pointer: coarse)').matches
+  const unit = Math.min(Math.max(scale, coarse ? 1.3 : 0.8), 2.4)
+  const besides = (window.innerWidth - VIEW.width * scale) / 2
+  const below = (window.innerHeight - VIEW.height * scale) / 2
+  const room = 40 * unit
+  controls.style.setProperty('--unit', `${unit}px`)
+  controls.style.right = `${besides + 8 * unit}px`
+  controls.style.bottom = `${below > room ? below - room : below + 3 * scale}px`
 }
 
 function movePointer(event) {
@@ -83,9 +109,9 @@ let effects = null
 
 function applySound() {
   if (effects) effects.set(sound)
-  muteButton.textContent = sound.muted ? 'Sound off' : 'Sound on'
   muteButton.setAttribute('aria-pressed', String(sound.muted))
   volumeSlider.value = String(sound.volume)
+  volumeSlider.style.setProperty('--level', `${sound.muted ? 0 : sound.volume * 100}%`)
 }
 
 function changeSound(changes) {
@@ -122,15 +148,78 @@ function writeStored(key, value) {
   }
 }
 
+function removeStored(key) {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // nothing was stored
+  }
+}
+
 function showMessage(message) {
-  const box = document.querySelector('#error')
-  box.textContent = message
-  box.hidden = false
+  document.querySelector('#error p').textContent = message
+  document.querySelector('#error').hidden = false
+  document.querySelector('#loading').hidden = true
+}
+
+// The browser only paints the bar between two pieces of work.
+function report(share) {
+  document.querySelector('#loading i').style.width = `${Math.round(share * 100)}%`
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+const isPlaying = () => game !== null && game.stat(STAT_PHASE) === PHASE_PLAYING
+
+function press(bit) {
+  tapped |= bit
+}
+
+function pauseShift() {
+  held = 0
+  if (isPlaying()) press(KEYS.pause)
+}
+
+// Leaving the full picture with Escape never reaches the game as a key, so it also pauses.
+let leavingOnPurpose = false
+
+async function toggleFull() {
+  try {
+    if (document.fullscreenElement) {
+      leavingOnPurpose = true
+      await document.exitFullscreen()
+      return
+    }
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+    await navigator.keyboard?.lock?.(['Escape'])
+  } catch {
+    // forbidden in some embedded pages
+  }
+}
+
+function listenFull() {
+  fullButton.hidden = !document.fullscreenEnabled
+  fullButton.addEventListener('click', () => {
+    toggleFull()
+    fullButton.blur()
+  })
+  document.addEventListener('fullscreenchange', () => {
+    const full = document.fullscreenElement !== null
+    fullButton.setAttribute('aria-pressed', String(full))
+    if (!full && !leavingOnPurpose) pauseShift()
+    if (!full) leavingOnPurpose = false
+    resize()
+  })
 }
 
 const showError = (error) => showMessage(`The game was stopped: ${error.message}`)
 
 function listen() {
+  listenFull()
+  menuButton.addEventListener('click', () => {
+    effects.wake()
+    press(KEYS.pause)
+    menuButton.blur()
+  })
   muteButton.addEventListener('click', () => {
     effects.wake()
     changeSound({ muted: !sound.muted })
@@ -143,11 +232,15 @@ function listen() {
   volumeSlider.addEventListener('change', () => volumeSlider.blur())
   window.addEventListener('resize', resize)
   window.addEventListener('keydown', (event) => {
-    if (event.target === volumeSlider) return
+    // Shortcuts of the browser such as Ctrl R stay what they are.
+    if (event.ctrlKey || event.metaKey || event.altKey) return
     if (event.code === 'KeyM' && !event.repeat) changeSound({ muted: !sound.muted })
+    if (event.code === 'KeyV' && !event.repeat) toggleFull()
+    if (controls.contains(event.target)) return
     const bit = KEY_MAP[event.code]
     if (!bit) return
     event.preventDefault()
+    usesGamepad = false
     effects.wake()
     held |= bit
     tapped |= bit
@@ -157,17 +250,30 @@ function listen() {
   })
   window.addEventListener('blur', () => {
     held = 0
+    // Somebody who lets the game walk alone may watch it from another window.
+    if (game.stat(STAT_AUTO_WALK) === 0) pauseShift()
   })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseShift()
+  })
+  canvas.addEventListener('webglcontextlost', pauseShift)
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault())
   canvas.addEventListener('pointermove', movePointer)
   canvas.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return
     movePointer(event)
+    usesGamepad = false
+    // The button may be released outside of the window.
+    canvas.setPointerCapture(event.pointerId)
     effects.wake()
     held |= KEYS.pointer
     tapped |= KEYS.pointer
   })
-  window.addEventListener('pointerup', () => {
-    held &= ~KEYS.pointer
-  })
+  for (const name of ['pointerup', 'pointercancel']) {
+    window.addEventListener(name, (event) => {
+      if (event.isPrimary) held &= ~KEYS.pointer
+    })
+  }
 }
 
 // For testing late parts of a run: index.html#tempo=20 is a time lapse,
@@ -181,24 +287,36 @@ function readPlace(shapes) {
   return -1
 }
 
-export async function openRenderer(assets) {
+export async function openRenderer(assets, quality = 'auto') {
   resize()
   await loadFonts(assets.fonts)
-  const atlas = await loadAtlas(assets.atlas, assets.pages)
+  await report(0.1)
+  // Decoding the figures takes most of the time.
+  const atlas = await loadAtlas(assets.atlas, assets.pages, (share) => report(0.1 + 0.7 * share))
+  await report(0.85)
+  const renderer = createRenderer(canvas, atlas, readStored(QUALITY_KEY) || quality)
   document.querySelector('#loading').hidden = true
-  return createRenderer(canvas, atlas, readStored(QUALITY_KEY) || 'auto')
+  return renderer
 }
 
+const NO_PICTURE = 'This game needs WebGL 2. Please switch on hardware acceleration or use a current browser.'
+
 export async function start(wasmBytes, assets) {
-  const renderer = await openRenderer(assets)
-  if (!renderer) {
-    showMessage('This game needs WebGL 2. Please switch on hardware acceleration or use a current browser.')
+  if (!window.WebGL2RenderingContext) {
+    showMessage(NO_PICTURE)
     return
   }
-  const game = await loadGame(wasmBytes, Date.now())
+  game = await loadGame(wasmBytes, Date.now())
   game.restore(readStored(SAVE_KEY))
+  let quality = game.stat(STAT_QUALITY)
+  const renderer = await openRenderer(assets, QUALITY_ORDER[quality])
+  if (!renderer) {
+    showMessage(NO_PICTURE)
+    return
+  }
   effects = createSound()
   restoreSound()
+  controls.hidden = false
   resize()
   listen()
   if (readHash('minute')) game.debug(readHash('minute'), readHash('mode'), readHash('place'), readHash('boss'))
@@ -218,18 +336,25 @@ export async function start(wasmBytes, assets) {
       const stepMs = STEP_MS / tempo
       previous = now
       const pad = readGamepad()
+      if (pad) usesGamepad = true
+      if (pad & ~padBefore && navigator.userActivation?.hasBeenActive !== false) effects.wake()
       tapped |= pad & ~padBefore
       padBefore = pad
       while (backlog >= stepMs) {
-        game.step(held | pad | tapped, pointer.x, pointer.y)
+        game.step(held | pad | tapped | (usesGamepad ? KEYS.gamepad : 0), pointer.x, pointer.y)
         tapped = 0
         effects.play(game.sounds())
         backlog -= stepMs
       }
       // Browsers only close windows that a page opened itself. Otherwise the goodbye view stays.
-      const phase = game.stat(0)
-      if (phase === PHASE_QUIT && lastPhase !== PHASE_QUIT) window.close()
+      const phase = game.stat(STAT_PHASE)
+      if (phase === PHASE_QUIT && lastPhase !== PHASE_QUIT && (window.opener || history.length === 1)) window.close()
       lastPhase = phase
+      if (game.stat(STAT_QUALITY) !== quality) {
+        quality = game.stat(STAT_QUALITY)
+        removeStored(QUALITY_KEY)
+        renderer.setQuality(QUALITY_ORDER[quality])
+      }
       const { shapes, texts } = game.frame()
       renderer.draw(shapes, texts, now)
       effects.enter(readPlace(shapes))

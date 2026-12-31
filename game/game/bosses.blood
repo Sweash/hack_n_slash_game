@@ -126,7 +126,7 @@ pub fn Zone.holds(zone: Zone, x: f32, y: f32, body: f32) -> bool {
     along > start && along < zone.size && std.f32.abs(away_x * way_y - away_y * way_x) < zone.width + body
 }
 
-pub fn World.quake(mut world: World, strength: f32) { world.shake = std.f32.min(std.f32.max(world.shake, strength), 1.0) }
+pub fn World.quake(mut world: World, strength: f32) { if !world.progress.steady { world.shake = std.f32.min(std.f32.max(world.shake, strength), 1.0) } }
 
 fn World.warn(mut world: World, warning: Warning) {
     if world.warnings.len() < 80 { world.warnings.push(warning) }
