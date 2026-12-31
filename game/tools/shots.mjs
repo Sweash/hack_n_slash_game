@@ -26,6 +26,7 @@ for (let boss = 1; boss <= 4; boss += 1) {
 }
 
 const asked = (process.argv[2] ?? 'title,lobby,minute10').split(',')
+for (const [name, figure] of Object.entries({ altar: 50, pylon: 51, ritual: 52, chest: 53, trial: 49 })) wishes[`site-${name}`] = { minute: 3, place: figure % 4, steps: 60, search: 9000, figure, seed: name.length + figure }
 const names = Object.keys(wishes).filter((name) => asked.includes('all') || asked.some((part) => name.includes(part)))
 const width = Number(process.argv[3] ?? 1600)
 const strip = (source) => source.replace(/^export /gm, '')

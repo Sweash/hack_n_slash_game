@@ -37,6 +37,8 @@ export async function startShots(wasmBytes) {
       const { shapes, texts } = game.frame()
       let count = 0
       for (let offset = 0; offset < shapes.length; offset += STRIDE) if ([16, 17, 18, 20, 21, 23, 24].includes(shapes[offset])) count += (shapes[offset] === 16 || shapes[offset] === 21 ? 1 : 6) * (shapes[offset] === wish.seek ? 40 : 1)
+      // Looks for a figure near the middle of the picture.
+      if (wish.figure) for (let offset = 0; offset < shapes.length; offset += STRIDE) if (shapes[offset] === 7 && Math.floor(shapes[offset + 4]) === wish.figure && Math.abs(shapes[offset + 1] - 480) < 280 && Math.abs(shapes[offset + 2] - 290) < 130) count += 1000
       if (count <= bestCount || (wish.minute !== undefined && game.stat(0) !== 1)) continue
       bestCount = count
       best = { shapes, texts }
