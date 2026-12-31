@@ -11,9 +11,9 @@ const MOST_SCENE_PIXELS = 1920 * 1080
 
 // Steps of quality: size of the world picture, first bloom size, bloom steps
 const QUALITIES = [
-  { scale: 0.5, bloom: 4, steps: 3, density: 1 },
-  { scale: 0.66, bloom: 4, steps: 3, density: 1 },
-  { scale: 0.85, bloom: 2, steps: 4, density: 1.5 },
+  { scale: 0.6, bloom: 4, steps: 3, density: 1 },
+  { scale: 0.75, bloom: 4, steps: 3, density: 1 },
+  { scale: 0.88, bloom: 2, steps: 4, density: 1.5 },
   { scale: 1, bloom: 2, steps: 5, density: 2 },
 ]
 const QUALITY_NAMES = { low: 0, medium: 2, high: 3 }
@@ -37,6 +37,9 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
   let quality = automatic ? QUALITIES.length - 1 : QUALITY_NAMES[wish]
   let slowFrames = 0
   let lastDraw = 0
+  let usualGap = 16
+  // Set after a step down: the time per frame before it and the frames until the comparison
+  let trial = null
   let world = null
   let lost = false
 
@@ -412,14 +415,27 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
-  // Lowers the quality when frames take too long for about a second and a half.
+  // Lowers the quality when frames take too long for about a second and a half. If that does
+  // not help, the display or the simulation is the limit and the better picture comes back.
   function watchSpeed(now) {
     const gap = now - lastDraw
     lastDraw = now
-    if (!automatic || gap > 400 || quality === 0) return
+    if (!automatic || gap > 400) return
+    usualGap += (gap - usualGap) * 0.05
+    if (trial) {
+      trial.frames -= 1
+      if (trial.frames > 0) return
+      if (usualGap > trial.gap * 0.93) {
+        quality = trial.quality
+        slowFrames = -Infinity
+      }
+      trial = null
+    }
+    if (quality === 0) return
     slowFrames = gap > 20 ? slowFrames + 1 : Math.max(slowFrames - 0.5, 0)
     if (slowFrames < 75) return
     slowFrames = 0
+    trial = { gap: usualGap, frames: 90, quality }
     quality -= 1
   }
 

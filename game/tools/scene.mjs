@@ -1,5 +1,6 @@
 // Renders synthetic scenes in headless Chromium into dist/shots and measures the script time.
 // Usage: node tools/scene.mjs [names, comma separated] [width] [asset folder]
+// Measure with a small width such as 320: the software renderer would slow the script down.
 // Names: place0 to place6 (whole scene), floor0 to floor6 (only the floor), menu, crowd, speed, game
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -42,11 +43,11 @@ for (const name of names) {
   }
   if (name === 'speed') {
     const options = { enemies: 1000, particles: 1500, lamps: 40, menu: true }
-    console.log('script time in ms', await page.evaluate((wanted) => window.measureScene(wanted, 12), options))
+    console.log('script time in ms', await page.evaluate((wanted) => window.measureScene(wanted, 60), options))
     continue
   }
   const number = Number(name.replace(/\D/g, '')) || 0
-  const options = name.startsWith('floor') ? { place: number, enemies: 0, particles: 0, lamps: 3, ambient: 0.5, bare: true, cameraX: 900, cameraY: 700 } : name === 'menu' ? { menu: true } : name === 'crowd' ? { place: 4, enemies: 1000, particles: 1500, lamps: 40 } : { place: number, cameraX: 300 * number, cameraY: 210 }
+  const options = name.startsWith('floor') ? { place: number, enemies: 0, particles: 0, lamps: 3, ambient: 0.5, bare: true, cameraX: 900, cameraY: 700 } : name === 'menu' ? { menu: true } : name === 'crowd' ? { place: 4, enemies: 400, particles: 500, lamps: 16 } : { place: number, cameraX: 300 * number, cameraY: 210 }
   const before = Date.now()
   await page.evaluate((wanted) => window.showScene(wanted), options)
   await shoot(name)

@@ -2,8 +2,10 @@
 // around: only chunks that come into view are painted, so nothing repeats and scrolling is cheap.
 
 const GROUND_CHUNK = 256
-const GROUND_COLUMNS = 5
-const GROUND_ROWS = 4
+const GROUND_COLUMNS = 6
+const GROUND_ROWS = 5
+// Chunks this close to the picture are painted ahead, one per frame.
+const GROUND_AHEAD = 110
 
 export const NOISE_LIBRARY = `
 uint scramble(uint value) {
@@ -566,10 +568,17 @@ export function createGround(gl, tools) {
   function prepare(nextPlace, cameraX, cameraY, view) {
     if (nextPlace !== place) baked.fill('')
     place = nextPlace
-    const firstColumn = Math.floor((cameraX - view.width / 2 - 2) / GROUND_CHUNK)
-    const lastColumn = Math.floor((cameraX + view.width / 2 + 2) / GROUND_CHUNK)
-    const firstRow = Math.floor((cameraY - view.height / 2 - 2) / GROUND_CHUNK)
-    const lastRow = Math.floor((cameraY + view.height / 2 + 2) / GROUND_CHUNK)
+    paintArea(cameraX, cameraY, view, 2, Infinity)
+    paintArea(cameraX, cameraY, view, GROUND_AHEAD, 1)
+    return store.textures
+  }
+
+  function paintArea(cameraX, cameraY, view, border, most) {
+    const firstColumn = Math.floor((cameraX - view.width / 2 - border) / GROUND_CHUNK)
+    const lastColumn = Math.floor((cameraX + view.width / 2 + border) / GROUND_CHUNK)
+    const firstRow = Math.floor((cameraY - view.height / 2 - border) / GROUND_CHUNK)
+    const lastRow = Math.floor((cameraY + view.height / 2 + border) / GROUND_CHUNK)
+    let painted = 0
     for (let row = firstRow; row <= lastRow; row += 1) {
       for (let column = firstColumn; column <= lastColumn; column += 1) {
         const slotColumn = ((column % GROUND_COLUMNS) + GROUND_COLUMNS) % GROUND_COLUMNS
@@ -579,9 +588,10 @@ export function createGround(gl, tools) {
         if (baked[slot] === name) continue
         baked[slot] = name
         paintChunk(column, row, slotColumn, slotRow)
+        painted += 1
+        if (painted >= most) return
       }
     }
-    return store.textures
   }
 
   return { resize, prepare, width: GROUND_CHUNK * GROUND_COLUMNS, height: GROUND_CHUNK * GROUND_ROWS }

@@ -238,6 +238,7 @@ export async function openRenderer(assets) {
   resize()
   await loadFonts(assets.fonts)
   const atlas = await loadAtlas(assets.atlas, assets.pages)
+  document.querySelector('#loading').hidden = true
   return createRenderer(canvas, atlas, readStored(QUALITY_KEY) || 'auto')
 }
 

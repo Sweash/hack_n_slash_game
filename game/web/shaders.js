@@ -51,6 +51,11 @@ uniform sampler2D lightAim;
 uniform vec4 ambient;
 vec3 toLinear(vec3 value) { return value * value * (value * 0.3 + 0.7); }
 vec3 toScreen(vec3 value) { return pow(max(value, 0.0), vec3(0.4545)); }
+// Many lamps in one place add up without burning out the picture.
+vec3 lampLight(vec2 spot) {
+  vec3 light = textureLod(lightColor, spot, 0.0).rgb;
+  return light / (1.0 + 0.32 * max(light.r, max(light.g, light.b)));
+}
 // Direction to the light in screen coordinates (y down) with height.
 vec3 aimOfLight(vec4 aim) {
   vec2 flat2 = aim.xy / max(aim.z, 0.0001);
@@ -98,7 +103,7 @@ vec4 shining(vec3 value, float alpha) { return vec4(working(value) * alpha, 0.0)
 vec4 over(vec4 upper, vec4 lower) { return upper + lower * (1.0 - upper.a); }
 
 vec3 litFlat(vec3 value, vec2 screen) {
-  vec3 light = ambient.rgb + textureLod(lightColor, screen, 0.0).rgb;
+  vec3 light = ambient.rgb + lampLight(screen);
   float shadow = layer == 0 ? 1.0 - textureLod(shadowMap, screen, 0.0).r : 1.0;
   return value * clamp(light * shadow, 0.0, 2.2);
 }
@@ -121,9 +126,9 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
     for (int turn = 0; turn < 12; turn++) {
       float angle = float(turn) * TAU / 12.0;
       for (int ring = 0; ring < 2; ring++) {
-        vec2 near = share + vec2(cos(angle), sin(angle)) * (ring == 0 ? 1.5 : 3.0) / raw * 0.5;
+        vec2 near = share + vec2(cos(angle), sin(angle)) * (ring == 0 ? 1.1 : 2.6) / raw * 0.5;
         if (any(lessThan(near, vec2(0.0))) || any(greaterThan(near, vec2(1.0)))) continue;
-        around = max(around, textureGrad(colorPages, vec3(mix(origin.xy, origin.zw, near), page), stepX, stepY).a * (ring == 0 ? 1.0 : 0.42));
+        around = max(around, textureGrad(colorPages, vec3(mix(origin.xy, origin.zw, near), page), stepX, stepY).a * (ring == 0 ? 1.0 : 0.36));
       }
     }
     vec3 gold = vec3(1.0, 0.62, 0.16) * (0.95 + 0.25 * sin(seconds * 4.0 + details.w * 9.0));
@@ -163,7 +168,7 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
       result = base * (key + rim + vec3(0.34, 0.31, 0.38));
     } else {
       vec2 there = kinds.x == 12 ? screen : vec2(screen.x, 1.0 - mix(spot.y, details.z, 0.75) / 540.0);
-      vec3 light = textureLod(lightColor, there, 0.0).rgb;
+      vec3 light = lampLight(there);
       vec3 aim = aimOfLight(textureLod(lightAim, there, 0.0));
       float facing = dot(normal, aim);
       float diffuse = max(facing * 0.8 + 0.2, 0.0) * 1.45;
@@ -176,10 +181,10 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
     result += base * glow * 2.6;
     if ((flags & 2) != 0) {
       float tongue = cloth(vec2(share.x * 0.35 + details.w, share.y * 0.4 + seconds * 0.55)).r;
-      result = mix(result, vec3(1.9, 0.5, 0.07) * (0.25 + grey(result) + tongue), 0.3 + 0.45 * smoothstep(0.35, 0.75, tongue));
+      result = mix(result, vec3(1.9, 0.5, 0.07) * (0.12 + 1.3 * grey(result) + 0.55 * tongue), 0.22 + 0.4 * smoothstep(0.4, 0.75, tongue) * (0.35 + 0.65 * share.y));
     }
     if ((flags & 4) != 0) result = mix(result, vec3(0.32, 0.72, 1.15) * (grey(result) * 1.5 + 0.09), 0.6) + vec3(0.1, 0.24, 0.36) * pow(1.0 - normal.z, 2.0);
-    if ((flags & 1) != 0) result = mix(result, vec3(1.5, 1.4, 1.3), 0.78);
+    if ((flags & 1) != 0) result = mix(result, vec3(1.35, 1.25, 1.15) * (0.72 + 0.5 * normal.z), 0.7);
   }
   result += edgeGlow;
   vec4 body = vec4(result * alpha * visible, alpha * visible);
@@ -202,7 +207,7 @@ vec4 particle() {
     float body = (1.0 - smoothstep(0.15, 1.0, radius + (cloud.g - 0.5) * 0.9)) * color.a;
     float shade = 0.75 + 0.55 * (cloud.r - 0.5) - 0.25 * point.y;
     vec3 value = working(color.rgb * shade);
-    if (layer == 1) value *= ambient.rgb + textureLod(lightColor, vec2(spot.x / 960.0, 1.0 - spot.y / 540.0), 0.0).rgb;
+    if (layer == 1) value *= ambient.rgb + lampLight(vec2(spot.x / 960.0, 1.0 - spot.y / 540.0));
     return vec4(value * body, body);
   }
   if (kind == 2) {
@@ -606,7 +611,7 @@ void main() {
   normal.z = sqrt(max(1.0 - dot(normal.xy, normal.xy), 0.05));
   float macro = texture(noiseMap, (wide + spot) / 1900.0).g * 0.65 + texture(noiseMap, (wide + spot).yx / 4096.0 + 0.4).r * 0.6;
   vec3 albedo = toLinear(base.rgb) * (0.42 + 1.0 * macro);
-  vec3 light = texture(lightColor, screenPoint).rgb;
+  vec3 light = lampLight(screenPoint);
   vec3 aim = aimOfLight(texture(lightAim, screenPoint));
   vec2 blurred = vec2(1.1 / 480.0, 1.1 / 270.0);
   float shadow = 0.4 * texture(shadowMap, screenPoint).r;
@@ -707,7 +712,7 @@ void main() {
   vec2 drift = wide + spot;
   float thick = texture(noiseMap, drift / 1400.0 + vec2(seconds * 0.006, seconds * 0.0025)).g * texture(noiseMap, drift / 820.0 - vec2(seconds * 0.009, -seconds * 0.003)).r;
   thick = smoothstep(0.17, 0.55, thick) * fog.a;
-  vec3 light = texture(lightColor, screenPoint).rgb;
+  vec3 light = min(texture(lightColor, screenPoint).rgb, 1.6);
   value = mix(value, fog.rgb * (min(ambient.rgb, 0.4) + light * 0.5), clamp(thick, 0.0, 1.0));
   value += texture(bloom, from).rgb * bloomPower;
   // Grading: dark parts get a color, bright parts another one
@@ -715,11 +720,12 @@ void main() {
   float vignette = 1.0 - smoothstep(0.16, 0.62, dot(centered, centered) * 1.35) * 0.72;
   value *= vignette;
   value *= mood.x;
-  value = value * (1.0 + value * 0.12) / (1.0 + value * 0.62);
+  value = value * (1.0 + value * 0.07) / (1.0 + value * 0.62);
   value = pow(max(value, 0.0), vec3(0.4545));
   float middle = dot(value, vec3(0.3, 0.59, 0.11));
   value = mix(vec3(middle), value, mood.y);
   value = value * gain + lift * (1.0 - value) * (1.0 - value);
+  value = clamp(value, 0.0, 1.0);
   value = mix(value, value * value * (3.0 - 2.0 * value), 0.35);
   value += (random(gl_FragCoord.xy + fract(seconds) * 61.0) - 0.5) * 0.022;
   outColor = vec4(value, 1.0);
