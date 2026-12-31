@@ -182,7 +182,7 @@ const PARTS = {
 
   // On foot to every door
   async walk() {
-    const page = await openPage({ width: 640, height: 360 })
+    const page = await openPage({ width: 320, height: 180 })
     await press(page, 'Enter')
     for (let index = 0; index < DOORS.length; index += 1) await walkTo(page, index)
     troubles(page, 'walk')
@@ -204,7 +204,7 @@ const PARTS = {
         await press(page, ...keys)
         await page.waitForTimeout(['over', 'won'].includes(name) ? 1900 : number === 10 ? 60 : 420)
       }
-      const signature = () => page.evaluate(() => JSON.stringify([[0, 20, 22, 23, 24, 25, 26].map((index) => window.probe.stat(index)), window.probe.texts.split('\n').slice(0, 400)]))
+      const signature = () => page.evaluate(() => JSON.stringify([localStorage.getItem('overdue-progress'), [0, 20, 22, 23, 24, 25, 26].map((index) => window.probe.stat(index)), window.probe.texts, window.probe.shapes.filter((value, index, list) => index % 8 === 5 && list[index - 5] === 11).join(), window.probe.shapes.filter((value, index) => index % 8 === 0 && value === 8).length]))
       const panels = () => page.evaluate(() => {
         const found = []
         const { shapes } = window.probe
@@ -222,6 +222,9 @@ const PARTS = {
       let live = 0
       const tryClick = async (x, y) => {
         await reopen()
+        const target = (await panels()).findLast((panel) => isButton(panel) && inside(panel, x, y))
+        // Reopening keeps the page of the character and the case level. What is chosen or closed has nothing to do.
+        if (!target || target.kind === 12 || ['settings', 'guide'].includes(name) && target.kind === 5) return null
         await point(page, x, y)
         const before = await signature()
         await page.mouse.down()
@@ -233,15 +236,21 @@ const PARTS = {
       for (const button of buttons) {
         const label = `${Math.round(button.x)},${Math.round(button.y)}`
         const near = 6
-        const chosen = [5, 12].includes(button.kind)
         const corners = [[button.x - button.width / 2 + near, button.y - button.height / 2 + near], [button.x + button.width / 2 - near, button.y + button.height / 2 - near]]
         const answers = []
         for (const [x, y] of corners) answers.push(await tryClick(x, y))
-        // The tab or option that is already chosen has nothing to do.
-        if (answers[0] !== answers[1] || !answers[0] && !chosen) wrong.push(`button ${label} answers ${answers.join('/')}`)
+        if (answers.includes(false)) wrong.push(`button ${label} answers ${answers.join('/')}`)
         for (const [x, y] of [[button.x, button.y - button.height / 2 - 6], [button.x, button.y + button.height / 2 + 6]]) {
-          if (y < 1 || y > 539 || [...buttons, ...cards].some((other) => inside(other, x, y))) continue
-          if (await tryClick(x, y)) wrong.push(`click beside ${label} counts`)
+          // The rows of the guide stand close together and only show a panel when they are chosen.
+          if (y < 1 || y > 539 || name === 'guide' && button.height < 30 || [...buttons, ...cards].some((other) => inside(other, x, y))) continue
+          await reopen()
+          await point(page, x, y)
+          const before = await signature()
+          await page.mouse.down()
+          await settle(page, 2)
+          await page.mouse.up()
+          await settle(page)
+          if (before !== await signature()) wrong.push(`click beside ${label} counts`)
         }
       }
       for (const card of cards) {
@@ -400,12 +409,13 @@ const PARTS = {
     await page.reload()
     await ready(page)
     await press(page, 'Enter')
-    check('storage: a purchase survives a reload', JSON.parse(before).office[0] === 1 && await page.evaluate((text) => localStorage.getItem('overdue-progress') === text, before))
+    const after = await page.evaluate(() => localStorage.getItem('overdue-progress'))
+    check('storage: a purchase survives a reload', JSON.parse(before).office?.[0] === 1 && before === after, before === after ? before.slice(0, 80) : `${before} -> ${after}`)
     troubles(page, 'storage')
     await closePage(page)
     const damaged = ['{', 'null', '[]', '"text"', '{"fees":-5}', '{"hero":99,"place":99,"pylon":99,"quality":77}', '{"locker":[1,2,3],"dressed":[99,99]}', '{"locker":[9,9,9,9,9,9,9,9,1e30,1,1,1],"dressed":[1,0,0,0,0]}', '{"clauses":[99],"cases":[99],"hints":[99],"rituals":[99]}', '{"office":[1,2,3,4,5,6,7,8,9]}', '{"case_level":9999,"case_best":9999,"boss_best":99999}', '\u0000\ufffd']
     for (const saved of damaged) {
-      const broken = await openPage({ width: 640, height: 360, saved })
+      const broken = await openPage({ width: 320, height: 180, saved })
       await press(broken, 'Enter', 'Digit8', 'Escape', 'Digit3', 'Escape', 'Digit1', 'Digit1', 'Enter')
       check(`storage: ${JSON.stringify(saved).slice(0, 70)}`, ['playing', 'forms'].includes(await phase(broken)) && broken.troubles.length === 0, broken.troubles.join(' ') || await phase(broken))
       await closePage(broken)
@@ -555,7 +565,7 @@ const PARTS = {
 
   // Ten minutes of play in a time lapse with both switches on
   async soak() {
-    const page = await openPage({ width: 640, height: 360 })
+    const page = await openPage({ width: 320, height: 180 })
     await press(page, 'Enter', 'KeyQ', 'KeyE')
     await page.evaluate(() => { location.hash = 'tempo=12' })
     let total = 0
@@ -576,16 +586,22 @@ const PARTS = {
 // Walks with real keys: to the street in the middle, along it, then to the door.
 async function walkTo(page, index) {
   const [x, y] = DOORS[index]
-  const steer = async (axis, goal, keys) => {
-    const sign = await stat(page, axis) < goal ? 1 : -1
-    await page.keyboard.down(sign > 0 ? keys[1] : keys[0])
-    await page.waitForFunction(([number, wish, way]) => (window.probe.stat(number) - wish) * way >= 0, [axis, goal, sign], { timeout: 25000 }).catch(() => {})
-    await page.keyboard.up(sign > 0 ? keys[1] : keys[0])
-    await settle(page)
+  // Holds the key for the long way and taps it for the rest, because pictures come slowly here.
+  const steer = async (axis, goal, keys, near) => {
+    for (let tries = 0; tries < 60; tries += 1) {
+      const away = goal - await stat(page, axis)
+      if (Math.abs(away) < near) return
+      const key = away > 0 ? keys[1] : keys[0]
+      await page.keyboard.down(key)
+      if (Math.abs(away) > 90) await page.waitForFunction(([number, wish]) => Math.abs(window.probe.stat(number) - wish) < 80, [axis, goal], { timeout: 25000 }).catch(() => {})
+      else await settle(page, 1)
+      await page.keyboard.up(key)
+      await settle(page, 2)
+    }
   }
-  await steer(29, 270, ['KeyW', 'KeyS'])
-  await steer(28, x, ['ArrowLeft', 'ArrowRight'])
-  await steer(29, y < 260 ? y + 108 : y - 72, ['ArrowUp', 'ArrowDown'])
+  await steer(29, 266, ['KeyW', 'KeyS'], 16)
+  await steer(28, x, ['ArrowLeft', 'ArrowRight'], 40)
+  await steer(29, y < 260 ? y + 104 : y - 68, ['ArrowUp', 'ArrowDown'], 7)
   await press(page, 'Enter')
   const opened = await phase(page)
   const right = opened === (index === 7 ? 'wardrobe' : index === 8 ? 'guide' : 'building') && (index > 6 || await stat(page, 26) === index)

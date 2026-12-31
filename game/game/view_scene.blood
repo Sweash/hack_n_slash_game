@@ -95,6 +95,8 @@ fn World.draw_lobby(mut world: World) {
     world.drawing.layer(LAYER_EFFECTS)
     world.draw_drift(34, 0.6)
     world.drawing.layer(LAYER_INTERFACE)
+    // Behind the menu nobody talks and no name answers the pointer.
+    if world.phase != .Lobby { return }
     for index in 0..BUILDINGS.len() { if index != near { world.draw_nameplate(index, false) } }
     if near >= BUILDINGS.len() { world.draw_lobby_help() }
     if near < BUILDINGS.len() { world.draw_nameplate(near, true) }
