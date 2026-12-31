@@ -20,7 +20,7 @@ pub const BUILDINGS: [BuildingKind; 9] = [
     BuildingKind { name: "Dungeons", about: "Four departments, 20 minutes each", x: 480.0, y: 140.0, color: 0xc4303b },
     BuildingKind { name: "Arena", about: "Closed ring, endless waves", x: 295.0, y: 140.0, color: 0xff7a33 },
     BuildingKind { name: "Boss Hunt", about: "One boss, one appointment", x: 665.0, y: 140.0, color: 0xc9a7ff },
-    BuildingKind { name: "Altar", about: "Fees for permanent strength", x: 110.0, y: 140.0, color: 0xffd75e },
+    BuildingKind { name: "Altar", about: "Fees make you stronger", x: 110.0, y: 140.0, color: 0xffd75e },
     BuildingKind { name: "Pylons", about: "Choose what pylons give", x: 850.0, y: 140.0, color: 0x66c7f4 },
     BuildingKind { name: "Rituals", about: "Harder shifts, better pay", x: 160.0, y: 392.0, color: 0xff5fa2 },
     BuildingKind { name: "Staff Room", about: "Choose who works tonight", x: 370.0, y: 392.0, color: 0x9be564 },
@@ -85,6 +85,7 @@ fn World.step_menu(mut world: World, input: Input, pressed: u32) {
     if pressed & KEY_UP != 0 { world.selected = (world.selected + count - 1) % count }
     world.selected = std.num.min(world.selected, count - 1)
     for index in 0..count {
+        if world.hovers(menu_area(index)) { world.selected = index }
         let clicked = pressed & KEY_POINTER != 0 && menu_area(index).holds(input.pointer_x, input.pointer_y)
         if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
             world.selected = index
@@ -102,6 +103,7 @@ fn World.run_action(mut world: World, action: u64) {
         ACTION_CHARACTER => {
             world.page_from = world.phase
             world.page = 0
+            world.selected = 0
             world.phase = .Character
         }
         ACTION_GUIDE => world.open_guide()
@@ -130,6 +132,10 @@ fn World.step_character(mut world: World, input: Input, pressed: u32) {
     }
     if pressed & KEY_RIGHT != 0 { world.page = (world.page + 1) % PAGE_COUNT }
     if pressed & KEY_LEFT != 0 { world.page = (world.page + PAGE_COUNT - 1) % PAGE_COUNT }
+    let tiles = STATS.len() - 1
+    if pressed & KEY_DOWN != 0 { world.selected = (world.selected + 1) % tiles }
+    if pressed & KEY_UP != 0 { world.selected = (world.selected + tiles - 1) % tiles }
+    for index in 0..tiles { if world.page == 0 && world.hovers(value_area(index)) { world.selected = index } }
     for index in 0..PAGE_COUNT { if click && page_area(index).holds(input.pointer_x, input.pointer_y) { world.page = index } }
 }
 
@@ -239,8 +245,8 @@ fn World.step_building(mut world: World, input: Input, pressed: u32) {
         world.start_mode(building)
         return
     }
-    let harder = click && HARDER_AREA.holds(input.pointer_x, input.pointer_y)
-    let easier = click && EASIER_AREA.holds(input.pointer_x, input.pointer_y)
+    let harder = click && harder_area(building).holds(input.pointer_x, input.pointer_y)
+    let easier = click && easier_area(building).holds(input.pointer_x, input.pointer_y)
     if building == BUILDING_DUNGEONS {
         if harder || pressed & KEY_UP != 0 { world.set_case(world.progress.case_level + 1) }
         else if (easier || pressed & KEY_DOWN != 0) && world.progress.case_level > 0 { world.set_case(world.progress.case_level - 1) }
@@ -254,11 +260,14 @@ fn World.step_building(mut world: World, input: Input, pressed: u32) {
     let before = world.selected
     if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % count }
     if pressed & KEY_LEFT != 0 { world.selected = (world.selected + count - 1) % count }
-    if !starts && pressed & KEY_DOWN != 0 && world.selected + 3 < count { world.selected += 3 }
-    if !starts && pressed & KEY_UP != 0 && world.selected >= 3 { world.selected -= 3 }
+    let columns = card_columns(building)
+    if !starts && pressed & KEY_DOWN != 0 && world.selected + columns < count { world.selected += columns }
+    if !starts && pressed & KEY_UP != 0 && world.selected >= columns { world.selected -= columns }
     if building == BUILDING_DUNGEONS && world.selected != before { world.use_card(world.selected) }
+    // A dungeon is taken by a click, because its choice is stored.
+    if !starts { for index in 0..count { if world.hovers(card_area(building, index)) { world.selected = index } } }
     for index in 0..count {
-        if click && card_area(index).holds(input.pointer_x, input.pointer_y) || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
+        if click && card_area(building, index).holds(input.pointer_x, input.pointer_y) || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
             world.selected = index
             world.use_card(index)
             return

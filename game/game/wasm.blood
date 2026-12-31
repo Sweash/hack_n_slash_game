@@ -88,3 +88,8 @@ namespace game.wasm
         }
     }
 }
+
+/// Only for tools/menus.mjs: opens a screen with example data. Nothing in the game calls it.
+@export("game_example") pub fn game_example(handle: u64, number: u32, heavy: u32) {
+    std.hot.with_box_mut<game.World, ()>(handle) { mut world => world.show_example(number.to_u64(), heavy != 0) }
+}

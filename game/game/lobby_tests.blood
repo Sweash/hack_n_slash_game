@@ -98,11 +98,10 @@ test "every page of the guide has a title and fits on the paper" {
         assert guide_count(tab) <= 16
         for index in 0..guide_count(tab) {
             assert guide_title(tab, index).len() > 0
-            let small = tab == 6 && index == 0
-            let lines: u64 = 0
-            for paragraph in world.guide_text(tab, index) { lines += wrap(paragraph, if small { 67 } else { 55 }).len() }
-            assert lines > 0
-            assert lines <= (if small { 14 } else { 11 })
+            let height: u64 = 0
+            for paragraph in world.guide_text(tab, index) { for sentence in sentences(paragraph) { height += wrap(sentence, GUIDE_LETTERS).len() * 23 + 8 } }
+            assert height > 0
+            assert height <= (if guide_chips(tab, index).len() > 0 { 230 } else { 270 })
         }
     }
 }

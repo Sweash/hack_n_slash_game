@@ -518,13 +518,13 @@ pub const RITUAL_CUTS: u64 = 2
 pub const RITUAL_DARK: u64 = 3
 pub const RITUAL_MOON: u64 = 4
 pub const RITUAL_SILENT: u64 = 5
-pub struct RitualKind { pub name: str, pub price: str, pub gain: str, pub fees: f32 }
+pub struct RitualKind { pub name: str, pub price: str, pub gain: str, pub fees: f32, pub price_icon: u64, pub price_short: str, pub gain_icon: u64, pub gain_short: str }
 /// Voluntary difficulties. `fees` is added to the fee factor.
 pub const RITUALS: [RitualKind; 6] = [
-    RitualKind { name: "Pawned Uniform", price: "Half health, boxer shorts", gain: "35% more damage", fees: 0.1 },
-    RitualKind { name: "Rush Hour", price: "50% larger crowd", gain: "+15% experience", fees: 0.25 },
-    RitualKind { name: "Paper Cuts", price: "Debtors hit 40% harder", gain: "+1 of every stamp", fees: 0.2 },
-    RitualKind { name: "Lights Out", price: "No sandwiches, no healing", gain: "Two seals at the start", fees: 0.25 },
-    RitualKind { name: "Red Moon", price: "Twice the elites, 10% faster", gain: "Twice the prizes", fees: 0.15 },
-    RitualKind { name: "Silent Office", price: "Only three tools", gain: "40% more damage", fees: 0.15 },
+    RitualKind { name: "Pawned Uniform", price: "Half health, boxer shorts", gain: "35% more damage", fees: 0.1, price_icon: 9, price_short: "-50%", gain_icon: 0, gain_short: "+35%" },
+    RitualKind { name: "Rush Hour", price: "50% larger crowd", gain: "+15% experience", fees: 0.25, price_icon: 122, price_short: "+50%", gain_icon: 14, gain_short: "+15%" },
+    RitualKind { name: "Paper Cuts", price: "Debtors hit 40% harder", gain: "+1 of every stamp", fees: 0.2, price_icon: 37, price_short: "+40%", gain_icon: 41, gain_short: "+1 each" },
+    RitualKind { name: "Lights Out", price: "No sandwiches, no healing", gain: "Two seals at the start", fees: 0.25, price_icon: 141, price_short: "none", gain_icon: 50, gain_short: "+2" },
+    RitualKind { name: "Red Moon", price: "Twice the elites, 10% faster", gain: "Twice the prizes", fees: 0.15, price_icon: 145, price_short: "x2", gain_icon: 136, gain_short: "x2" },
+    RitualKind { name: "Silent Office", price: "Only three tools", gain: "40% more damage", fees: 0.15, price_icon: 20, price_short: "only 3", gain_icon: 0, gain_short: "+40%" },
 ]
