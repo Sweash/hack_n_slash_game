@@ -2,7 +2,7 @@
 /// same run, so everything can be tested without a browser.
 namespace game
 
-@derive(Copy, Eq, Show) pub enum Phase { Title, Playing, Forms, Writs, Gear, Seals, Wardrobe, Paused, Over, Won }
+@derive(Copy, Eq, Show) pub enum Phase { Title, Playing, Forms, Writs, Gear, Seals, Wardrobe, Paused, Over, Won, Lobby, Building, Character, Guide, Quit }
 
 pub const KEY_LEFT: u32 = 1
 pub const KEY_RIGHT: u32 = 2
@@ -137,6 +137,13 @@ pub const MARK_SPIKES: u64 = 6
     pub dressed: Vec<u64> = []
     /// Clauses found so far.
     pub clauses: Vec<u64> = []
+    pub place: u64 = 0
+    pub rituals: Vec<u64> = []
+    /// Chosen kind of pylon, and per kind how many were ever charged.
+    pub pylon: u64 = 0
+    pub pylons: Vec<u64> = []
+    pub boss_best: u64 = 0
+    pub wave_best: u64 = 0
 }
 
 /// Unreadable saves count as empty.
@@ -145,6 +152,9 @@ pub fn Progress.parse(saved: str) -> Progress {
     if progress.hero >= HEROES.len() { progress.hero = 0 }
     if progress.focus >= FOCUSES.len() { progress.focus = 0 }
     progress.case_level = std.num.min(progress.case_level, progress.case_best)
+    if progress.place >= PLACE_COUNT { progress.place = 0 }
+    if progress.pylon >= PYLONS.len() { progress.pylon = 0 }
+    progress.rituals.retain { ritual => ritual < RITUALS.len() }
     progress.repair_locker()
     progress
 }
@@ -172,6 +182,38 @@ pub struct World {
 
     pub seconds: f32 = 0.0
     pub case_level: u64 = 0
+    pub mode: u64 = 0
+    /// Seconds since the game was opened, for everything that only moves for looks.
+    pub blink: f32 = 0.0
+    pub boss_tier: u64 = 1
+    pub crowd_factor: f32 = 1.0
+    pub health_factor: f32 = 1.0
+    pub damage_factor: f32 = 1.0
+    pub speed_factor: f32 = 1.0
+    pub xp_factor: f32 = 1.0
+    pub fee_factor: f32 = 1.0
+    pub elite_factor: f32 = 1.0
+    pub tool_limit: u64 = 5
+    pub dark: bool = false
+
+    pub lobby_x: f32 = 480.0
+    pub lobby_y: f32 = 232.0
+    pub building: u64 = 0
+    /// Views to return to from the menu and from its pages.
+    pub menu_from: Phase = .Title
+    pub page_from: Phase = .Title
+    pub page: u64 = 0
+    pub guide_tab: u64 = 0
+    pub guide_entry: u64 = 0
+
+    pub sites: Vec<Site> = []
+    pub site_left: f32 = 0.0
+    pub site_count: u64 = 0
+    pub sites_done: u64 = 0
+    pub vents: Vec<Vent> = []
+    pub vent_left: f32 = 0.0
+    pub mailed: Vec<Item> = []
+    pub booked: u64 = 0
     pub pawned: bool = false
     pub hero_x: f32 = 0.0
     pub hero_y: f32 = 0.0
@@ -255,7 +297,7 @@ pub fn World.new(seed: u64) -> World {
 
 fn World.reset_run(mut world: World) {
     world.seconds = 0.0
-    world.case_level = world.progress.case_level
+    world.case_level = if world.mode == MODE_DUNGEON { world.progress.case_level } else { 0 }
     world.pawned = world.progress.pawned
     world.hero_x = 0.0
     world.hero_y = 0.0
@@ -295,6 +337,14 @@ fn World.reset_run(mut world: World) {
     world.tool_kills = Vec.filled(TOOL_COUNT, 0.0)
     world.dogs.clear()
     world.clips.clear()
+    world.sites.clear()
+    world.site_left = 18.0
+    world.site_count = world.rng.below(3)
+    world.sites_done = 0
+    world.vents.clear()
+    world.vent_left = 6.0
+    world.mailed.clear()
+    world.apply_rules()
     world.dress()
     world.enemies.clear()
     world.letters.clear()
@@ -310,7 +360,7 @@ fn World.reset_run(mut world: World) {
     world.spawn_left = 0.0
     world.elite_left = 60.0
     world.bosses = 0
-    world.endless = false
+    world.endless = world.mode == MODE_ARENA
     world.kills = 0
     world.fees = 0.0
     world.most_enemies = 0
@@ -325,7 +375,15 @@ pub fn World.start_run(mut world: World) {
     }
     world.reset_run()
     world.phase = .Playing
-    world.tell("Collect what they owe. Survive until 20:00.")
+    match world.mode {
+        MODE_ARENA => {
+            world.level = 1 + ARENA_LEVELS
+            world.levels_open = ARENA_LEVELS
+            world.tell("The ring is closed. Every 30 seconds is a wave.")
+        }
+        MODE_BOSS => world.prepare_hunt()
+        _ => world.tell("Collect what they owe. Survive until 20:00.")
+    }
     world.sounds.push(SOUND_START)
 }
 
@@ -334,11 +392,19 @@ pub fn World.tell(mut world: World, message: str) {
     world.notice_left = 3.5
 }
 
-pub fn World.minutes(world: World) -> f32 { world.seconds / 60.0 }
+/// Minutes that count for the strength of enemies and finds.
+pub fn World.minutes(world: World) -> f32 {
+    match world.mode {
+        MODE_ARENA => world.seconds / 60.0 * ARENA_TEMPO
+        MODE_BOSS => 2.0 + 2.0 * world.boss_tier.to_f32() + world.seconds / 60.0
+        _ => world.seconds / 60.0
+    }
+}
 
 /// One time step of `STEP_SECONDS`.
 pub fn World.step(mut world: World, input: Input) {
     world.sounds.clear()
+    world.blink += STEP_SECONDS
     let pressed = input.held & ~world.previous_held
     world.previous_held = input.held
     world.notice_left = std.f32.max(world.notice_left - STEP_SECONDS, 0.0)
@@ -359,80 +425,39 @@ pub fn World.step(mut world: World, input: Input) {
     let click = pressed & KEY_POINTER != 0
     let pause = pressed & KEY_PAUSE != 0
     match world.phase {
-        .Title => world.step_title(input, pressed)
-        .Playing => if pause { world.phase = .Paused } else { world.play(input) }
+        .Title | .Paused => world.step_menu(input, pressed)
+        .Lobby => world.step_lobby(input, pressed)
+        .Building => world.step_building(input, pressed)
+        .Character => world.step_character(input, pressed)
+        .Guide => world.step_guide(input, pressed)
+        .Quit => if confirm || click { world.to_title() }
+        .Playing => if pause { world.open_menu() } else { world.play(input) }
         .Forms => world.step_forms(input, pressed)
         .Writs => world.step_writs(input, pressed)
         .Gear => world.step_gear(input, pressed)
         .Seals => world.step_seals(input, pressed)
         .Wardrobe => world.step_wardrobe(input, pressed)
-        .Paused => {
-            if pressed & KEY_SHRED != 0 { world.finish(false) } else if pause || confirm || click { world.phase = .Playing }
-        }
-        .Over => if confirm || click { world.to_title() }
+        .Over => if confirm || click { world.to_lobby() }
         .Won => {
-            if confirm || click {
+            if world.mode == MODE_BOSS && (confirm || click || pause) { world.to_lobby() }
+            else if confirm || click {
                 world.endless = true
                 world.phase = .Playing
                 world.tell("Overtime. There is no end now.")
-            } else if pause { world.to_title() }
+            } else if pause { world.to_lobby() }
         }
     }
 }
 
 fn World.to_title(mut world: World) {
+    world.to_lobby()
     world.phase = .Title
-    world.reset_run()
-}
-
-fn World.step_title(mut world: World, input: Input, pressed: u32) {
-    let click = pressed & KEY_POINTER != 0
-    if pressed & (KEY_CONFIRM | KEY_ACTION) != 0 || click && START_AREA.holds(input.pointer_x, input.pointer_y) {
-        world.start_run()
-        return
-    }
-    if pressed & KEY_PAWN != 0 || click && PAWN_AREA.holds(input.pointer_x, input.pointer_y) {
-        world.progress.pawned = !world.progress.pawned
-        world.pawned = world.progress.pawned
-        world.save_pending = true
-        world.sounds.push(SOUND_SHELVE)
-        return
-    }
-    if pressed & KEY_WARDROBE != 0 || click && WARDROBE_AREA.holds(input.pointer_x, input.pointer_y) {
-        world.phase = .Wardrobe
-        world.selected = 0
-        return
-    }
-    let count = HEROES.len()
-    if pressed & KEY_RIGHT != 0 || click && HERO_AREA.holds(input.pointer_x, input.pointer_y) { world.choose_hero((world.progress.hero + 1) % count) }
-    if pressed & KEY_LEFT != 0 { world.choose_hero((world.progress.hero + count - 1) % count) }
-    let harder = pressed & KEY_UP != 0 || click && HARDER_AREA.holds(input.pointer_x, input.pointer_y)
-    let easier = pressed & KEY_DOWN != 0 || click && EASIER_AREA.holds(input.pointer_x, input.pointer_y)
-    if harder && world.progress.case_level < world.progress.case_best {
-        world.progress.case_level += 1
-        world.save_pending = true
-    }
-    if easier && world.progress.case_level > 0 {
-        world.progress.case_level -= 1
-        world.save_pending = true
-    }
-    for index in 0..OFFICE.len() {
-        if pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 || click && office_area(index).holds(input.pointer_x, input.pointer_y) {
-            world.buy_office(index)
-        }
-    }
+    world.selected = 0
 }
 
 /// Heroes unlock through the best level or the longest shift.
 pub fn Progress.hero_open(progress: Progress, hero: u64) -> bool {
     progress.best_level >= HEROES[hero].need_level && progress.best_seconds >= HEROES[hero].need_minutes * 60
-}
-
-/// Locked heroes can be looked at, but not started with.
-fn World.choose_hero(mut world: World, hero: u64) {
-    world.progress.hero = hero
-    world.save_pending = true
-    world.sounds.push(SOUND_PICKUP)
 }
 
 pub fn World.buy_office(mut world: World, index: u64) {
@@ -451,15 +476,21 @@ pub fn World.buy_office(mut world: World, index: u64) {
 /// Books the result of a run. A won run is booked again when overtime ends, with new fees only.
 pub fn World.finish(mut world: World, won: bool) {
     world.phase = if won { .Won } else { .Over }
-    world.progress.best_seconds = std.num.max(world.progress.best_seconds, world.seconds.to_u64())
-    world.progress.best_level = std.num.max(world.progress.best_level, world.level)
-    if !world.endless { world.progress.runs += 1 }
-    if won {
+    if world.mode == MODE_DUNGEON {
+        world.progress.best_seconds = std.num.max(world.progress.best_seconds, world.seconds.to_u64())
+        world.progress.best_level = std.num.max(world.progress.best_level, world.level)
+    }
+    if world.mode == MODE_ARENA { world.progress.wave_best = std.num.max(world.progress.wave_best, world.wave()) }
+    if !world.endless || world.mode == MODE_ARENA { world.progress.runs += 1 }
+    if won && world.mode == MODE_BOSS { world.progress.boss_best = std.num.max(world.progress.boss_best, world.boss_tier) }
+    if won && world.mode == MODE_DUNGEON {
         world.progress.wins += 1
         if world.progress.case_level == world.progress.case_best { world.progress.case_best += 1 }
     }
     world.keep_merges()
-    world.progress.fees += (world.fees * (1.0 + 0.4 * world.case_level.to_f32())).to_u64()
+    if won { world.mail_finds() }
+    world.booked = (world.fees * world.fee_factor * (1.0 + 0.4 * world.case_level.to_f32())).to_u64()
+    world.progress.fees += world.booked
     world.fees = 0.0
     world.save_pending = true
     world.sounds.push(if won { SOUND_BOSS } else { SOUND_OVER })
@@ -476,6 +507,7 @@ fn World.play(mut world: World, input: Input) {
     world.hurt_left = std.f32.max(world.hurt_left - STEP_SECONDS, 0.0)
     world.health = std.f32.min(world.health + world.regen * STEP_SECONDS, world.health_full)
     world.move_hero(input)
+    world.run_sites()
     world.fill_crowd()
     world.sort_cells()
     world.move_crowd()
@@ -483,6 +515,7 @@ fn World.play(mut world: World, input: Input) {
     world.move_letters()
     world.burn_fires()
     world.run_dogs()
+    world.run_vents()
     world.fly_clips()
     world.run_blasts()
     world.bury_dead()
@@ -521,6 +554,13 @@ fn World.move_hero(mut world: World, input: Input) {
     let reach = world.move_speed * STEP_SECONDS / length
     world.hero_x += push_x * reach
     world.hero_y += push_y * reach
+    if world.mode == MODE_ARENA {
+        let away = std.f32.hypot(world.hero_x, world.hero_y)
+        if away > ARENA_RADIUS {
+            world.hero_x = world.hero_x * ARENA_RADIUS / away
+            world.hero_y = world.hero_y * ARENA_RADIUS / away
+        }
+    }
     if push_x < -0.1 * length { world.face_left = true }
     if push_x > 0.1 * length { world.face_left = false }
 }

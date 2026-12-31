@@ -1,0 +1,369 @@
+/// The registry: a walkable lobby whose buildings open the other parts of the game, and the menus.
+namespace game
+
+pub const MODE_DUNGEON: u64 = 0
+pub const MODE_ARENA: u64 = 1
+pub const MODE_BOSS: u64 = 2
+
+pub const BUILDING_DUNGEONS: u64 = 0
+pub const BUILDING_ARENA: u64 = 1
+pub const BUILDING_BOSS: u64 = 2
+pub const BUILDING_ALTAR: u64 = 3
+pub const BUILDING_PYLON: u64 = 4
+pub const BUILDING_RITUALS: u64 = 5
+pub const BUILDING_STAFF: u64 = 6
+pub const BUILDING_WARDROBE: u64 = 7
+pub const BUILDING_LIBRARY: u64 = 8
+
+pub struct BuildingKind { pub name: str, pub about: str, pub x: f32, pub y: f32, pub color: u32 }
+pub const BUILDINGS: [BuildingKind; 9] = [
+    BuildingKind { name: "Dungeons", about: "Four departments of the underworld, 20 minutes each", x: 480.0, y: 140.0, color: 0xc4303b },
+    BuildingKind { name: "Arena", about: "Closed ring, double speed, endless waves", x: 295.0, y: 140.0, color: 0xff7a33 },
+    BuildingKind { name: "Boss Hunt", about: "One boss, one appointment, equipment for the winner", x: 665.0, y: 140.0, color: 0xc9a7ff },
+    BuildingKind { name: "Altar", about: "Sacrifice fees for permanent strength", x: 110.0, y: 140.0, color: 0xffd75e },
+    BuildingKind { name: "Pylons", about: "Attune the pylons that stand in the field", x: 850.0, y: 140.0, color: 0x66c7f4 },
+    BuildingKind { name: "Rituals", about: "Make every shift harder for a better reward", x: 160.0, y: 392.0, color: 0xff5fa2 },
+    BuildingKind { name: "Staff Room", about: "Choose who works the next shift", x: 370.0, y: 392.0, color: 0x9be564 },
+    BuildingKind { name: "Wardrobe", about: "Wear, store and scrap equipment", x: 590.0, y: 392.0, color: 0xc08552 },
+    BuildingKind { name: "Library", about: "The guide to everything in here", x: 800.0, y: 392.0, color: 0xbfeaf5 },
+]
+
+pub const ACTION_CONTINUE: u64 = 0
+pub const ACTION_CHARACTER: u64 = 1
+pub const ACTION_GUIDE: u64 = 2
+pub const ACTION_END: u64 = 3
+pub const ACTION_QUIT: u64 = 4
+
+pub fn Progress.place_open(progress: Progress, place: u64) -> bool {
+    progress.best_seconds >= PLACES[place].need_minutes * 60 && progress.wins >= PLACES[place].need_wins
+}
+
+/// Ritual 0 is the pawned uniform, which older saves already know.
+pub fn Progress.ritual_on(progress: Progress, ritual: u64) -> bool {
+    if ritual == RITUAL_PAWN { progress.pawned } else { progress.rituals.contains(ritual) }
+}
+
+pub fn Progress.pylon_level(progress: Progress, pylon: u64) -> u64 {
+    if pylon < progress.pylons.len() { progress.pylons[pylon] } else { 0 }
+}
+
+/// What one charged pylon gives in the field. Every pylon ever charged adds 3% to it.
+pub fn Progress.pylon_value(progress: Progress, pylon: u64) -> f32 {
+    PYLONS[pylon].value * (1.0 + 0.03 * progress.pylon_level(pylon).to_f32())
+}
+
+/// Entries of the start menu and of the menu behind Escape.
+pub fn World.menu_actions(world: World) -> Vec<u64> {
+    let actions: Vec<u64> = [ACTION_CONTINUE, ACTION_CHARACTER, ACTION_GUIDE]
+    if world.phase == .Paused && world.menu_from == .Playing { actions.push(ACTION_END) }
+    actions.push(ACTION_QUIT)
+    actions
+}
+
+pub fn World.to_lobby(mut world: World) {
+    world.mode = MODE_DUNGEON
+    world.reset_run()
+    world.phase = .Lobby
+}
+
+fn World.open_menu(mut world: World) {
+    world.menu_from = world.phase
+    world.phase = .Paused
+    world.selected = 0
+}
+
+/// Start menu and pause menu.
+fn World.step_menu(mut world: World, input: Input, pressed: u32) {
+    let actions = world.menu_actions()
+    let count = actions.len()
+    if pressed & KEY_PAUSE != 0 && world.phase == .Paused {
+        world.phase = world.menu_from
+        return
+    }
+    if pressed & KEY_DOWN != 0 { world.selected = (world.selected + 1) % count }
+    if pressed & KEY_UP != 0 { world.selected = (world.selected + count - 1) % count }
+    world.selected = std.num.min(world.selected, count - 1)
+    for index in 0..count {
+        let clicked = pressed & KEY_POINTER != 0 && menu_area(index).holds(input.pointer_x, input.pointer_y)
+        if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
+            world.selected = index
+            world.run_action(actions[index])
+            return
+        }
+    }
+    if pressed & (KEY_CONFIRM | KEY_ACTION) != 0 { world.run_action(actions[world.selected]) }
+}
+
+fn World.run_action(mut world: World, action: u64) {
+    world.sounds.push(SOUND_SIGN)
+    match action {
+        ACTION_CONTINUE => if world.phase == .Title { world.to_lobby() } else { world.phase = world.menu_from }
+        ACTION_CHARACTER => {
+            world.page_from = world.phase
+            world.page = 0
+            world.phase = .Character
+        }
+        ACTION_GUIDE => world.open_guide()
+        ACTION_END => world.finish(false)
+        _ => {
+            // A running shift is booked before the game closes, so no fees are lost.
+            if world.phase == .Paused && world.menu_from == .Playing { world.finish(false) }
+            world.to_lobby()
+            world.phase = .Quit
+            world.save_pending = true
+        }
+    }
+}
+
+fn World.step_character(mut world: World, input: Input, pressed: u32) {
+    let click = pressed & KEY_POINTER != 0
+    if pressed & (KEY_PAUSE | KEY_CONFIRM | KEY_ACTION) != 0 || click && BACK_AREA.holds(input.pointer_x, input.pointer_y) {
+        world.phase = world.page_from
+        world.selected = 0
+        return
+    }
+    if pressed & (KEY_LEFT | KEY_RIGHT) != 0 { world.page = 1 - world.page }
+    for index in 0..2 { if click && page_area(index).holds(input.pointer_x, input.pointer_y) { world.page = index } }
+}
+
+/// Building whose door the hero stands at, or 99.
+pub fn World.near_building(world: World) -> u64 {
+    let best: u64 = 99
+    let best_distance: f32 = 1000.0
+    for index in 0..BUILDINGS.len() {
+        let away_x = std.f32.abs(world.lobby_x - BUILDINGS[index].x)
+        let away_y = std.f32.abs(world.lobby_y - BUILDINGS[index].y)
+        if away_x > 76.0 || away_y > 100.0 || away_x + away_y > best_distance { continue }
+        best = index
+        best_distance = away_x + away_y
+    }
+    best
+}
+
+fn blocked(x: f32, y: f32) -> bool {
+    for building in BUILDINGS {
+        if std.f32.abs(x - building.x) < 60.0 && y > building.y - 66.0 && y < building.y + 46.0 { return true }
+    }
+    false
+}
+
+fn World.step_lobby(mut world: World, input: Input, pressed: u32) {
+    if pressed & KEY_PAUSE != 0 {
+        world.open_menu()
+        return
+    }
+    if pressed & KEY_WARDROBE != 0 {
+        world.enter_building(BUILDING_WARDROBE)
+        return
+    }
+    for index in 0..BUILDINGS.len() {
+        let area = Area { x: BUILDINGS[index].x, y: BUILDINGS[index].y, width: 130.0, height: 130.0 }
+        let clicked = pressed & KEY_POINTER != 0 && area.holds(input.pointer_x, input.pointer_y)
+        if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
+            world.enter_building(index)
+            return
+        }
+    }
+    let near = world.near_building()
+    if near < BUILDINGS.len() && pressed & (KEY_CONFIRM | KEY_ACTION) != 0 {
+        world.enter_building(near)
+        return
+    }
+    let push_x = axis(input.held, KEY_LEFT, KEY_RIGHT)
+    let push_y = axis(input.held, KEY_UP, KEY_DOWN)
+    if push_x == 0.0 && push_y == 0.0 && input.held & KEY_POINTER != 0 {
+        push_x = input.pointer_x - world.lobby_x
+        push_y = input.pointer_y - world.lobby_y
+        if std.f32.hypot(push_x, push_y) < 8.0 { return }
+    }
+    let length = std.f32.hypot(push_x, push_y)
+    if length < 0.01 { return }
+    let reach = 210.0 * STEP_SECONDS / length
+    let next_x = std.f32.clamp(world.lobby_x + push_x * reach, 24.0, 936.0)
+    let next_y = std.f32.clamp(world.lobby_y + push_y * reach, 60.0, 490.0)
+    // Each axis on its own, so that the hero slides along walls.
+    if !blocked(next_x, world.lobby_y) { world.lobby_x = next_x }
+    if !blocked(world.lobby_x, next_y) { world.lobby_y = next_y }
+    if push_x < -0.1 * length { world.face_left = true }
+    if push_x > 0.1 * length { world.face_left = false }
+}
+
+pub fn World.enter_building(mut world: World, building: u64) {
+    world.building = building
+    world.selected = 0
+    world.sounds.push(SOUND_SHELVE)
+    if building == BUILDING_WARDROBE {
+        world.phase = .Wardrobe
+        return
+    }
+    if building == BUILDING_LIBRARY {
+        world.open_guide()
+        return
+    }
+    if building == BUILDING_DUNGEONS { world.selected = world.progress.place }
+    if building == BUILDING_STAFF { world.selected = world.progress.hero }
+    if building == BUILDING_PYLON { world.selected = world.progress.pylon }
+    if building == BUILDING_BOSS { world.boss_tier = world.progress.boss_best + 1 }
+    world.phase = .Building
+}
+
+pub fn building_cards(building: u64) -> u64 {
+    match building {
+        BUILDING_DUNGEONS => PLACE_COUNT
+        BUILDING_ALTAR => OFFICE.len()
+        BUILDING_PYLON => PYLONS.len()
+        BUILDING_RITUALS => RITUALS.len()
+        BUILDING_STAFF => HEROES.len()
+        _ => 0
+    }
+}
+
+pub fn building_starts(building: u64) -> bool { building <= BUILDING_BOSS }
+
+fn World.step_building(mut world: World, input: Input, pressed: u32) {
+    let click = pressed & KEY_POINTER != 0
+    if pressed & KEY_PAUSE != 0 || click && BACK_AREA.holds(input.pointer_x, input.pointer_y) {
+        world.phase = .Lobby
+        return
+    }
+    let building = world.building
+    let starts = building_starts(building)
+    if starts && (pressed & (KEY_CONFIRM | KEY_ACTION) != 0 || click && START_AREA.holds(input.pointer_x, input.pointer_y)) {
+        world.start_mode(building)
+        return
+    }
+    let harder = click && HARDER_AREA.holds(input.pointer_x, input.pointer_y)
+    let easier = click && EASIER_AREA.holds(input.pointer_x, input.pointer_y)
+    if building == BUILDING_DUNGEONS {
+        if harder || pressed & KEY_UP != 0 { world.set_case(world.progress.case_level + 1) }
+        else if (easier || pressed & KEY_DOWN != 0) && world.progress.case_level > 0 { world.set_case(world.progress.case_level - 1) }
+    }
+    if building == BUILDING_BOSS {
+        if (harder || pressed & (KEY_UP | KEY_RIGHT) != 0) && world.boss_tier <= world.progress.boss_best { world.boss_tier += 1 }
+        else if (easier || pressed & (KEY_DOWN | KEY_LEFT) != 0) && world.boss_tier > 1 { world.boss_tier -= 1 }
+    }
+    let count = building_cards(building)
+    if count == 0 { return }
+    let before = world.selected
+    if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % count }
+    if pressed & KEY_LEFT != 0 { world.selected = (world.selected + count - 1) % count }
+    if !starts && pressed & KEY_DOWN != 0 && world.selected + 3 < count { world.selected += 3 }
+    if !starts && pressed & KEY_UP != 0 && world.selected >= 3 { world.selected -= 3 }
+    if building == BUILDING_DUNGEONS && world.selected != before { world.use_card(world.selected) }
+    for index in 0..count {
+        if click && card_area(index).holds(input.pointer_x, input.pointer_y) || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
+            world.selected = index
+            world.use_card(index)
+            return
+        }
+    }
+    if !starts && pressed & (KEY_CONFIRM | KEY_ACTION) != 0 { world.use_card(world.selected) }
+}
+
+fn World.set_case(mut world: World, level: u64) {
+    if level > world.progress.case_best { return }
+    world.progress.case_level = level
+    world.save_pending = true
+}
+
+fn World.use_card(mut world: World, index: u64) {
+    match world.building {
+        BUILDING_DUNGEONS => world.progress.place = index
+        BUILDING_ALTAR => {
+            world.buy_office(index)
+            world.reset_run()
+            return
+        }
+        BUILDING_PYLON => world.progress.pylon = index
+        BUILDING_RITUALS => {
+            if index == RITUAL_PAWN { world.progress.pawned = !world.progress.pawned }
+            else if world.progress.rituals.contains(index) { world.progress.rituals.retain { ritual => ritual != index } }
+            else { world.progress.rituals.push(index) }
+        }
+        _ => {
+            world.progress.hero = index
+            if !world.progress.hero_open(index) { world.sounds.push(SOUND_DENY) }
+        }
+    }
+    world.reset_run()
+    world.save_pending = true
+    world.sounds.push(SOUND_SIGN)
+}
+
+/// Starts a shift in the dungeon, the arena or against a boss.
+pub fn World.start_mode(mut world: World, mode: u64) {
+    if mode == MODE_DUNGEON && !world.progress.place_open(world.progress.place) {
+        world.sounds.push(SOUND_DENY)
+        return
+    }
+    world.mode = mode
+    world.start_run()
+}
+
+pub fn World.place(world: World) -> u64 {
+    match world.mode { MODE_ARENA => PLACE_ARENA, MODE_BOSS => PLACE_BOSS, _ => world.progress.place }
+}
+
+/// Collects what the place and the rituals change, once per shift.
+fn World.apply_rules(mut world: World) {
+    let place = PLACES[world.place()]
+    world.crowd_factor = place.crowd
+    world.health_factor = place.health
+    world.speed_factor = place.speed
+    world.xp_factor = place.xp
+    world.damage_factor = 1.0
+    world.fee_factor = 1.0
+    world.elite_factor = 1.0
+    world.tool_limit = TOOL_LIMIT
+    world.dark = false
+    for ritual in 0..RITUALS.len() {
+        if !world.progress.ritual_on(ritual) { continue }
+        world.fee_factor += RITUALS[ritual].fees
+        match ritual {
+            RITUAL_RUSH => {
+                world.crowd_factor = world.crowd_factor * 1.5
+                world.xp_factor = world.xp_factor * 1.15
+            }
+            RITUAL_CUTS => {
+                world.damage_factor = 1.4
+                for index in 0..4 { world.stamps[index] += 1 }
+            }
+            RITUAL_DARK => {
+                world.dark = true
+                world.seals_open += 2
+            }
+            RITUAL_MOON => {
+                world.elite_factor = 0.5
+                world.speed_factor = world.speed_factor * 1.1
+            }
+            RITUAL_SILENT => world.tool_limit = 3
+            _ => {}
+        }
+    }
+}
+
+/// Boss hunt: enough forms for a build, then the boss arrives.
+fn World.prepare_hunt(mut world: World) {
+    world.level = 1 + HUNT_LEVELS
+    world.levels_open = HUNT_LEVELS
+    let kind = if world.boss_tier % 3 == 0 { KIND_AUDITOR } else { KIND_BOSS }
+    world.add_enemy(kind, false)
+    let last = world.enemies.len() - 1
+    world.enemies[last].health = world.enemies[last].health * HUNT_HEALTH
+    world.enemies[last].health_full = world.enemies[last].health
+    world.tell("${ENEMIES[kind].name}, tier ${world.boss_tier}. Build first, then fight.")
+}
+
+pub fn World.wave(world: World) -> u64 { (world.seconds / WAVE_SECONDS).to_u64() + 1 }
+
+/// Finds that nobody looked at yet go home while parcels last.
+fn World.mail_finds(mut world: World) {
+    world.mailed.clear()
+    for item in world.found {
+        if world.parcels == 0 || world.progress.item_count() >= LOCKER_LIMIT { continue }
+        world.parcels -= 1
+        for number in item.numbers() { world.progress.locker.push(number) }
+        world.mailed.push(item)
+    }
+    world.found.clear()
+}

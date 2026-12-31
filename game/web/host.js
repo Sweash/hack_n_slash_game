@@ -3,6 +3,8 @@ import { loadGame, STRIDE, KEYS } from './bridge.js'
 import { spriteImage } from './sprites.js'
 
 const VIEW = { width: 960, height: 540 }
+// Number from game_stat in game/wasm.blood
+const PHASE_QUIT = 14
 const STEP_MS = 1000 / 60
 const SAVE_KEY = 'overdue-progress'
 const SOUND_KEY = 'overdue-sound'
@@ -318,6 +320,7 @@ export async function start(wasmBytes) {
   listen()
   let previous = performance.now()
   let backlog = 0
+  let lastPhase = 0
   let tempo = readTempo()
   window.addEventListener('hashchange', () => {
     tempo = readTempo()
@@ -335,6 +338,10 @@ export async function start(wasmBytes) {
         game.sounds().forEach(playSound)
         backlog -= stepMs
       }
+      // Browsers only close windows that a page opened itself. Otherwise the goodbye view stays.
+      const phase = game.stat(0)
+      if (phase === PHASE_QUIT && lastPhase !== PHASE_QUIT) window.close()
+      lastPhase = phase
       paint(game.frame())
       const progress = game.progress()
       if (progress) writeStored(SAVE_KEY, progress)

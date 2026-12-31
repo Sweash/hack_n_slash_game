@@ -1,0 +1,220 @@
+/// The guide: written pages for the rules, generated pages for everything that lives in tables.
+namespace game
+
+pub struct GuideEntry { pub title: str, pub text: str }
+
+pub const GUIDE_TABS: [str; 9] = ["Basics", "Forms", "Lobby", "Field", "Values", "Tools", "Seals", "Equipment", "Rivals"]
+
+pub const GUIDE_BASICS: [GuideEntry; 8] = [
+    GuideEntry { title: "Your job", text: "The damned owe money and you collect it. Survive until 20:00, then settle The Auditor who arrives at that moment. After that the case is won, and overtime goes on for as long as you last." },
+    GuideEntry { title: "Movement", text: "Walk with WASD, the arrow keys or a held mouse button. Standing still is dangerous. After a hit you cannot be hurt again for 0.6 seconds, so a short dash through a thin line is better than being surrounded." },
+    GuideEntry { title: "Attacking", text: "All tools attack by themselves and pick their own targets. You decide where to stand, what to sign and which seals go where. You start with one tool and can hire up to four more at levels 3, 7, 12 and 18." },
+    GuideEntry { title: "Health", text: "At zero health the shift is over. Sandwiches heal 20% of your full health, regeneration works all the time, and skipping a form gives a snack. Armor lowers every hit." },
+    GuideEntry { title: "Levels", text: "Settled debtors drop experience. Blue is small, green is larger, pink is the best. Each level offers four forms and you sign one of them." },
+    GuideEntry { title: "Fees", text: "Every settled debtor pays a fee. Elites pay 8, bosses 60. Fees are booked when a shift ends, even if you lose or leave early. Spend them at the Altar in the lobby." },
+    GuideEntry { title: "Auto mode", text: "Q signs forms, presses seals and decides about equipment for you. F changes what it prefers: balanced, damage, area and status, survival or experience. E walks for you, avoids the crowd and visits altars, pylons and circles. Your own keys always win over auto walk." },
+    GuideEntry { title: "Menu", text: "Escape opens the menu. There you find your character with all values, this guide, the end of the shift and the way out of the game. Nothing moves while the menu is open." },
+]
+
+pub const GUIDE_FORMS: [GuideEntry; 7] = [
+    GuideEntry { title: "Tiers", text: "Every tool and you yourself have a tier. Signing a form of the current tier raises it by one. Which forms are offered depends on the tier, so some builds only open up late." },
+    GuideEntry { title: "The shelf", text: "Shelving puts a form aside and leaves the level open, so you still sign another one. A shelved form gains 15% interest per level. Example: a form with +20% damage that waited 6 levels gives 20% x 1.9 = +38%." },
+    GuideEntry { title: "Several of one tier", text: "A shelved form does not raise the tier when you sign it later. This way you can collect several forms of the same tier, for example three from a payday." },
+    GuideEntry { title: "Payday", text: "Every fifth tier is a payday: its forms count double. Interest and the Twice stamp multiply on top. A payday form that waited 7 levels and is signed twice gives 2 x 2.05 x 2 = 8.2 times its value." },
+    GuideEntry { title: "Stamps", text: "Shelve puts a form aside. Twice signs it with double effect. Shred removes a line for the whole shift, which makes the others more likely. Redraw deals new forms." },
+    GuideEntry { title: "Writs", text: "Bosses carry writs. They change rules for all tools and can be taken several times. Two Night Shifts give 1.25 x 1.25, which is 56% more damage." },
+    GuideEntry { title: "Damage formula", text: "Damage = (base + flat) x (1 + all increases) x more. Example: gavel 30, +6 base damage, +50% from forms and +25% more from a writ: 36 x 1.5 x 1.25 = 67.5. Increases add up, more multiplies." },
+]
+
+pub const GUIDE_LOBBY: [GuideEntry; 9] = [
+    GuideEntry { title: "Dungeons", text: "Four departments with their own rules. New ones open through long shifts and wins. Here you also set the case level: each level gives debtors 40% more health and 12% more damage, and you 40% more fees and better equipment. There is no highest level." },
+    GuideEntry { title: "Arena", text: "A closed ring in which time runs twice as fast. You sign 6 forms first. Every 30 seconds is a wave. It never ends, only you do. Good for testing a build within a few minutes." },
+    GuideEntry { title: "Boss Hunt", text: "You sign 18 forms first and then face a single boss with a small crowd. Every victory opens the next tier and sends a piece of equipment home. Higher tiers give better pieces, without limit." },
+    GuideEntry { title: "Altar", text: "Permanent upgrades for fees. There is no maximum, each step only costs 22% more than the last one." },
+    GuideEntry { title: "Pylons", text: "Choose what the pylons in the field give you. Every pylon you ever charge strengthens its kind by 3% for all future shifts." },
+    GuideEntry { title: "Rituals", text: "Voluntary difficulties. Each has a price and an advantage and raises the fees. All of them can be combined." },
+    GuideEntry { title: "Staff Room", text: "Four colleagues with their own first tool and their own strengths. They become available through levels and long shifts." },
+    GuideEntry { title: "Wardrobe", text: "Holds 28 pieces. What you wear here comes along on every shift, and merges from a shift stay on the piece. Unwanted pieces can be scrapped for fees." },
+    GuideEntry { title: "Library", text: "You are reading it." },
+]
+
+pub const GUIDE_FIELD: [GuideEntry; 8] = [
+    GuideEntry { title: "Altars", text: "Stand at the altar for 1.5 seconds. It takes 30% of your current health and gives a seal. It can never kill you, but the next hit might." },
+    GuideEntry { title: "Pylons", text: "Stay near a pylon for 6 seconds in total. Leaving does not lose the charge. The bonus lasts for the shift and can be collected any number of times." },
+    GuideEntry { title: "Ritual circles", text: "Hold the circle for 18 seconds in total. It keeps calling more debtors and soon elites as well. The reward is a good piece of equipment." },
+    GuideEntry { title: "Finding them", text: "Up to three of these places exist at a time. Colored arrows at the edge of the screen show the way: gold for altars, blue for pylons, pink for circles." },
+    GuideEntry { title: "Elites", text: "Large debtors with a golden ring. Nine times the health, and they always leave a stamp, a seal or a piece of equipment." },
+    GuideEntry { title: "Bosses", text: "A Loan Shark comes at 5, 10 and 15 minutes, The Auditor at 20. Each brings a writ, a parcel and a piece of equipment." },
+    GuideEntry { title: "The crowd", text: "About 30 debtors after one minute, 280 after ten and up to 900 from minute 20. Area and repeated attacks become more valuable the longer a shift lasts." },
+    GuideEntry { title: "Steam vents", text: "Only in the Boiler Room. An orange ring shows where steam will burst out a moment later. It hurts you, but the crowd as well." },
+]
+
+/// One text per row of `STATS`.
+pub const GUIDE_VALUES: [str; 17] = [
+    "Increase of the damage. All increases are added first and then multiplied with the base damage. +20% and +30% give x 1.5.",
+    "More attacks in the same time. +100% halves the pause between two attacks.",
+    "Size of the hit area. The reach grows with the square root: +100% area is about 41% more reach, but twice the surface.",
+    "Chance for a critical hit. Everything above 100% becomes critical damage, so the value is never wasted.",
+    "Multiplier of critical hits. It starts at 1.6. With +40% a critical hit deals 2.0 times the damage.",
+    "Chance that an attack repeats itself. 150% means one safe repeat and a 50% chance for a second one.",
+    "Is added to the base damage before all increases. Strongest for fast tools with a low base value.",
+    "More letters, coins, lightning bolts, dogs or lines. Each one does full damage.",
+    "Chance to set debtors on fire. Burning deals damage over time and goes on while you walk away.",
+    "Your health. New maximum health is also filled up at once.",
+    "Is subtracted from every hit, but at least 20% always gets through. Counterclaim turns every point into 3 base damage.",
+    "Health per second, all the time.",
+    "Walking speed. The limit is 120% above normal.",
+    "Distance from which experience and prizes come to you.",
+    "More experience from everything you collect, which means more forms.",
+    "",
+    "Chance to slow a debtor to 40% speed. Slowed debtors take 20% more damage. Bosses are slowed only a little.",
+]
+
+pub const GUIDE_GEAR: [GuideEntry; 6] = [
+    GuideEntry { title: "Finds", text: "Elites, bosses and ritual circles leave equipment. There are five slots: hat, coat, gloves, trousers and shoes. Values grow with the time on duty and with the case level." },
+    GuideEntry { title: "Rarity", text: "Plain pieces have 2 values, certified ones 3, notarized ones 4. Cursed pieces have values 2.2 times as strong and cost health." },
+    GuideEntry { title: "Merging", text: "Instead of wearing a find you can merge it into the piece you wear. All its good values grow by 8% times the rank of the find, up to 32% for a cursed one. There is no limit." },
+    GuideEntry { title: "Parcels", text: "You start with one parcel and every boss brings another. A parcel sends a find to your wardrobe, where it stays forever." },
+    GuideEntry { title: "Leaving", text: "Leave a find behind and get 3 fees for the paperwork." },
+    GuideEntry { title: "Losing", text: "If you lose, pieces found during the shift are gone, except for those you mailed home. Pieces from the wardrobe always come back and keep their merges." },
+]
+
+pub const TOOL_TEXTS: [str; 10] = [
+    "Swings in the direction of the nearest debtor and pushes back. Strong and close. Its repeats are quick follow up blows.",
+    "Flies straight and passes through several debtors. More amount sends more letters at once.",
+    "Coins circle around you and hit everything they touch. More amount fills the ring, more area widens it.",
+    "Lightning strikes random debtors anywhere on the screen, with a small blast around each.",
+    "Burning files stay on the floor and hurt everything inside. The safest way to set crowds on fire.",
+    "A wave around you that pushes the whole crowd away. Slow, but it reaches everybody nearby.",
+    "Strikes everything along a line and has the best slow chance of all tools. More amount adds lines in other directions.",
+    "Dogs look for prey themselves and return to you. They use their own positions, so they also protect your back.",
+    "Flies out, turns around and comes back, hitting on both ways. Large area makes it a wall.",
+    "Regular spikes around you, and another set for every hit you take. The only tool whose damage grows with armor.",
+]
+
+pub const RIVAL_TEXTS: [str; 7] = [
+    "Slow, plenty of them, and always broke.",
+    "Fast and fragile. Overtakes the others and comes from the side.",
+    "Slow and hard to break. Gives a lot of experience.",
+    "Keeps its distance and throws paper. Walk sideways.",
+    "Fast and tough. The main part of late crowds.",
+    "Throws a fan of paper. Brings a writ, a parcel and equipment.",
+    "Throws paper in all directions. Whoever settles it wins the case.",
+]
+
+pub fn guide_count(tab: u64) -> u64 {
+    match tab {
+        0 => GUIDE_BASICS.len()
+        1 => GUIDE_FORMS.len()
+        2 => GUIDE_LOBBY.len()
+        3 => GUIDE_FIELD.len()
+        4 => STATS.len() - 1
+        5 => TOOL_COUNT
+        6 => SEALS.len() + 1
+        7 => GUIDE_GEAR.len() + SETS.len()
+        _ => RIVAL_TEXTS.len()
+    }
+}
+
+/// The empty row of `STATS` is left out.
+fn value_row(index: u64) -> u64 { if index >= STAT_NONE { index + 1 } else { index } }
+
+pub fn guide_title(tab: u64, index: u64) -> str {
+    match tab {
+        0 => GUIDE_BASICS[index].title.clone()
+        1 => GUIDE_FORMS[index].title.clone()
+        2 => GUIDE_LOBBY[index].title.clone()
+        3 => GUIDE_FIELD[index].title.clone()
+        4 => STATS[value_row(index)].name.clone()
+        5 => TOOLS[index].name.clone()
+        6 => if index == 0 { "Clauses" } else { SEALS[index - 1].name.clone() }
+        7 => if index < GUIDE_GEAR.len() { GUIDE_GEAR[index].title.clone() } else { "Set: ${SETS[index - GUIDE_GEAR.len()].name}" }
+        _ => ENEMIES[index].name.clone()
+    }
+}
+
+/// Paragraphs of a page.
+pub fn World.guide_text(world: World, tab: u64, index: u64) -> Vec<str> {
+    match tab {
+        0 => [GUIDE_BASICS[index].text.clone()]
+        1 => [GUIDE_FORMS[index].text.clone()]
+        2 => [GUIDE_LOBBY[index].text.clone()]
+        3 => [GUIDE_FIELD[index].text.clone()]
+        4 => [GUIDE_VALUES[value_row(index)].clone()]
+        5 => {
+            let tool = TOOLS[index]
+            let damage = one_digit(tool.damage)
+            [TOOL_TEXTS[index].clone(), "Base damage $damage, one attack every ${one_digit(tool.cooldown)} seconds, ${one_digit(tool.crit * 100.0)}% crit chance."]
+        }
+        6 => {
+            if index > 0 {
+                let seal = SEALS[index - 1]
+                return ["Per level: ${effect_text(seal.stat, seal.value)}, only for the tool it is pressed into.", "Pressing the same seal into the same socket again raises its level. There is no limit."]
+            }
+            let lines: Vec<str> = ["Each tool has three sockets. Certain orders form a clause: 30% more damage and a rule of its own. Found clauses are written down here."]
+            for clause in 0..CLAUSES.len() {
+                let kind = CLAUSES[clause]
+                let first = SEALS[kind.seals[0]].name
+                if world.progress.clauses.contains(clause) { lines.push("${kind.name}: $first, ${SEALS[kind.seals[1]].name}, ${SEALS[kind.seals[2]].name}: ${kind.about}") }
+                else { lines.push("Unknown: starts with $first") }
+            }
+            lines
+        }
+        7 => {
+            if index < GUIDE_GEAR.len() { return [GUIDE_GEAR[index].text.clone()] }
+            let office = SETS[index - GUIDE_GEAR.len()]
+            ["2 pieces: ${effect_text(office.two_stat, office.two_value)}", "4 pieces: ${effect_text(office.four_stat, office.four_value)}", "The second bonus is added to the first."]
+        }
+        _ => {
+            let kind = ENEMIES[index]
+            let health = one_digit(kind.health)
+            let speed = one_digit(kind.speed / HERO_SPEED * 100.0)
+            [RIVAL_TEXTS[index].clone(), "Health $health, contact damage ${one_digit(kind.damage)}, speed $speed% of yours, experience ${one_digit(kind.xp)}.", "Health and damage grow with every minute."]
+        }
+    }
+}
+
+fn World.open_guide(mut world: World) {
+    world.page_from = if world.phase == .Lobby { .Lobby } else { world.phase }
+    world.phase = .Guide
+    world.guide_tab = 0
+    world.guide_entry = 0
+}
+
+fn World.step_guide(mut world: World, input: Input, pressed: u32) {
+    let click = pressed & KEY_POINTER != 0
+    if pressed & KEY_PAUSE != 0 || click && BACK_AREA.holds(input.pointer_x, input.pointer_y) {
+        world.phase = world.page_from
+        world.selected = 0
+        return
+    }
+    let tabs = GUIDE_TABS.len()
+    let tab = world.guide_tab
+    if pressed & KEY_RIGHT != 0 { tab = (tab + 1) % tabs }
+    if pressed & KEY_LEFT != 0 { tab = (tab + tabs - 1) % tabs }
+    for index in 0..tabs { if click && guide_tab_area(index).holds(input.pointer_x, input.pointer_y) { tab = index } }
+    if tab != world.guide_tab {
+        world.guide_tab = tab
+        world.guide_entry = 0
+    }
+    let count = guide_count(tab)
+    if pressed & KEY_DOWN != 0 { world.guide_entry = (world.guide_entry + 1) % count }
+    if pressed & KEY_UP != 0 { world.guide_entry = (world.guide_entry + count - 1) % count }
+    for index in 0..count { if click && guide_entry_area(index).holds(input.pointer_x, input.pointer_y) { world.guide_entry = index } }
+}
+
+/// Splits a text into lines of at most `room` letters. The font has one width for all letters.
+pub fn wrap(text: str, room: u64) -> Vec<str> {
+    let lines: Vec<str> = []
+    let line = ""
+    for word in text.split(" ") {
+        if line.len() > 0 && line.len() + 1 + word.len() > room {
+            lines.push(line.clone())
+            line = ""
+        }
+        if line.len() > 0 { line.push(" ") }
+        line.push(word)
+    }
+    if line.len() > 0 { lines.push(line) }
+    lines
+}

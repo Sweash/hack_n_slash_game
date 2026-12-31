@@ -30,18 +30,9 @@ pub fn writ_area(index: u64) -> Area {
     Area { x: VIEW_WIDTH * 0.5 + (index.to_f32() - 1.0) * 250.0, y: 270.0, width: 230.0, height: 180.0 }
 }
 
-pub fn office_area(index: u64) -> Area {
-    let column = (index % 3).to_f32()
-    let row = (index / 3).to_f32()
-    Area { x: 220.0 + column * 260.0, y: 322.0 + row * 66.0, width: 248.0, height: 56.0 }
-}
-
-pub const START_AREA: Area = Area { x: 480.0, y: 232.0, width: 260.0, height: 46.0 }
-pub const PAWN_AREA: Area = Area { x: 330.0, y: 456.0, width: 468.0, height: 34.0 }
-pub const HERO_AREA: Area = Area { x: 236.0, y: 222.0, width: 200.0, height: 92.0 }
-pub const HARDER_AREA: Area = Area { x: 806.0, y: 232.0, width: 34.0, height: 30.0 }
-pub const EASIER_AREA: Area = Area { x: 634.0, y: 232.0, width: 34.0, height: 30.0 }
-pub const WARDROBE_AREA: Area = Area { x: 714.0, y: 456.0, width: 280.0, height: 34.0 }
+pub const START_AREA: Area = Area { x: 480.0, y: 456.0, width: 300.0, height: 44.0 }
+pub const HARDER_AREA: Area = Area { x: 850.0, y: 316.0, width: 38.0, height: 34.0 }
+pub const EASIER_AREA: Area = Area { x: 390.0, y: 316.0, width: 38.0, height: 34.0 }
 
 /// Wear, Merge, Mail and Leave.
 pub fn gear_area(index: u64) -> Area {
@@ -65,3 +56,18 @@ pub fn socket_area(row: u64, place: u64) -> Area {
     Area { x: 262.0 + place.to_f32() * 122.0, y: 200.0 + row.to_f32() * 54.0, width: 114.0, height: 46.0 }
 }
 pub const SEAL_SKIP_AREA: Area = Area { x: 280.0, y: 500.0, width: 300.0, height: 32.0 }
+
+pub fn menu_area(index: u64) -> Area {
+    Area { x: 480.0, y: 240.0 + index.to_f32() * 50.0, width: 320.0, height: 42.0 }
+}
+
+/// Cards inside a building, three per row.
+pub fn card_area(index: u64) -> Area {
+    let column = (index % 3).to_f32()
+    let row = (index / 3).to_f32()
+    Area { x: 196.0 + column * 284.0, y: 184.0 + row * 126.0, width: 272.0, height: 114.0 }
+}
+
+pub fn page_area(index: u64) -> Area { Area { x: 370.0 + index.to_f32() * 220.0, y: 36.0, width: 210.0, height: 32.0 } }
+pub fn guide_tab_area(index: u64) -> Area { Area { x: 92.0 + index.to_f32() * 97.0, y: 76.0, width: 93.0, height: 30.0 } }
+pub fn guide_entry_area(index: u64) -> Area { Area { x: 160.0, y: 116.0 + index.to_f32() * 23.0, width: 230.0, height: 22.0 } }

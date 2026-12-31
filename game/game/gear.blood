@@ -257,7 +257,7 @@ fn World.step_wardrobe(mut world: World, input: Input, pressed: u32) {
     let click = pressed & KEY_POINTER != 0
     let count = world.progress.item_count()
     if pressed & (KEY_PAUSE | KEY_WARDROBE) != 0 || click && BACK_AREA.holds(input.pointer_x, input.pointer_y) {
-        world.phase = .Title
+        world.phase = .Lobby
         return
     }
     if count == 0 { return }

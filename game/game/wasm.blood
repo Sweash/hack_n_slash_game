@@ -71,13 +71,15 @@ namespace game.wasm
 @export("game_stat") pub fn game_stat(handle: u64, index: u32) -> f32 {
     std.hot.with_box<game.World, f32>(handle) { world =>
         match index {
-            0 => match world.phase { .Title => 0.0, .Playing => 1.0, .Forms => 2.0, .Writs => 3.0, .Paused => 4.0, .Over => 5.0, .Won => 6.0, .Gear => 7.0, .Seals => 8.0, .Wardrobe => 9.0 }
+            0 => match world.phase { .Title => 0.0, .Playing => 1.0, .Forms => 2.0, .Writs => 3.0, .Paused => 4.0, .Over => 5.0, .Won => 6.0, .Gear => 7.0, .Seals => 8.0, .Wardrobe => 9.0, .Lobby => 10.0, .Building => 11.0, .Character => 12.0, .Guide => 13.0, .Quit => 14.0 }
             1 => world.seconds
             2 => world.level.to_f32()
             3 => world.enemies.len().to_f32()
             4 => world.most_enemies.to_f32()
             5 => world.kills.to_f32()
             6 => world.health / world.health_full
+            7 => world.wave().to_f32()
+            8 => world.sites_done.to_f32()
             _ => 0.0
         }
     }

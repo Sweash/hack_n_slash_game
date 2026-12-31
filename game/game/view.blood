@@ -38,14 +38,18 @@ pub fn effect_text(stat: u64, value: f32) -> str {
 pub fn World.draw(mut world: World) {
     world.drawing.clear()
     world.draw_ground()
-    if world.phase == .Title {
-        world.draw_title()
-        return
+    let outside = match world.phase {
+        .Title => { world.draw_title(); true }
+        .Quit => { world.draw_goodbye(); true }
+        .Lobby => { world.draw_lobby(); true }
+        .Building => { world.draw_building(); true }
+        .Wardrobe => { world.draw_wardrobe(); true }
+        .Guide => { world.draw_guide(); true }
+        .Character => { world.draw_character(); true }
+        .Paused => { world.draw_menu(); true }
+        _ => false
     }
-    if world.phase == .Wardrobe {
-        world.draw_wardrobe()
-        return
-    }
+    if outside { return }
     world.draw_field()
     if world.phase == .Playing { world.draw_bars() }
     match world.phase {
@@ -53,10 +57,16 @@ pub fn World.draw(mut world: World) {
         .Writs => world.draw_writs()
         .Gear => world.draw_gear()
         .Seals => world.draw_seals()
-        .Paused => world.draw_sheet()
-        .Over => world.draw_result("CASE CLOSED", "The crowd won this round.", "Enter: back to the office")
-        .Won => world.draw_result("DEBT SETTLED", "The Auditor signed everything.", "Enter: overtime without end     Esc: back to the office")
-        .Playing | .Title | .Wardrobe => {}
+        .Over => {
+            let title = if world.health > 0.0 { "SHIFT ENDED" } else { "CASE CLOSED" }
+            let line = if world.health > 0.0 { "You left early. The fees are booked." } else { "The crowd won this round." }
+            if world.mode == MODE_ARENA { line = "Wave ${world.wave()}, best so far ${world.progress.wave_best}" }
+            if world.mode == MODE_BOSS && world.health <= 0.0 { line = "The boss keeps the money. Tier ${world.boss_tier}" }
+            world.draw_result(title, line, "Enter: back to the lobby")
+        }
+        .Won => if world.mode == MODE_BOSS { world.draw_result("DEBT SETTLED", "Tier ${world.boss_tier} settled. Tier ${world.boss_tier + 1} is open.", "Enter: back to the lobby") }
+            else { world.draw_result("DEBT SETTLED", "The Auditor signed everything.", "Enter: overtime without end     Esc: back to the lobby") }
+        _ => {}
     }
     if world.notice_left > 0.0 && world.phase == .Playing {
         let alpha = std.f32.min(world.notice_left, 1.0)
@@ -68,6 +78,7 @@ pub fn World.draw(mut world: World) {
 /// Floor slabs and old paper. The same place always looks the same.
 fn World.draw_ground(mut world: World) {
     let size: f32 = 96.0
+    let floor = PLACES[world.place()].floor
     let first_column = std.f32.floor((world.hero_x - 528.0) / size).to_i64()
     let first_row = std.f32.floor((world.hero_y - 318.0) / size).to_i64()
     for row_step in 0..8 {
@@ -77,7 +88,7 @@ fn World.draw_ground(mut world: World) {
             let mixed = std.rand.splitmix_mix((column * 7919 + row * 104729 + 1000000007).to_u64())
             let x = column.to_f32() * size + size * 0.5 - world.hero_x + 480.0
             let y = row.to_f32() * size + size * 0.5 - world.hero_y + 270.0
-            let color: u32 = if mixed % 3 == 0 { 0x2b2136 } else if mixed % 3 == 1 { 0x2e243a } else { 0x281f33 }
+            let color: u32 = floor[mixed % 3]
             world.drawing.rect(x, y, 93.0, 93.0, 0.0, color, 1.0)
             let spot = (mixed / 16) % 12
             let shift_x = ((mixed / 256) % 60).to_f32() - 30.0
@@ -97,6 +108,7 @@ fn World.draw_ground(mut world: World) {
 fn World.draw_field(mut world: World) {
     let shift_x = 480.0 - world.hero_x
     let shift_y = 270.0 - world.hero_y
+    world.draw_sites(shift_x, shift_y)
     for fire in world.fires {
         let alpha = std.f32.min(fire.left, 1.0)
         let flicker = 1.0 + 0.06 * std.f32.sin(world.seconds * 14.0 + fire.x)
@@ -234,16 +246,17 @@ fn World.draw_bars(mut world: World) {
     let level = world.level
     world.drawing.text("Level $level", 14.0, 28.0, 17.0, ALIGN_LEFT, LIGHT, 1.0)
     let health = short_number(std.f32.ceil(world.health))
-    let health_full = short_number(world.health_full)
+    let health_full = short_number(std.f32.ceil(world.health_full))
     world.drawing.text("Health $health / $health_full", 14.0, 49.0, 14.0, ALIGN_LEFT, LIGHT, 1.0)
     world.drawing.text(clock(world.seconds), 480.0, 32.0, 26.0, ALIGN_CENTER, LIGHT, 1.0)
     let crowd = world.enemies.len()
     let kills = short_number(world.kills.to_f32())
-    world.drawing.text(if world.case_level > 0 { "case ${world.case_level}, $crowd here, $kills settled" } else { "$crowd here, $kills settled" }, 480.0, 54.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
+    world.drawing.text(if world.mode == MODE_ARENA { "wave ${world.wave()}, $crowd here, $kills settled" } else if world.mode == MODE_BOSS { "tier ${world.boss_tier}, $crowd here" } else if world.case_level > 0 { "case ${world.case_level}, $crowd here, $kills settled" } else { "$crowd here, $kills settled" }, 480.0, 54.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
     world.draw_stamps(946.0, 28.0)
+    world.draw_arrows()
     let sign = if world.auto_sign { "on" } else { "off" }
     let walk = if world.auto_walk { "on" } else { "off" }
-    world.drawing.text_within("Q auto sign $sign   F prefers ${FOCUSES[world.progress.focus].name}   E auto walk $walk   Esc details", 14.0, 526.0, 12.0, ALIGN_LEFT, 420.0, MUTED, 1.0)
+    world.drawing.text_within("Q auto sign $sign   F prefers ${FOCUSES[world.progress.focus].name}   E auto walk $walk   Esc menu", 14.0, 526.0, 12.0, ALIGN_LEFT, 420.0, MUTED, 1.0)
     for index in 0..world.tools.len() {
         let tool = world.tools[index]
         let y = 74.0 + index.to_f32() * 17.0
@@ -273,7 +286,7 @@ fn World.draw_forms(mut world: World) {
     let headline = if hiring { "REQUEST NEW EQUIPMENT" } else { "PLEASE SIGN ONE FORM" }
     let level = world.level + 1 - world.levels_open
     world.drawing.text("$headline  (level $level)", 480.0, 46.0, 24.0, ALIGN_CENTER, LIGHT, 1.0)
-    world.draw_stamps(480.0 + 200.0, 78.0)
+    world.draw_stamps(480.0 + 178.0, 78.0)
     let count = world.offers.len()
     if count == 0 { world.drawing.text("No fresh forms left. Sign one from the shelf or skip.", 480.0, 196.0, 18.0, ALIGN_CENTER, MUTED, 1.0) }
     for index in 0..count {
@@ -379,7 +392,6 @@ fn World.draw_writs(mut world: World) {
 /// Pause: every value that the calculation uses.
 fn World.draw_sheet(mut world: World) {
     world.drawing.rect(480.0, 270.0, 960.0, 540.0, 0.0, 0x120c1a, 0.88)
-    world.drawing.text("CASE FILE", 480.0, 40.0, 26.0, ALIGN_CENTER, LIGHT, 1.0)
     let columns: [f32; 9] = [40.0, 320.0, 420.0, 495.0, 570.0, 640.0, 720.0, 800.0, 930.0]
     let heads: [str; 9] = ["Tool", "Damage", "Per second", "Area", "Crit", "Crit x", "Repeat", "Amount", "Dealt so far"]
     for index in 0..9 {
@@ -413,12 +425,11 @@ fn World.draw_sheet(mut world: World) {
         let amount = world.writs[writ]
         if amount == 0 { continue }
         let kind = WRITS[writ]
-        world.drawing.text("${kind.name} x$amount: ${kind.about}, ${kind.detail}", 40.0, 394.0 + owned.to_f32() * 17.0, 13.0, ALIGN_LEFT, GOLD, 1.0)
+        world.drawing.text_within("${kind.name} x$amount: ${kind.about}, ${kind.detail}", 40.0 + (owned / 4).to_f32() * 450.0, 392.0 + (owned % 4).to_f32() * 19.0, 13.0, ALIGN_LEFT, 435.0, GOLD, 1.0)
         owned += 1
     }
     if owned == 0 { world.drawing.text("No writs yet. Bosses carry them at 5, 10 and 15 minutes.", 40.0, 394.0, 13.0, ALIGN_LEFT, MUTED, 1.0) }
-    world.drawing.text("Damage = (base + flat) x (1 + increases) x more. Critical chance above 100% becomes critical damage.", 40.0, 484.0, 13.0, ALIGN_LEFT, MUTED, 1.0)
-    world.drawing.text("Esc or Enter: continue     X: end the run     M: mute", 480.0, 512.0, 15.0, ALIGN_CENTER, LIGHT, 1.0)
+    world.drawing.text("Damage = (base + flat) x (1 + increases) x more. Critical chance above 100% becomes critical damage.", 40.0, 482.0, 13.0, ALIGN_LEFT, MUTED, 1.0)
 }
 
 fn World.draw_result(mut world: World, title: str, line: str, hint: str) {
@@ -433,71 +444,15 @@ fn World.draw_result(mut world: World, title: str, line: str, hint: str) {
         let dealt = short_number(world.dealt[tool])
         world.drawing.text("${TOOLS[tool].name}: $dealt damage", 480.0, 304.0 + index.to_f32() * 23.0, 15.0, ALIGN_CENTER, TOOLS[tool].color, 1.0)
     }
-    world.drawing.text("Fees in the office: ${short_number(world.progress.fees.to_f32())}", 480.0, 440.0, 17.0, ALIGN_CENTER, GOLD, 1.0)
-    world.drawing.text(hint, 480.0, 490.0, 17.0, ALIGN_CENTER, LIGHT, 1.0)
-}
-
-fn World.draw_title(mut world: World) {
-    world.drawing.rect(480.0, 270.0, 960.0, 540.0, 0.0, 0x120c1a, 0.45)
-    world.drawing.rect(480.0, 92.0, 520.0, 96.0, -0.03, STAMP_RED, 1.0)
-    world.drawing.rect(480.0, 92.0, 504.0, 80.0, -0.03, 0x120c1a, 0.35)
-    world.drawing.text("OVERDUE", 480.0, 95.0, 72.0, ALIGN_CENTER, PAPER, 1.0)
-    world.drawing.text("The damned are behind on their payments. You are the bailiff.", 480.0, 168.0, 17.0, ALIGN_CENTER, LIGHT, 1.0)
-    world.draw_choices()
-    world.drawing.rect(START_AREA.x, START_AREA.y, START_AREA.width, START_AREA.height, 0.0, STAMP_RED, 1.0)
-    world.drawing.text("Start shift  Enter", START_AREA.x, START_AREA.y + 1.0, 22.0, ALIGN_CENTER, LIGHT, 1.0)
-    let fees = short_number(world.progress.fees.to_f32())
-    world.drawing.text("OFFICE   fees $fees   upgrades have no maximum", 480.0, 278.0, 14.0, ALIGN_CENTER, GOLD, 1.0)
-    for index in 0..OFFICE.len() {
-        let area = office_area(index)
-        let price = world.progress.office_price(index)
-        let open = world.progress.fees >= price
-        world.drawing.rect(area.x, area.y, area.width, area.height, 0.0, if open { PAPER } else { 0x4a3f52 }, 1.0)
-        let color: u32 = if open { INK } else { 0xcbbfd0 }
-        let level = world.progress.office_level(index)
-        world.drawing.text_within("${index + 1}  ${OFFICE[index].name} $level", area.x - 114.0, area.y - 11.0, 15.0, ALIGN_LEFT, 226.0, color, 1.0)
-        world.drawing.text_within("${OFFICE[index].about}   costs ${short_number(price.to_f32())}", area.x - 114.0, area.y + 12.0, 13.0, ALIGN_LEFT, 226.0, color, 1.0)
-    }
-    world.drawing.rect(PAWN_AREA.x, PAWN_AREA.y, PAWN_AREA.width, PAWN_AREA.height, 0.0, if world.progress.pawned { STAMP_RED } else { 0x3a2f45 }, 1.0)
-    let pawn = if world.progress.pawned { "Uniform pawned: half health, 35% more damage  C" } else { "C  Pawn the uniform: half health, 35% more damage" }
-    world.drawing.text_within(pawn, PAWN_AREA.x, PAWN_AREA.y + 1.0, 15.0, ALIGN_CENTER, 450.0, LIGHT, 1.0)
-    world.draw_button(WARDROBE_AREA, "G  Wardrobe (${world.progress.item_count()} pieces)", true)
-    let best = clock(world.progress.best_seconds.to_f32())
-    world.drawing.text("Best $best, level ${world.progress.best_level}, ${world.progress.wins} wins in ${world.progress.runs} runs", 480.0, 490.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
-    world.drawing.text("Walk: WASD, arrows or held mouse    Q auto sign    F its taste    E auto walk    M mute", 400.0, 516.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
+    world.drawing.text("${world.booked} fees booked, ${short_number(world.progress.fees.to_f32())} in total", 480.0, 440.0, 17.0, ALIGN_CENTER, GOLD, 1.0)
+    for index in 0..std.num.min(world.mailed.len(), 1) { world.drawing.text("Sent home: ${world.mailed[index].name()}", 480.0, 464.0, 15.0, ALIGN_CENTER, RARITY_COLORS[world.mailed[index].rarity], 1.0) }
+    world.drawing.text(hint, 480.0, 494.0, 17.0, ALIGN_CENTER, LIGHT, 1.0)
 }
 
 /// Button in the usual color, gray if it does nothing right now.
 fn World.draw_button(mut world: World, area: Area, label: str, open: bool) {
     world.drawing.rect(area.x, area.y, area.width, area.height, 0.0, if open { STAMP_RED } else { 0x4a3f52 }, 1.0)
     world.drawing.text_within(label, area.x, area.y + 1.0, 15.0, ALIGN_CENTER, area.width - 14.0, LIGHT, 1.0)
-}
-
-/// Title: hero on the left, case level on the right.
-fn World.draw_choices(mut world: World) {
-    let hero = world.progress.hero
-    let kind = HEROES[hero]
-    let open = world.progress.hero_open(hero)
-    world.drawing.rect(HERO_AREA.x, HERO_AREA.y, HERO_AREA.width, HERO_AREA.height, 0.0, PANEL, 0.85)
-    world.drawing.sprite(hero_sprite(hero, world.progress.pawned), 168.0, 218.0, 66.0, 0.0, if open { 1.0 } else { 0.35 })
-    world.drawing.text_within(kind.name, 204.0, 190.0, 16.0, ALIGN_LEFT, 126.0, LIGHT, 1.0)
-    let text = kind.about.clone()
-    if kind.need_level > 0 && !open { text = "Locked: reach level ${kind.need_level}" }
-    if kind.need_minutes > 0 && !open { text = "Locked: survive ${kind.need_minutes} minutes" }
-    let tool = TOOLS[kind.tool].name
-    world.drawing.text_within("Starts with $tool", 204.0, 211.0, 12.0, ALIGN_LEFT, 126.0, TOOLS[kind.tool].color, 1.0)
-    world.drawing.text("Click, left or right", 204.0, 231.0, 12.0, ALIGN_LEFT, MUTED, 1.0)
-    world.drawing.text_within(text, 236.0, 257.0, 12.0, ALIGN_CENTER, 190.0, if open { GOLD } else { 0xff8f98 }, 1.0)
-    let level = world.progress.case_level
-    let best = world.progress.case_best
-    world.drawing.rect(720.0, 222.0, 212.0, 92.0, 0.0, PANEL, 0.85)
-    world.drawing.text("Case $level of $best", 720.0, 194.0, 16.0, ALIGN_CENTER, LIGHT, 1.0)
-    world.draw_button(EASIER_AREA, "-", level > 0)
-    world.draw_button(HARDER_AREA, "+", level < best)
-    let health = short_number(std.f32.pow(1.4, level.to_f32()) * 100.0)
-    world.drawing.text("Debtors $health%", 720.0, 224.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
-    world.drawing.text("Fees ${100 + 40 * level}%", 720.0, 241.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
-    world.drawing.text(if level < best { "Up for a harder case" } else { "Win to open the next case" }, 720.0, 260.0, 11.0, ALIGN_CENTER, GOLD, 1.0)
 }
 
 /// Pause: sockets of every tool on the left, worn equipment on the right.
@@ -670,5 +625,5 @@ fn World.draw_wardrobe(mut world: World) {
         shown += 1
     }
     world.drawing.text("Worn pieces come along on every shift and keep the merges of the run.", 330.0, 466.0, 14.0, ALIGN_CENTER, MUTED, 1.0)
-    world.draw_button(BACK_AREA, "Back to the office  Esc", true)
+    world.draw_button(BACK_AREA, "Back to the lobby  Esc", true)
 }

@@ -80,8 +80,8 @@ pub fn World.add_enemy(mut world: World, kind: u64, elite: bool) {
     let (x, y) = world.edge_place()
     let minutes = world.minutes()
     let factor: f32 = if elite { 9.0 } else { 1.0 }
-    let health = ENEMIES[kind].health * toughness(minutes) * factor * std.f32.pow(1.4, world.case_level.to_f32())
-    let damage = ENEMIES[kind].damage * menace(minutes) * std.f32.pow(1.12, world.case_level.to_f32()) * (if elite { 1.4 } else { 1.0 })
+    let health = ENEMIES[kind].health * toughness(minutes) * factor * std.f32.pow(1.4, world.case_level.to_f32()) * world.health_factor
+    let damage = ENEMIES[kind].damage * menace(minutes) * std.f32.pow(1.12, world.case_level.to_f32()) * world.damage_factor * (if elite { 1.4 } else { 1.0 })
     world.serial += 1
     let wait = world.rng.range_f32(1.0, 4.0)
     world.enemies.push(Enemy { serial: world.serial, kind, x, y, health, health_full: health, damage, elite, wait })
@@ -108,7 +108,7 @@ fn World.boss_alive(world: World) -> bool {
 pub fn World.fill_crowd(mut world: World) {
     let minutes = world.minutes()
     let due = (minutes / 5.0).to_u64()
-    if due > world.bosses {
+    if due > world.bosses && world.mode != MODE_BOSS {
         world.bosses = due
         let kind = if due % 4 == 0 { KIND_AUDITOR } else { KIND_BOSS }
         world.add_enemy(kind, false)
@@ -117,15 +117,15 @@ pub fn World.fill_crowd(mut world: World) {
     }
     world.elite_left -= STEP_SECONDS
     if world.elite_left <= 0.0 {
-        world.elite_left = std.f32.max(40.0 - minutes, 18.0)
+        world.elite_left = std.f32.max(40.0 - minutes, 18.0) * world.elite_factor / (if world.mode == MODE_ARENA { 2.0 } else { 1.0 })
         let kind = world.pick_kind()
         world.add_enemy(kind, true)
     }
     world.spawn_left -= STEP_SECONDS
     if world.spawn_left > 0.0 { return }
     world.spawn_left = 0.25
-    let target = crowd_target(minutes).to_u64()
-    let batch = (2.0 + minutes * 1.6).to_u64()
+    let target = std.f32.min(crowd_target(minutes) * world.crowd_factor, CROWD_LIMIT * 1.25).to_u64()
+    let batch = ((2.0 + minutes * 1.6) * world.crowd_factor + 0.99).to_u64()
     for _ in 0..batch {
         if world.enemies.len() >= target { return }
         let kind = world.pick_kind()
@@ -151,7 +151,7 @@ pub fn World.move_crowd(mut world: World) {
         }
         let distance = std.f32.max(std.f32.hypot(away_x, away_y), 0.001)
         let radius = enemy.radius()
-        let speed = ENEMIES[kind].speed
+        let speed = ENEMIES[kind].speed * world.speed_factor
         if kind == KIND_CLERK && distance < 230.0 { speed = 0.0 }
         if enemy.slow_left > 0.0 { speed = speed * (if kind >= KIND_BOSS { 0.8 } else { 0.4 }) }
         if distance < radius + HERO_RADIUS {
@@ -249,19 +249,20 @@ pub fn World.bury_dead(mut world: World) {
         world.kills += 1
         let kind = ENEMIES[enemy.kind]
         world.fees += if enemy.kind >= KIND_BOSS { 60.0 } else if enemy.elite { 8.0 } else { 0.08 }
-        let value = kind.xp * (1.0 + world.minutes() * 0.05) * (if enemy.elite { 8.0 } else { 1.0 })
+        let value = kind.xp * (1.0 + world.minutes() * 0.05) * world.xp_factor * (if enemy.elite { 8.0 } else { 1.0 })
         world.leave_drop(Drop { x: enemy.x, y: enemy.y, value })
         if enemy.elite { world.leave_prize(enemy.x + 12.0, enemy.y) }
-        if world.rng.unit_f32() < SNACK_CHANCE { world.drops.push(Drop { x: enemy.x, y: enemy.y - 10.0, value: 0.0, snack: true }) }
+        if world.rng.unit_f32() < SNACK_CHANCE && !world.dark { world.drops.push(Drop { x: enemy.x, y: enemy.y - 10.0, value: 0.0, snack: true }) }
         if world.marks.len() < 160 {
             world.marks.push(Mark { kind: MARK_DEATH, x: enemy.x, y: enemy.y, size: enemy.radius(), angle: 0.0, left: 0.25, life: 0.25 })
         }
         if enemy.kind >= KIND_BOSS {
             world.writs_open += 1
             world.parcels += 1
-            let item = world.roll_item(1)
+            let lift = if world.mode == MODE_BOSS { 1 + world.boss_tier / 2 } else { 1 }
+            let item = world.roll_item(lift)
             world.found.push(item)
-            if enemy.kind == KIND_AUDITOR && !world.endless { won = true }
+            if (enemy.kind == KIND_AUDITOR || world.mode == MODE_BOSS) && !world.endless { won = true }
         }
     }
     if won { world.finish(true) }
@@ -270,7 +271,9 @@ pub fn World.bury_dead(mut world: World) {
 /// Elites leave a stamp, a seal or a piece of equipment.
 fn World.leave_prize(mut world: World, x: f32, y: f32) {
     let roll = world.rng.below(100)
-    let prize: u64 = if roll < 38 { 1 } else if roll < 76 { 2 } else { 3 }
+    let favorite = PLACES[world.place()].prize
+    let usual: u64 = if roll < 38 { 1 } else if roll < 76 { 2 } else { 3 }
+    let prize = if favorite > 0 && world.rng.below(3) == 0 { favorite } else { usual }
     world.drops.push(Drop { x, y, value: 0.0, stamp: prize == 1, prize })
 }
 
@@ -293,7 +296,14 @@ pub fn World.collect_drops(mut world: World) {
     let snacks: f32 = 0.0
     let seals: u64 = 0
     let items: u64 = 0
+    let arena = world.mode == MODE_ARENA
     for drop in mut world.drops {
+        // Nothing stays out of reach behind the wall of the arena.
+        let away = std.f32.hypot(drop.x, drop.y)
+        if arena && away > ARENA_RADIUS {
+            drop.x = drop.x * ARENA_RADIUS / away
+            drop.y = drop.y * ARENA_RADIUS / away
+        }
         let away_x = hero_x - drop.x
         let away_y = hero_y - drop.y
         let distance = std.f32.hypot(away_x, away_y)
@@ -348,6 +358,7 @@ pub fn World.plan_walk(mut world: World) {
     world.walk_left -= STEP_SECONDS
     if world.walk_left > 0.0 { return }
     world.walk_left = 0.1
+    let goal = world.wanted_site()
     let best_score: f32 = -1000000.0
     let best_x: f32 = 0.0
     let best_y: f32 = 0.0
@@ -378,6 +389,18 @@ pub fn World.plan_walk(mut world: World) {
             if distance > 420.0 || distance < 1.0 { continue }
             let toward = (away_x * turn_x + away_y * turn_y) / distance
             score += toward * (if drop.prize > 0 || drop.snack { 60.0 } else { 9.0 }) / (distance + 60.0)
+        }
+        if goal < world.sites.len() {
+            let away_x = world.sites[goal].x - world.hero_x
+            let away_y = world.sites[goal].y - world.hero_y
+            let distance = std.f32.max(std.f32.hypot(away_x, away_y), 1.0)
+            let pull = std.f32.min(distance / SITES[world.sites[goal].kind].radius, 1.0)
+            score += 0.7 * pull * (away_x * turn_x + away_y * turn_y) / distance
+        }
+        // In the arena the wall is no way out.
+        if world.mode == MODE_ARENA {
+            let edge = std.f32.hypot(world.hero_x + turn_x * 90.0, world.hero_y + turn_y * 90.0) - ARENA_RADIUS
+            if edge > 0.0 { score -= edge * 0.03 }
         }
         if score > best_score {
             best_score = score

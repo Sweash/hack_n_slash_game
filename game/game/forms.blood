@@ -29,12 +29,13 @@ pub fn World.refresh_sheets(mut world: World) {
     if world.health_full > before { world.health += world.health_full - before }
     world.health = std.f32.min(world.health, world.health_full)
     world.armor = world.stat(OWNER_HERO, STAT_ARMOR)
-    world.regen = 0.3 + world.stat(OWNER_HERO, STAT_REGEN)
+    world.regen = if world.dark { 0.0 } else { 0.3 + world.stat(OWNER_HERO, STAT_REGEN) }
     world.move_speed = HERO_SPEED * std.f32.min(1.0 + world.stat(OWNER_HERO, STAT_MOVE), 2.2)
     world.pickup = HERO_PICKUP * (1.0 + world.stat(OWNER_HERO, STAT_PICKUP))
     world.xp_gain = 1.0 + world.stat(OWNER_HERO, STAT_XP)
     let more = std.f32.pow(1.25, world.writs[WRIT_NIGHT].to_f32())
     if world.pawned { more = more * PAWN_DAMAGE }
+    if world.tool_limit < TOOL_LIMIT { more = more * 1.4 }
     more = more * (1.0 + 0.015 * world.armor * world.writs[WRIT_COLLAR].to_f32())
     world.sheets.clear()
     for tool in 0..TOOL_COUNT {
@@ -139,7 +140,7 @@ fn World.draw_offers(mut world: World) {
 }
 
 fn World.hiring(world: World) -> bool {
-    if world.hired >= TOOL_LEVELS.len() || world.tools.len() >= TOOL_LIMIT { return false }
+    if world.hired >= TOOL_LEVELS.len() || world.tools.len() >= world.tool_limit { return false }
     world.level + 1 - world.levels_open >= TOOL_LEVELS[world.hired]
 }
 

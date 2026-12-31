@@ -47,12 +47,26 @@ Large crowds are a hard requirement. The number of living enemies rises from abo
 
 ## Formula
 
-`(base + flat) x (1 + sum of increases) x product of more`. Only writs and the pawned uniform use `more`. Critical chance above 100% turns into critical damage.
+`(base + flat) x (1 + sum of increases) x product of more`. Writs, clauses and two rituals use `more`. Critical chance above 100% turns into critical damage.
 
 ## Presentation
 
 Pixel figures drawn for this game, paper forms and red rubber stamps on a dark violet ground. Sound effects without music, with volume and mute. Every sound has a visible counterpart. English interface.
 
+## Equipment
+
+Five slots, four rarities, five sets with bonuses at two and four pieces. A find is worn, merged into the worn piece (8% per rank, no limit), mailed home or left. The wardrobe keeps pieces and their merges between shifts.
+
+## Seals
+
+Every tool has three sockets. Equal seals raise the level without a limit. Eight ordered triples form clauses: 30% more damage and a rule of their own. Found clauses stay known.
+
+## Registry
+
+The lobby shows each part of the game as a building: dungeons, arena, boss hunt, altar, pylons, rituals, staff room, wardrobe and library. What is chosen there returns in the field: altars trade health for a seal, pylons give the attuned bonus and grow permanently, circles call a crowd and give equipment.
+
+Dungeon case levels, boss tiers, arena waves, altar upgrades and pylon levels have no maximum.
+
 ## Next milestones
 
-Equipment with sockets, adjustable rules for auto sign, more tools and characters, more maps, saved builds, gamepad.
+More bosses with their own attack patterns, runes that change how a tool works, saved builds, gamepad.

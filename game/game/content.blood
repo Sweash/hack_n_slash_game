@@ -420,3 +420,67 @@ pub fn is_payday(tier: u64) -> bool { tier % PAYDAY_EVERY == 0 }
 pub fn line_open(line: u64, tier: u64) -> bool {
     LINES[line].tiers & (1u32 << ((tier - 1) % 10).to_u32()) != 0
 }
+
+pub const PLACE_COUNT: u64 = 4
+pub const PLACE_ARENA: u64 = 4
+pub const PLACE_BOSS: u64 = 5
+
+/// Departments. `prize` is what elites leave there most often: 1 stamp, 2 seal, 3 equipment.
+pub struct PlaceKind {
+    pub name: str
+    pub about: str
+    pub detail: str
+    pub crowd: f32
+    pub health: f32
+    pub speed: f32
+    pub xp: f32
+    pub vents: bool
+    pub prize: u64
+    pub need_minutes: u64
+    pub need_wins: u64
+    pub floor: [u32; 3]
+}
+pub const PLACES: [PlaceKind; 6] = [
+    PlaceKind { name: "Front Office", about: "Where every case begins", detail: "no special rules", crowd: 1.0, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x2b2136, 0x2e243a, 0x281f33] },
+    PlaceKind { name: "Cold Cellar", about: "Slow and tough debtors", detail: "+40% experience, more seals", crowd: 1.0, health: 1.45, speed: 0.85, xp: 1.4, vents: false, prize: 2, need_minutes: 8, need_wins: 0, floor: [0x1c2c40, 0x1f3046, 0x192739] },
+    PlaceKind { name: "Boiler Room", about: "Fast debtors, bursting steam", detail: "+45% experience, more equipment", crowd: 1.0, health: 1.1, speed: 1.15, xp: 1.45, vents: true, prize: 3, need_minutes: 14, need_wins: 0, floor: [0x3a201f, 0x3f2422, 0x341c1c] },
+    PlaceKind { name: "Endless Archive", about: "60% more debtors, each weaker", detail: "more stamps, a mass from the start", crowd: 1.6, health: 0.8, speed: 1.0, xp: 0.85, vents: false, prize: 1, need_minutes: 0, need_wins: 1, floor: [0x2c2a1f, 0x302e22, 0x27251b] },
+    PlaceKind { name: "Arena", about: "", detail: "", crowd: 0.8, health: 1.0, speed: 1.05, xp: 2.4, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x35281f, 0x3a2c22, 0x30241c] },
+    PlaceKind { name: "Boss Hunt", about: "", detail: "", crowd: 0.3, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x271c3a, 0x2b1f40, 0x231934] },
+]
+
+pub const ARENA_RADIUS: f32 = 360.0
+pub const ARENA_TEMPO: f32 = 2.0
+pub const ARENA_LEVELS: u64 = 6
+pub const WAVE_SECONDS: f32 = 30.0
+pub const HUNT_LEVELS: u64 = 18
+pub const HUNT_HEALTH: f32 = 2.0
+pub const VENT_SECONDS: f32 = 1.2
+pub const VENT_RADIUS: f32 = 52.0
+
+pub struct PylonKind { pub name: str, pub stat: u64, pub value: f32, pub color: u32 }
+/// What a charged pylon gives until the end of the shift.
+pub const PYLONS: [PylonKind; 5] = [
+    PylonKind { name: "Power Pylon", stat: 0, value: 0.08, color: 0xff6f91 },
+    PylonKind { name: "Tempo Pylon", stat: 1, value: 0.05, color: 0xffd75e },
+    PylonKind { name: "Reach Pylon", stat: 2, value: 0.06, color: 0x66c7f4 },
+    PylonKind { name: "Shelter Pylon", stat: 10, value: 1.5, color: 0x9be564 },
+    PylonKind { name: "Study Pylon", stat: 14, value: 0.08, color: 0xc9a7ff },
+]
+
+pub const RITUAL_PAWN: u64 = 0
+pub const RITUAL_RUSH: u64 = 1
+pub const RITUAL_CUTS: u64 = 2
+pub const RITUAL_DARK: u64 = 3
+pub const RITUAL_MOON: u64 = 4
+pub const RITUAL_SILENT: u64 = 5
+pub struct RitualKind { pub name: str, pub price: str, pub gain: str, pub fees: f32 }
+/// Voluntary difficulties. `fees` is added to the fee factor.
+pub const RITUALS: [RitualKind; 6] = [
+    RitualKind { name: "Pawned Uniform", price: "half health, boxer shorts", gain: "35% more damage", fees: 0.1 },
+    RitualKind { name: "Rush Hour", price: "50% larger crowd", gain: "+15% experience", fees: 0.25 },
+    RitualKind { name: "Paper Cuts", price: "debtors hit 40% harder", gain: "+1 of every stamp", fees: 0.2 },
+    RitualKind { name: "Lights Out", price: "no sandwiches, no regeneration", gain: "two seals at the start", fees: 0.25 },
+    RitualKind { name: "Red Moon", price: "twice the elites, 10% faster", gain: "twice the prizes", fees: 0.15 },
+    RitualKind { name: "Silent Office", price: "only three tools", gain: "40% more damage", fees: 0.15 },
+]
