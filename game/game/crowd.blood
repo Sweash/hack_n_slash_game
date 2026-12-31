@@ -196,7 +196,7 @@ pub fn World.move_crowd(mut world: World) {
             else { enemy.face = direction_of(away_x, away_y) }
         }
         if distance < radius + HERO_RADIUS && enemy.frozen_left <= 0.0 {
-            let blow = enemy.damage * (if dashing { 1.3 } else { 1.0 })
+            let blow = enemy.damage * (if dashing { 1.1 } else { 1.0 })
             if blow > touch {
                 touch = blow
                 toucher = kind

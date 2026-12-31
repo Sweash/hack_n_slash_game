@@ -109,7 +109,7 @@ pub struct ToolKind {
 
 pub const TOOLS: [ToolKind; 11] = [
     ToolKind { name: "Gavel", about: "Swings at the nearest debtor", damage: 24.0, cooldown: 0.85, radius: 88.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xe8b04a },
-    ToolKind { name: "Red Letter", about: "Mail that pierces", damage: 17.0, cooldown: 0.75, radius: 11.0, count: 2.0, crit: 0.10, burn: 0.0, color: 0xe5484d },
+    ToolKind { name: "Red Letter", about: "Mail that pierces", damage: 22.0, cooldown: 0.75, radius: 12.0, count: 3.0, crit: 0.10, burn: 0.0, color: 0xe5484d },
     ToolKind { name: "Final Notice", about: "Lightning on random debtors", damage: 34.0, cooldown: 1.35, radius: 44.0, count: 2.0, crit: 0.10, burn: 0.0, color: 0x7fd1ff },
     ToolKind { name: "Small Change", about: "Coins circle around you", damage: 14.0, cooldown: 0.32, radius: 82.0, count: 3.0, crit: 0.05, burn: 0.0, color: 0xffd75e },
     ToolKind { name: "Burning Files", about: "Sets the ground on fire", damage: 9.0, cooldown: 2.3, radius: 54.0, count: 1.0, crit: 0.0, burn: 0.35, color: 0xff7a33 },
@@ -282,9 +282,9 @@ pub const ENEMIES: [EnemyKind; 12] = [
     EnemyKind { name: "Mimic Box", health: 130.0, speed: 78.0, radius: 14.0, damage: 13.0, xp: 12.0, from_minute: 999.0, weight: 0.0, sprite: 4, size: 40.0, figure: 15 },
     EnemyKind { name: "Brute", health: 190.0, speed: 30.0, radius: 18.0, damage: 12.0, xp: 9.0, from_minute: 6.0, weight: 0.32, sprite: 2, size: 58.0, figure: 16 },
     EnemyKind { name: "Candle Monk", health: 44.0, speed: 40.0, radius: 10.0, damage: 8.0, xp: 4.0, from_minute: 7.0, weight: 0.45, sprite: 5, size: 36.0, figure: 17 },
-    EnemyKind { name: "Loan Shark", health: 780.0, speed: 54.0, radius: 30.0, damage: 16.0, xp: 40.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 92.0, figure: 20 },
+    EnemyKind { name: "Loan Shark", health: 740.0, speed: 54.0, radius: 30.0, damage: 16.0, xp: 40.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 92.0, figure: 20 },
     EnemyKind { name: "The Auditor", health: 4200.0, speed: 52.0, radius: 38.0, damage: 22.0, xp: 150.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 120.0, figure: 21 },
-    EnemyKind { name: "The Notary", health: 860.0, speed: 50.0, radius: 34.0, damage: 16.0, xp: 45.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 100.0, figure: 22 },
+    EnemyKind { name: "The Notary", health: 1000.0, speed: 50.0, radius: 34.0, damage: 18.0, xp: 45.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 100.0, figure: 22 },
     EnemyKind { name: "The Landlord", health: 950.0, speed: 44.0, radius: 36.0, damage: 17.0, xp: 50.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 108.0, figure: 23 },
 ]
 
@@ -433,13 +433,13 @@ pub const FOCUSES: [FocusKind; 5] = [
 
 /// Health factor of enemies after `minutes`.
 pub fn toughness(minutes: f32) -> f32 {
-    let early = 1.0 + 0.2 * minutes + 0.02 * minutes * minutes + 0.0145 * minutes * minutes * minutes
+    let early = 1.0 + 0.2 * minutes + 0.02 * minutes * minutes + 0.019 * minutes * minutes * minutes
     if minutes > RUN_MINUTES { early * std.f32.pow(1.16, minutes - RUN_MINUTES) } else { early }
 }
 
 /// Damage factor of enemies after `minutes`.
 pub fn menace(minutes: f32) -> f32 {
-    let early = 1.0 + 0.08 * minutes + 0.005 * minutes * minutes
+    let early = 1.0 + 0.1 * minutes + 0.005 * minutes * minutes
     if minutes > RUN_MINUTES { early * std.f32.pow(1.10, minutes - RUN_MINUTES) } else { early }
 }
 

@@ -171,12 +171,12 @@ fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bo
             if world.dust.below(8) == 0 { world.add_mark(Mark { kind: MARK_PULL, x: world.impact_x, y: world.impact_y, size: 60.0, angle: 0.0, left: 0.25, life: 0.25 }) }
         }
         RUNE_THUNDER => {
-            if !crit || world.rune_budget < 4 { return }
-            world.rune_budget -= 4
+            if !crit || world.rune_budget < 14 { return }
+            world.rune_budget -= 14
             // Wet or frozen debtors conduct better.
-            let radius: f32 = if world.enemies[index].slow_left > 0.0 { 78.0 } else { 52.0 }
+            let radius: f32 = if world.enemies[index].slow_left > 0.0 { 66.0 } else { 46.0 }
             world.add_mark(Mark { kind: MARK_ZAP, x, y, size: radius, angle: world.dust.range_f32(-20.0, 20.0), left: 0.2, life: 0.2 })
-            for other in world.enemies_near(x, y, radius) { world.hit_again(other, tool, damage * (0.35 + 0.2 * level)) }
+            for other in world.enemies_near(x, y, radius) { world.hit_again(other, tool, damage * (0.2 + 0.15 * level)) }
         }
         _ => {}
     }

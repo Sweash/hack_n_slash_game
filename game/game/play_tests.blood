@@ -211,7 +211,7 @@ test "every rune works on every tool" {
                     RUNE_ECHO => if world.casts[tool] >= 4 { seen = true }
                     RUNE_MIDAS => for drop in world.drops { if drop.prize == 7 { seen = true } }
                     RUNE_MAGNET => for mark in world.marks { if mark.kind == MARK_PULL { seen = true } }
-                    RUNE_THUNDER => for mark in world.marks { if mark.kind == MARK_ZAP && mark.size >= 52.0 { seen = true } }
+                    RUNE_THUNDER => for mark in world.marks { if mark.kind == MARK_ZAP && mark.size >= 46.0 { seen = true } }
                     _ => for mark in world.marks { if mark.kind == MARK_JUMP { seen = true } }
                 }
                 if seen { break }
