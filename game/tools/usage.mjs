@@ -76,8 +76,8 @@ async function openPage({ width = 1280, height = 720, ratio = 1, setup = null, v
   // Only at the first load, so that a reload finds what the game stored.
   await page.addInitScript(([progress, wish]) => {
     try {
-      if (sessionStorage.getItem('prepared')) return
-      sessionStorage.setItem('prepared', 'yes')
+      if (localStorage.getItem('usage-prepared')) return
+      localStorage.setItem('usage-prepared', 'yes')
       if (progress !== null) localStorage.setItem('overdue-progress', progress)
       if (wish) localStorage.setItem('overdue-quality', wish)
     } catch {
