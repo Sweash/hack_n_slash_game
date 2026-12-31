@@ -86,6 +86,7 @@ await page.addInitScript((saved) => {
 }, progress)
 
 for (const name of wanted) {
+  if (!SCREENS[name]) { console.log(`unknown screen: ${name}`); continue }
   const [number, keys] = SCREENS[name]
   if (page.url().startsWith('file:')) await page.reload()
   else await page.goto(`file://${join(root, 'dist', 'index.html')}`)
