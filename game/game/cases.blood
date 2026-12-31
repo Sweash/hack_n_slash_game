@@ -233,3 +233,21 @@ fn World.watch_hints(mut world: World) {
     if world.seconds > 70.0 && !world.auto_walk { world.hint(HINT_AUTO) }
     if world.seconds > 58.0 { world.hint(HINT_PRIZE) }
 }
+
+/// Name of what hit the hero last, for the end of a lost shift. See `World.hurt_by`.
+pub fn hurt_name(source: u64) -> str {
+    if source < ENEMIES.len() { return ENEMIES[source].name.clone() }
+    match source {
+        110 => "The Landlord's bill"
+        102 => "Shark teeth"
+        105 => "A falling stamp"
+        107 => "Eight stamping legs"
+        111 => "An exploding monk"
+        201 => "A wall of fire"
+        202 => "The gaze of the Auditor"
+        203 => "Somebody else's candles"
+        300 => "Paper cuts"
+        400 => "Hot steam"
+        _ => "The crowd"
+    }
+}

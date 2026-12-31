@@ -354,6 +354,9 @@ pub fn hunt_boss(tier: u64) -> u64 {
     match (tier - 1) % 4 { 0 => KIND_BOSS, 1 => KIND_NOTARY, 2 => KIND_LANDLORD, _ => KIND_AUDITOR }
 }
 
+/// Minute of a dungeon whose strength a tier has.
+pub fn hunt_minutes(tier: u64) -> f32 { 3.1 + 0.8 * tier.to_f32() }
+
 /// Boss hunt: enough forms for a build, then the boss arrives.
 fn World.prepare_hunt(mut world: World) {
     // Every tier brings two more forms.

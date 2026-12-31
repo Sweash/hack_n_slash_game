@@ -526,7 +526,7 @@ pub fn World.tell(mut world: World, message: str) {
 pub fn World.minutes(world: World) -> f32 {
     match world.mode {
         MODE_ARENA => world.seconds / 60.0 * ARENA_TEMPO
-        MODE_BOSS => 3.1 + 0.8 * world.boss_tier.to_f32() + world.seconds / 60.0
+        MODE_BOSS => hunt_minutes(world.boss_tier) + world.seconds / 60.0
         _ => world.seconds / 60.0
     }
 }

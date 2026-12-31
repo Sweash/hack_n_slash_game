@@ -371,13 +371,13 @@ fn World.draw_building(mut world: World) {
         }
         BUILDING_BOSS => {
             let tier = world.boss_tier
-            let boss = if tier % 3 == 0 { KIND_AUDITOR } else { KIND_BOSS }
+            let boss = hunt_boss(tier)
             world.drawing.glow(190.0, 270.0, 150.0, 0xc9a7ff, 0.5)
             world.drawing.sprite(ENEMIES[boss].sprite, 190.0, 270.0, 190.0, 0.0, 1.0)
             world.drawing.text(ENEMIES[boss].name, 620.0, 160.0, 28.0, ALIGN_CENTER, LIGHT, 1.0)
             world.drawing.text("Sign $HUNT_LEVELS forms, then fight. The winner takes a piece of equipment home.", 620.0, 198.0, 13.0, ALIGN_CENTER, MUTED, 1.0)
-            let strength = one_digit(2.0 + 2.0 * tier.to_f32())
-            world.draw_level_choice("Tier $tier", ["As strong as after $strength minutes, twice the health", "Every third tier is The Auditor", "Settled up to tier ${world.progress.boss_best}"], tier, 1, world.progress.boss_best + 1)
+            let strength = one_digit(hunt_minutes(tier))
+            world.draw_level_choice("Tier $tier", ["As strong as after $strength minutes, twice the health", "Four bosses take turns", "Settled up to tier ${world.progress.boss_best}"], tier, 1, world.progress.boss_best + 1)
         }
         BUILDING_ALTAR => {
             for index in 0..OFFICE.len() {
