@@ -71,7 +71,7 @@ Dungeon case levels, boss tiers, arena waves, altar upgrades and pylon levels ha
 
 ## Balance
 
-Goals: a first shift lasts 6 to 12 minutes and pays for 1 to 3 upgrades, the first win comes after about 5 to 10 shifts, and case levels keep it hard. Health of rivals grows by `1 + 0.2 m + 0.045 m³` with the minutes, their damage by `1 + 0.2 m + 0.012 m²`. In overtime both also grow by 16% and 10% per minute. Tools, runes and clauses should stay within a factor of two of each other. A clause may beat a single seal by more.
+Goals: a first shift lasts 6 to 12 minutes and pays for 1 to 3 upgrades, the first win comes after about 5 to 10 shifts, and case levels keep it hard. Health of rivals grows by `1 + 0.2 m + 0.045 m³` with the minutes, their damage by `1 + 0.2 m + 0.012 m²`. In overtime both also grow by 10% and 7% per minute. Tools, runes and clauses should stay within a factor of two of each other. A clause may beat a single seal by more.
 
 `tools/probe.mjs` measures all of that with forced builds, whole shifts and careers of many shifts. Auto walk must stay weaker than its `veteran` variant, which stands for a practiced human.
 

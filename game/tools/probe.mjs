@@ -1,6 +1,6 @@
 // Measures the balance with forced builds, whole runs and careers. No browser needed.
 // Builds a copy of the game with the hooks from tools/probe.blood in its interface, so the game itself stays free of them.
-// Usage: node tools/probe.mjs runs|tools|runes|seals|clauses|writs|sets|career|overtime|arena|boss [seeds] [auto|veteran] [upgrades like 4,4,4,2,3,2]
+// Usage: node tools/probe.mjs runs|tools|first|runes|seals|clauses|writs|sets|heroes|places|career|overtime|late|arena|boss [seeds] [auto|veteran] [upgrades like 4,4,4,2,3,2]
 // The variable FIRST sets the first seed, WORKERS the number of threads, BUILD=0 keeps the last copy,
 // SHORT=1 leaves out the minutes,
 // PROGRESS adds saved progress as JSON.
@@ -92,15 +92,22 @@ function testBuild(game, { minute = 12, tool = 0, orders = [], seconds = 90, lev
   for (const order of orders) game.force(...order)
   game.force(ORDER.levels, levels ?? Math.round(minute * 1.7))
   for (let step = 0; step < 40000 && (game.stat(0) !== 1 || step < 60); step += 1) game.step(0)
-  for (const order of orders) if (order[0] !== ORDER.set && order[0] !== ORDER.writ && order[0] !== ORDER.bonus) game.force(...order)
+  for (const order of orders) if (order[0] === ORDER.rune || order[0] === ORDER.seal) game.force(...order)
   game.force(ORDER.clock, 0, 0, minute)
   let suffered = 0, kills = 0, dealt = 0, fees = 0
   const until = minute * 60 + seconds + 20
   const settled = () => TOOLS.reduce((sum, unused, index) => sum + game.read(index), 0)
-  let measured = false
+  let measured = false, steps = 0, time = 0, slowest = 0
   while (game.stat(1) < until && game.stat(0) !== 5) {
     const before = game.read(20)
+    const begin = performance.now()
     game.step(0)
+    if (measured) {
+      const spent = performance.now() - begin
+      steps += 1
+      time += spent
+      slowest = Math.max(slowest, spent)
+    }
     if (game.stat(0) === 6) game.step(KEYS.confirm)
     if (!measured && game.stat(1) > minute * 60 + 20) {
       measured = true
@@ -112,7 +119,7 @@ function testBuild(game, { minute = 12, tool = 0, orders = [], seconds = 90, lev
     // Healed only when low, so that rules for low health still have their moment.
     if (game.stat(6) < 0.45) game.force(ORDER.heal)
   }
-  return { kills: (game.stat(5) - kills) / seconds, dealt: (settled() - dealt) / seconds, suffered: suffered / seconds, fees: game.read(23) - fees }
+  return { kills: (game.stat(5) - kills) / seconds, dealt: (settled() - dealt) / seconds, suffered: suffered / seconds, fees: game.read(23) - fees, step: time / steps, slowest, crowd: game.stat(4) }
 }
 
 // ---- Career: what somebody does with the fees between two shifts.
@@ -241,7 +248,10 @@ async function main() {
     return rows.map((row, index) => ({ ...row, results: results.slice(index * seeds.length, (index + 1) * seeds.length) }))
   }
   const compare = async (rows, base = 0) => {
-    const done = (await table(rows)).map((row) => ({ name: row.name, group: row.group, kills: average(row.results.map((result) => result.kills)), dealt: average(row.results.map((result) => result.dealt)), suffered: average(row.results.map((result) => result.suffered)), fees: average(row.results.map((result) => result.fees)) }))
+    const tables = await table(rows)
+    const tests = tables.flatMap((row) => row.results)
+    console.log(`step ${number(average(tests.map((test) => test.step)), 2)} ms, slowest ${number(Math.max(...tests.map((test) => test.slowest)), 1)} ms, largest crowd ${Math.max(...tests.map((test) => test.crowd))}`)
+    const done = tables.map((row) => ({ name: row.name, group: row.group, kills: average(row.results.map((result) => result.kills)), dealt: average(row.results.map((result) => result.dealt)), suffered: average(row.results.map((result) => result.suffered)), fees: average(row.results.map((result) => result.fees)) }))
     for (const row of done) {
       const first = done.find((other) => other.group === row.group) ?? done[base]
       console.log(`${(row.group ?? '').padEnd(14)} ${row.name.padEnd(18)} kills/s ${number(row.kills, 1).padStart(6)} (${number(row.kills / first.kills, 2)}) damage/s ${number(row.dealt).padStart(8)} (${number(row.dealt / first.dealt, 2)}) suffered/s ${number(row.suffered, 1).padStart(5)} (${number(row.suffered / first.suffered, 2)}) fees ${number(row.fees)}`)
@@ -276,6 +286,9 @@ async function main() {
     await compare(tools.flatMap((tool) => [{ group: TOOLS[tool], name: 'none', job: { tool, minute } }, ...WRITS.map((name, writ) => ({ group: TOOLS[tool], name, job: { tool, minute, orders: [[ORDER.writ, writ, 1]] } }))]))
   } else if (what === 'sets') {
     await compare(tools.flatMap((tool) => [{ group: TOOLS[tool], name: 'none', job: { tool, minute } }, ...SETS.map((name, office) => ({ group: TOOLS[tool], name, job: { tool, minute, orders: [[ORDER.set, office, 4]] } }))]))
+  } else if (what === 'late') {
+    // Five tools and a hero who cannot fall, for the time per step in the thickest crowds.
+    await compare([30, 45].map((late) => ({ name: `minute ${late}`, group: `${late}`, job: { tool: 1, minute: late, levels: late * 5, orders: [[ORDER.bonus, 9, 0, 1e7], ...[2, 3, 5, 8].map((tool) => [ORDER.tool, tool])] } })))
   } else if (what === 'career') {
     const careers = await runJobs(seeds.map((seed) => ({ kind: 'career', seed, bot, progress, shifts: Number(process.env.SHIFTS ?? 25), prices: readPrices() })), wasm)
     for (let shift = 0; shift < careers[0].length; shift += 1) {

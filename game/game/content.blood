@@ -446,13 +446,13 @@ pub const CASE_DAMAGE: f32 = 1.3
 /// Health factor of enemies after `minutes`.
 pub fn toughness(minutes: f32) -> f32 {
     let early = 1.0 + 0.2 * minutes + 0.045 * minutes * minutes * minutes
-    if minutes > RUN_MINUTES { early * std.f32.pow(1.16, minutes - RUN_MINUTES) } else { early }
+    if minutes > RUN_MINUTES { early * std.f32.pow(1.10, minutes - RUN_MINUTES) } else { early }
 }
 
 /// Damage factor of enemies after `minutes`.
 pub fn menace(minutes: f32) -> f32 {
     let early = 1.0 + 0.2 * minutes + 0.012 * minutes * minutes
-    if minutes > RUN_MINUTES { early * std.f32.pow(1.10, minutes - RUN_MINUTES) } else { early }
+    if minutes > RUN_MINUTES { early * std.f32.pow(1.07, minutes - RUN_MINUTES) } else { early }
 }
 
 /// Number of living enemies the crowd aims for.
@@ -501,7 +501,7 @@ pub const PLACES: [PlaceKind; 6] = [
     PlaceKind { name: "Cold Cellar", about: "Slow and tough debtors", detail: "+40% experience, more seals", crowd: 1.0, health: 1.45, speed: 0.85, xp: 1.4, vents: false, prize: 2, need_minutes: 8, need_wins: 0, floor: [0x1c2c40, 0x1f3046, 0x192739], mix: [1.0, 0.5, 1.8, 0.8, 1.6, 1.0, 1.6, 0.6], bosses: [10, 8, 11], props: [67, 64, 69, 70, 63, 72] },
     PlaceKind { name: "Boiler Room", about: "Fast debtors, hot steam", detail: "+45% experience, more equipment", crowd: 1.0, health: 1.1, speed: 1.15, xp: 1.45, vents: true, prize: 3, need_minutes: 14, need_wins: 0, floor: [0x3a201f, 0x3f2422, 0x341c1c], mix: [0.8, 1.9, 0.8, 0.6, 0.7, 1.0, 1.0, 2.6], bosses: [11, 8, 10], props: [66, 72, 65, 69, 71, 66] },
     PlaceKind { name: "Endless Archive", about: "A mass from the start", detail: "Weaker debtors, more stamps", crowd: 1.6, health: 0.8, speed: 1.0, xp: 0.85, vents: false, prize: 1, need_minutes: 0, need_wins: 1, floor: [0x2c2a1f, 0x302e22, 0x27251b], mix: [1.4, 0.8, 0.6, 1.8, 1.2, 2.0, 0.6, 1.2], bosses: [10, 11, 8], props: [68, 60, 61, 69, 73, 65] },
-    PlaceKind { name: "Arena", about: "", detail: "", crowd: 0.8, health: 1.0, speed: 1.05, xp: 2.4, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x35281f, 0x3a2c22, 0x30241c] },
+    PlaceKind { name: "Arena", about: "", detail: "", crowd: 0.8, health: 0.5, speed: 1.05, xp: 2.4, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x35281f, 0x3a2c22, 0x30241c] },
     PlaceKind { name: "Boss Hunt", about: "", detail: "", crowd: 0.24, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x271c3a, 0x2b1f40, 0x231934] },
 ]
 
