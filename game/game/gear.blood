@@ -198,6 +198,7 @@ fn World.step_gear(mut world: World, input: Input, pressed: u32) {
     if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % 4 }
     if pressed & KEY_LEFT != 0 { world.selected = (world.selected + 3) % 4 }
     for index in 0..4 {
+        if world.hovers(gear_area(index)) { world.selected = index }
         let clicked = pressed & KEY_POINTER != 0 && gear_area(index).holds(input.pointer_x, input.pointer_y)
         if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
             world.decide_gear(index)
@@ -267,13 +268,15 @@ fn World.step_wardrobe(mut world: World, input: Input, pressed: u32) {
     if pressed & KEY_DOWN != 0 { world.selected += LOCKER_COLUMNS }
     if pressed & KEY_UP != 0 && world.selected >= LOCKER_COLUMNS { world.selected -= LOCKER_COLUMNS }
     world.selected = std.num.min(world.selected, count - 1)
+    for place in 0..count { if world.hovers(locker_area(place)) { world.selected = place } }
     if click {
         for place in 0..count {
             if !locker_area(place).holds(input.pointer_x, input.pointer_y) { continue }
-            // The first click looks at a piece, the second puts it on or takes it off.
-            if world.selected == place { world.toggle_item(place) } else { world.selected = place }
+            world.selected = place
+            world.toggle_item(place)
             return
         }
+        for slot in 0..SLOT_COUNT { if doll_slot_area(slot).holds(input.pointer_x, input.pointer_y) && world.progress.dressed[slot] > 0 { world.toggle_item(world.progress.dressed[slot] - 1) } }
         if WEAR_AREA.holds(input.pointer_x, input.pointer_y) { world.toggle_item(world.selected) }
         if SCRAP_AREA.holds(input.pointer_x, input.pointer_y) { world.scrap_item(world.selected) }
         return

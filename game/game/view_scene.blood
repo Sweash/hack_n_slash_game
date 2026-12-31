@@ -14,7 +14,7 @@ pub const GOSSIP: [str; 6] = [
 const FOOT: f32 = 46.0
 
 /// Floor of the plaza with its lamps far away, as a calm background for menus.
-fn World.draw_backdrop(mut world: World) {
+fn World.draw_plaza_backdrop(mut world: World) {
     world.stage.lamps = 0
     world.drawing.ground(6, 480.0, 270.0, 0.2, world.blink, 0x8f9cf0)
     world.lamp(480.0, 40.0, 460.0, 0.9, true, 0xffb060)
@@ -95,8 +95,8 @@ fn World.draw_lobby(mut world: World) {
     world.drawing.layer(LAYER_EFFECTS)
     world.draw_drift(34, 0.6)
     world.drawing.layer(LAYER_INTERFACE)
-    for index in 0..BUILDINGS.len() { if index != near { world.draw_plate(index, false) } }
-    if near < BUILDINGS.len() { world.draw_plate(near, true) }
+    for index in 0..BUILDINGS.len() { if index != near { world.draw_nameplate(index, false) } }
+    if near < BUILDINGS.len() { world.draw_nameplate(near, true) }
     // Once more above plates and statues, the player must always find himself.
     if near < BUILDINGS.len() || world.lobby_y < 300.0 { world.draw_plaza_item(PLAZA_HERO, 0, near) }
     // The queue does not move, that is the punishment. It talks instead.
@@ -123,7 +123,7 @@ fn World.draw_top_bar(mut world: World) {
 }
 
 /// Name plate in front of a building. The near one also says what waits inside.
-fn World.draw_plate(mut world: World, index: u64, near: bool) {
+fn World.draw_nameplate(mut world: World, index: u64, near: bool) {
     let building = BUILDINGS[index]
     let y = building.y + FOOT + 16.0
     let width: f32 = if near { 158.0 } else { 124.0 }

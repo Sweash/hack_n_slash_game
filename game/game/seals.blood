@@ -69,6 +69,7 @@ fn World.step_seals(mut world: World, input: Input, pressed: u32) {
     if pressed & KEY_LEFT != 0 { world.selected = (world.selected + total - 1) % total }
     if pressed & KEY_DOWN != 0 { world.selected = (world.selected + SOCKETS) % total }
     if pressed & KEY_UP != 0 { world.selected = (world.selected + total - SOCKETS) % total }
+    for index in 0..total { if world.hovers(socket_area(index / SOCKETS, index % SOCKETS)) { world.selected = index } }
     if pressed & KEY_POINTER != 0 {
         for index in 0..total {
             if socket_area(index / SOCKETS, index % SOCKETS).holds(input.pointer_x, input.pointer_y) {

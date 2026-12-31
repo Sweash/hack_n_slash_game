@@ -322,7 +322,7 @@ vec4 panel() {
     // Banner pressed from red wax
     float wave = (cloth(vec2(point.x / 190.0, 0.13)).r - 0.5) * 6.0 * sign(point.y) + (cloth(vec2(point.y / 60.0, point.x / 400.0 + 0.6)).g - 0.5) * 7.0;
     float distance = boxDistance(point, size - vec2(2.0, 2.5), min(narrow * 0.55, 16.0)) + wave * 0.55;
-    float shade = 1.0 - smoothstep(-4.0, 10.0, distance - 1.0 + (point.y > 0.0 ? -4.0 : 2.0));
+    float shade = 1.0 - smoothstep(-4.0, 10.0, distance - 1.0 + mix(2.0, -4.0, smoothstep(-14.0, 14.0, point.y)));
     vec4 result = vec4(0.0, 0.0, 0.0, shade * 0.6);
     vec3 wax = accent ? color.rgb : vec3(0.63, 0.085, 0.1);
     float swell = smoothstep(0.0, 7.0, -distance);

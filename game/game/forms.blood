@@ -280,6 +280,11 @@ fn World.step_forms(mut world: World, input: Input, pressed: u32) {
         if pressed & KEY_DOWN != 0 && world.selected < offers && total > offers { world.selected = offers }
         if pressed & KEY_UP != 0 && world.selected >= offers { world.selected = 0 }
     }
+    for index in 0..total {
+        let area = if index < offers { offer_area(index, offers) } else { shelf_area(index - offers) }
+        if world.hovers(area) { world.selected = index }
+        if index < offers && !world.offers[index].tool { for action in 0..3 { if world.hovers(action_area(index, offers, action)) { world.selected = index } } }
+    }
     if click {
         let x = input.pointer_x
         let y = input.pointer_y
@@ -288,6 +293,7 @@ fn World.step_forms(mut world: World, input: Input, pressed: u32) {
                 world.sign(index, false)
                 return
             }
+            if world.offers[index].tool { continue }
             if action_area(index, offers, 0).holds(x, y) {
                 world.shelve(index)
                 return
@@ -304,8 +310,7 @@ fn World.step_forms(mut world: World, input: Input, pressed: u32) {
         for index in 0..world.shelf.len() {
             let area = shelf_area(index)
             if area.holds(x, y) {
-                // The lower edge of a shelved form is its button for the double signature.
-                world.sign(offers + index, y > area.y + area.height * 0.5 - 24.0)
+                world.sign(offers + index, shelf_twice_area(index).holds(x, y))
                 return
             }
         }
@@ -427,6 +432,7 @@ fn World.step_writs(mut world: World, input: Input, pressed: u32) {
     if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % count }
     if pressed & KEY_LEFT != 0 { world.selected = (world.selected + count - 1) % count }
     for index in 0..count {
+        if world.hovers(writ_area(index)) { world.selected = index }
         let clicked = pressed & KEY_POINTER != 0 && writ_area(index).holds(input.pointer_x, input.pointer_y)
         if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
             world.take_writ(index)

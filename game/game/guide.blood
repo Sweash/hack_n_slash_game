@@ -1,90 +1,96 @@
 /// The guide: written pages for the rules, generated pages for everything that lives in tables.
 namespace game
 
-pub struct GuideEntry { pub title: str, pub text: str }
+/// `figure` 999 shows the icon instead. Pieces of a formula are divided by `|`, a result starts with `=`.
+/// `chips` lists icon numbers with values, also divided by `|`.
+pub struct GuideEntry { pub title: str, pub text: str, pub icon: u64 = 128, pub figure: u64 = 999, pub formula: str = "", pub chips: str = "" }
+/// Icon and value on a page. Good ones are green.
+pub struct Chip { pub icon: u64, pub label: str, pub good: bool = false }
+/// Letters per line beside the picture.
+pub const GUIDE_LETTERS: u64 = 46
 
 pub const GUIDE_TABS: [str; 10] = ["Basics", "Forms", "Lobby", "Field", "Values", "Tools", "Seals", "Gear", "Rivals", "Runes"]
 pub const GUIDE_TAB_ICONS: [u64; 10] = [128, 134, 155, 146, 0, 20, 50, 70, 122, 100]
 
 pub const GUIDE_BASICS: [GuideEntry; 9] = [
-    GuideEntry { title: "Your job", text: "The damned owe money. You collect it. Survive until 20:00, then settle The Auditor. After that the case is won, and overtime lasts as long as you do." },
-    GuideEntry { title: "Movement", text: "Walk with WASD, the arrow keys or a held mouse button. Do not stand still. After a hit you are safe for 0.6 seconds. Use it to break through a thin line." },
-    GuideEntry { title: "Attacking", text: "Tools attack by themselves. You decide where to stand and what to sign. You start with one tool and hire up to four more at levels 3, 7, 12 and 18." },
-    GuideEntry { title: "Health", text: "At zero health the shift is over. A sandwich heals 20%. Skipping a form gives a snack too. Armor lowers every hit." },
-    GuideEntry { title: "Levels", text: "Settled debtors drop experience. Blue is small, green is larger, pink is best. Each level offers four forms. You sign one." },
-    GuideEntry { title: "Fees", text: "Every settled debtor pays a fee. Elites pay 8, bosses 60. Fees are booked when a shift ends, even if you lose. Spend them at the Altar." },
-    GuideEntry { title: "Auto mode", text: "Q signs for you. F changes its taste. E walks for you: it chases places, prizes and experience. It is slow to react and sometimes wrong. You do better yourself." },
-    GuideEntry { title: "Red ground", text: "Bosses, brutes and monks warn you before they strike. Red ground fills up, then it hurts. Walk out of it in time and nothing happens." },
-    GuideEntry { title: "Menu", text: "Escape opens the menu: your character, this guide, the case files, the end of the shift and the way out. Nothing moves meanwhile." },
+    GuideEntry { title: "Your job", text: "The damned owe money. You collect it. Survive until 20:00, then settle The Auditor. After that, overtime lasts as long as you do.", icon: 127, figure: 0, chips: "121 20:00|145 finish" },
+    GuideEntry { title: "Movement", text: "Walk with WASD, the arrow keys or a held mouse button. After a hit you are safe for 0.6 seconds. Use it to break through a thin line.", icon: 12, figure: 1, chips: "121 0.6 s safe" },
+    GuideEntry { title: "Attacking", text: "Tools attack by themselves. You decide where to stand and what to sign. New tools join at levels 3, 7, 12 and 18.", icon: 20, chips: "123 3|123 7|123 12|123 18" },
+    GuideEntry { title: "Health", text: "At zero health the shift is over. A sandwich heals 20%. Skipping a form gives a snack too.", icon: 9, figure: 43, chips: "141 +20%|141 skip +25%" },
+    GuideEntry { title: "Levels", text: "Settled debtors drop experience. Blue is small, green is larger, pink is best. Each level offers four forms. You sign one.", icon: 123, figure: 42, chips: "14 1|14 6|14 30" },
+    GuideEntry { title: "Fees", text: "Every settled debtor pays a fee. Fees are booked when a shift ends, even if you lose. Spend them at the Altar.", icon: 120, chips: "154 8 per elite|145 60 per boss" },
+    GuideEntry { title: "Auto mode", text: "Q signs for you. F changes its taste. E walks for you and chases places, prizes and experience. You still do it better yourself.", icon: 135, chips: "134 Q|135 E|153 F" },
+    GuideEntry { title: "Red ground", text: "Bosses, brutes and monks warn you first. Red ground fills up, then it hurts. Walk out in time and nothing happens.", icon: 143, figure: 16, chips: "143 leave it" },
+    GuideEntry { title: "Menu", text: "Escape opens the menu. Nothing moves meanwhile. Not even your deadline.", icon: 128, chips: "128 Esc" },
 ]
 
 pub const GUIDE_FORMS: [GuideEntry; 7] = [
-    GuideEntry { title: "Tiers", text: "You and every tool have a tier. A form of the current tier raises it by one. Which forms you see depends on the tier." },
-    GuideEntry { title: "The shelf", text: "Shelving puts a form aside, and you still sign another one. It gains 15% interest per level. A form with +20% that waited 6 levels gives 20% x 1.9 = +38%." },
-    GuideEntry { title: "Several of one tier", text: "A shelved form does not raise the tier when you sign it later. So you can collect several forms of one tier, for example from a payday." },
-    GuideEntry { title: "Payday", text: "Every fifth tier is a payday. Its forms count double. Interest and the Twice stamp multiply on top. Waited 7 levels and signed twice: 2 x 2.05 x 2 = 8.2 times." },
-    GuideEntry { title: "Stamps", text: "Shelve puts a form aside. Twice signs it with double effect. Shred removes a line for the shift. Redraw deals new forms." },
-    GuideEntry { title: "Writs", text: "Bosses carry writs. They change the rules for all tools, and they stack. Two Night Shifts give 1.25 x 1.25, that is 56% more damage." },
-    GuideEntry { title: "Damage formula", text: "Damage = (base + flat) x (1 + increases) x more. Example: (30 + 6) x 1.5 x 1.25 = 67.5. Increases add up. More multiplies." },
+    GuideEntry { title: "Tiers", text: "You and every tool have a tier. A form of the current tier raises it by one. The tier decides which forms you see.", icon: 123 },
+    GuideEntry { title: "The shelf", text: "Shelve a form and still sign another one. It gains 15% interest per level. After six levels +20% became +38%.", icon: 140, formula: "20%|x|1.9|=38%", chips: "140 +15%|121 6 levels" },
+    GuideEntry { title: "Several of one tier", text: "A shelved form does not raise the tier. So you can collect several forms of one tier. Best from a payday.", icon: 40 },
+    GuideEntry { title: "Payday", text: "Every fifth tier is a payday. Its forms count double. Seven levels of interest and the Twice stamp on top:", icon: 120, formula: "2|x|2.05|x|2|=8.2 times", chips: "123 5|123 10|123 15" },
+    GuideEntry { title: "Stamps", text: "Shelve puts a form aside. Twice doubles its effect. Shred removes a line for the shift. Redraw deals new forms.", icon: 41, figure: 44, chips: "40 keep|41 x2|42 away|43 new four" },
+    GuideEntry { title: "Writs", text: "Bosses carry writs. They change the rules for all tools. They stack. Two Night Shifts:", icon: 30, figure: 20, formula: "1.25|x|1.25|=+56%", chips: "145 one each" },
+    GuideEntry { title: "Damage formula", text: "Base and flat damage come first. Increases add up. More multiplies.", icon: 0, formula: "30 + 6|x|1.5|x|1.25|=67.5", chips: "6 base|0 increase|34 more" },
 ]
 
 pub const GUIDE_LOBBY: [GuideEntry; 10] = [
-    GuideEntry { title: "Dungeons", text: "Four departments with their own rules, rivals and bosses. New ones open through long shifts and wins. A case level gives debtors 40% health and 12% damage, and you 40% fees. There is no highest level." },
-    GuideEntry { title: "Arena", text: "A closed ring where time runs twice as fast. Sign 6 forms first. Every 30 seconds is a wave. Good for testing a build." },
-    GuideEntry { title: "Boss Hunt", text: "Sign 18 forms and carve 2 runes, then face one boss. The four bosses take turns. Every victory opens the next tier and sends equipment home." },
-    GuideEntry { title: "Altar", text: "Permanent upgrades for fees. No maximum. Each step costs 22% more than the last." },
-    GuideEntry { title: "Pylons", text: "Choose what pylons in the field give. Every pylon you ever charge makes its kind 3% stronger forever." },
-    GuideEntry { title: "Rituals", text: "Voluntary difficulties. Each has a price and an advantage and raises the fees. Combine them as you like." },
-    GuideEntry { title: "Staff Room", text: "Four colleagues with their own first tool and strengths. They join through levels and long shifts." },
-    GuideEntry { title: "Wardrobe", text: "Holds 28 pieces. What you wear comes along on every shift, and merges stay on it. Scrap the rest for fees." },
-    GuideEntry { title: "Case files", text: "Thirty goals with progress. Closed files pay fees. Some give a gift at the start of every shift." },
-    GuideEntry { title: "Library", text: "You are reading it." },
+    GuideEntry { title: "Dungeons", text: "Four departments with their own rules, rivals and bosses. Long shifts and wins open new ones. Case levels raise danger and pay. There is no highest one.", icon: 155, figure: 90, chips: "9 +40%|37 +12%|120 +40%" },
+    GuideEntry { title: "Arena", text: "A closed ring where time runs twice as fast. Sign 6 forms first. Every 30 seconds is a wave.", icon: 149, figure: 91, chips: "134 6|149 0:30|145 2:30" },
+    GuideEntry { title: "Boss Hunt", text: "Sign 18 forms, carve 2 runes, face one boss. Every victory opens the next tier. The winner sends equipment home.", icon: 145, figure: 92, chips: "134 18|100 2|136 1" },
+    GuideEntry { title: "Altar", text: "Permanent upgrades for fees. Each step costs 22% more than the last. There is no maximum.", icon: 146, figure: 93, chips: "120 +22%" },
+    GuideEntry { title: "Pylons", text: "Choose what pylons in the field give. Every pylon you ever charge makes its kind 3% stronger. Forever.", icon: 148, figure: 94, chips: "148 +3%" },
+    GuideEntry { title: "Rituals", text: "Voluntary difficulties. Each has a price and an advantage. All of them raise the fees.", icon: 147, figure: 95, chips: "120 up to +110%" },
+    GuideEntry { title: "Staff Room", text: "Four colleagues with their own first tool. They join through levels and long shifts.", icon: 127, figure: 96 },
+    GuideEntry { title: "Wardrobe", text: "Holds 28 pieces. What you wear comes along on every shift. Merges stay on it.", icon: 139, figure: 97, chips: "139 28|137 kept" },
+    GuideEntry { title: "Case files", text: "Thirty goals with progress. Closed files pay fees. Some give a gift at the start of every shift.", icon: 144, chips: "144 30" },
+    GuideEntry { title: "Library", text: "You are reading it.", icon: 128, figure: 98 },
 ]
 
 pub const GUIDE_FIELD: [GuideEntry; 13] = [
-    GuideEntry { title: "Altars", text: "Stand there for 1.5 seconds. It takes 30% of your health and gives a seal. It never kills you. The next hit might." },
-    GuideEntry { title: "Pylons", text: "Stay near for 6 seconds in total. Leaving does not lose the charge. The bonus lasts for the shift." },
-    GuideEntry { title: "Ritual circles", text: "Hold the circle for 18 seconds. It calls debtors and then elites. The reward is good equipment." },
-    GuideEntry { title: "Chests", text: "Elites guard them. Settle the guards, then stand at the chest. Inside: a rune, equipment, stamps or fees. Or teeth." },
-    GuideEntry { title: "Rune stones", text: "Settle enough debtors inside the ring while you stand in it. The stone calls them for you and pays with a rune." },
-    GuideEntry { title: "Magnet and bomb", text: "The magnet calls all experience. The bomb settles everybody in sight, elites lose half, bosses a tenth." },
-    GuideEntry { title: "Announced crowds", text: "About once a minute a special crowd arrives: a closing queue, a lunch rush, a swarm, heavy cases or a candle mass. You get three seconds of warning." },
-    GuideEntry { title: "Things to break", text: "Crates, barrels, bones and piles of paper break when you walk into them. Some hide coins, experience or lunch." },
-    GuideEntry { title: "Finding places", text: "Up to three places exist at a time. Arrows at the edge show the way." },
-    GuideEntry { title: "Elites", text: "A golden ring, nine times the health, and always a prize." },
-    GuideEntry { title: "Bosses", text: "One comes at 5, 10 and 15 minutes, The Auditor at 20. Each brings a writ, a rune, a parcel and equipment. Below 66% and 33% health they get faster." },
-    GuideEntry { title: "The crowd", text: "About 30 debtors after one minute, 280 after ten, up to 900 from minute 20. Area and repeats grow in value." },
-    GuideEntry { title: "Steam vents", text: "Only in the Boiler Room. An orange ring shows where steam will burst. It hurts you and the crowd." },
+    GuideEntry { title: "Altars", text: "Stand there for 1.5 seconds. It takes 30% of your health and gives a seal. It never kills you. The next hit might.", icon: 146, figure: 50, chips: "121 1.5 s|37 -30%|50 +1" },
+    GuideEntry { title: "Pylons", text: "Stay near for 6 seconds in total. Leaving does not lose the charge. The bonus lasts for the shift.", icon: 148, figure: 51, chips: "121 6 s|148 whole shift" },
+    GuideEntry { title: "Ritual circles", text: "Hold the circle for 18 seconds. It calls debtors, then elites. The reward is good equipment.", icon: 147, chips: "121 18 s|122 many|136 +1" },
+    GuideEntry { title: "Chests", text: "Elites guard them. Settle the guards, then stand at the chest. Inside is a prize. Or teeth.", icon: 150, figure: 53, chips: "154 guards|100 maybe" },
+    GuideEntry { title: "Rune stones", text: "Settle enough debtors inside the ring. The stone calls them for you. It pays with a rune.", icon: 105, figure: 49, chips: "122 settle|100 +1" },
+    GuideEntry { title: "Magnet and bomb", text: "The magnet calls all experience. The bomb settles everybody in sight. Elites lose half, bosses a tenth.", icon: 13, figure: 48, chips: "14 all|122 all|145 10%" },
+    GuideEntry { title: "Announced crowds", text: "About once a minute a special crowd arrives. You get three seconds of warning. Look for the gap.", icon: 149, chips: "121 1 min|143 3 s" },
+    GuideEntry { title: "Things to break", text: "Walk into crates, barrels, bones and paper. Some hide coins, experience or lunch.", icon: 138, figure: 69 },
+    GuideEntry { title: "Finding places", text: "Up to three places exist at a time. Arrows at the edge show the way.", icon: 155, chips: "155 3 at most" },
+    GuideEntry { title: "Elites", text: "A golden outline, nine times the health, and always a prize.", icon: 154, chips: "9 x9|136 always" },
+    GuideEntry { title: "Bosses", text: "One comes at 5, 10 and 15 minutes, The Auditor at 20. Each brings a writ, a rune, a parcel and equipment. Hurt ones get faster.", icon: 145, figure: 20, chips: "121 5:00|121 10:00|121 15:00|121 20:00" },
+    GuideEntry { title: "The crowd", text: "About 30 debtors after one minute, 280 after ten, up to 900 from minute 20. Area and repeats grow in value.", icon: 122, figure: 10, chips: "121 1: 30|121 10: 280|121 20: 900" },
+    GuideEntry { title: "Steam vents", text: "Only in the Boiler Room. An orange ring shows where steam will burst. It hurts you and the crowd.", icon: 8, chips: "143 1.2 s" },
 ]
 
 /// One text per row of `STATS`.
 pub const GUIDE_VALUES: [str; 17] = [
-    "All increases add up and multiply the base damage. +20% and +30% give x 1.5.",
+    "All increases add up. Then they multiply the base damage.",
     "More attacks. +100% halves the pause between two of them.",
     "Size of the hit area. +100% area is about 41% more reach.",
     "Chance for a critical hit. Above 100% it becomes critical damage. Nothing is wasted.",
     "Multiplier of critical hits. It starts at 1.6.",
-    "Chance that an attack repeats. 150% is one safe repeat and a 50% chance for another.",
+    "Chance that an attack repeats. Above 100% one is safe.",
     "Added to the base before all increases. Best for fast tools.",
     "More letters, coins, bolts, dogs or lines. Each one does full damage.",
     "Chance to set debtors on fire. They keep burning while you walk away.",
     "Your health. New maximum health is filled up at once.",
-    "Subtracted from every hit. At least 20% always gets through. Counterclaim turns each point into 3 base damage.",
+    "Subtracted from every hit. At least 20% always gets through. Counterclaim turns it into damage.",
     "Health per second, all the time.",
     "Walking speed, up to 120% above normal.",
     "Distance from which experience and prizes come to you.",
     "More experience from everything, so more forms.",
     "",
-    "Chance to slow a debtor to 40% speed. Slowed debtors take 20% more damage. Bosses are slowed only a little.",
+    "Chance to slow a debtor to 40% speed. Slowed ones take 20% more damage. Bosses hardly notice.",
 ]
 
 pub const GUIDE_GEAR: [GuideEntry; 6] = [
-    GuideEntry { title: "Finds", text: "Elites, bosses, chests and circles leave equipment. Five slots: hat, coat, gloves, trousers, shoes. Later finds are stronger." },
-    GuideEntry { title: "Rarity", text: "Plain has 2 values, certified 3, notarized 4. Cursed values are 2.2 times as strong and cost health." },
-    GuideEntry { title: "Merging", text: "Merge a find into the piece you wear. All its good values grow by 8% per rank of the find. There is no limit." },
-    GuideEntry { title: "Parcels", text: "You start with one parcel, every boss brings another. A parcel sends a find to your wardrobe forever." },
-    GuideEntry { title: "Leaving", text: "Leave a find behind and get 3 fees for the paperwork." },
-    GuideEntry { title: "Losing", text: "If you lose, finds of the shift are gone, except those you mailed home. Pieces from the wardrobe always come back." },
+    GuideEntry { title: "Finds", text: "Elites, bosses, chests and circles leave equipment. Five slots: hat, coat, gloves, trousers, shoes. Later finds are stronger.", icon: 70, figure: 46 },
+    GuideEntry { title: "Rarity", text: "Plain has 2 values, certified 3, notarized 4. Cursed values are 2.2 times as strong. They cost health.", icon: 57, chips: "70 2|71 3|72 4|73 x2.2" },
+    GuideEntry { title: "Merging", text: "Merge a find into the piece you wear. Its good values grow by 8% per rank. There is no limit.", icon: 137, chips: "137 +8%" },
+    GuideEntry { title: "Parcels", text: "You start with one parcel. Every boss brings another. A mailed find stays in your wardrobe forever.", icon: 136, figure: 46, chips: "136 1|145 +1" },
+    GuideEntry { title: "Leaving", text: "Leave a find behind and get 3 fees. For the paperwork.", icon: 138, chips: "120 +3" },
+    GuideEntry { title: "Losing", text: "If you lose, finds of the shift are gone. Those you mailed home are safe. Wardrobe pieces always come back.", icon: 122, chips: "136 safe|139 safe" },
 ]
 
 pub const TOOL_TEXTS: [str; 10] = [
@@ -108,17 +114,17 @@ pub const RIVAL_TEXTS: [str; 12] = [
     "Fast and tough. The main part of late crowds.",
     "Looks like a chest until you come close. Then it looks like teeth.",
     "Marks a line and charges along it. Step aside, then hit back.",
-    "Heals and hurries its neighbors. When it goes out, it explodes. That hurts them too.",
-    "Dashes along a red line, throws coins in a cone and bites. Enraged it dashes several times.",
-    "Its gaze turns like the hand of a clock. Walk with it or behind it. Paper rings have one gap. Stamps fall from above.",
+    "Heals and hurries its neighbors. When it goes out, it explodes.",
+    "Dashes along a red line, throws coins and bites. Enraged it dashes several times.",
+    "Its gaze turns like the hand of a clock. Walk with it. Paper rings have one gap.",
     "Spins webs that slow you, stomps in a row and calls staff. Leave the web first.",
-    "Builds lines of fire beside you, throws keys that come back, and slams a wide cone. One side is always open.",
+    "Builds lines of fire and throws keys that come back. One side is always open.",
 ]
 
 /// One text per row of `RUNES`, and what each combines well with.
 pub const RUNE_TEXTS: [str; 10] = [
     "Every hit jumps to a debtor nearby for 55% of the damage. Best on fast tools in thick crowds.",
-    "Slows, and slowed debtors can freeze. Frozen ones shatter and hurt their neighbors. Burning ones burst into steam at once. Loves Frozen Assets.",
+    "Slowed debtors can freeze. Frozen ones shatter and hurt their neighbors. Burning ones burst into steam.",
     "Every hit heals a little. Fast tools and large areas heal most. Blood Money doubles it.",
     "90% more area and 70% more damage, but 35% slower. A giant bell empties the screen.",
     "Half again as many plus two, each with 65% damage. Every single hit can still burn, slow or crit.",
@@ -153,7 +159,7 @@ pub fn guide_title(tab: u64, index: u64) -> str {
         1 => GUIDE_FORMS[index].title.clone()
         2 => GUIDE_LOBBY[index].title.clone()
         3 => GUIDE_FIELD[index].title.clone()
-        4 => STATS[value_row(index)].name.clone()
+        4 => capital(STATS[value_row(index)].name)
         5 => TOOLS[index].name.clone()
         6 => if index == 0 { "Clauses" } else { SEALS[index - 1].name.clone() }
         7 => if index < GUIDE_GEAR.len() { GUIDE_GEAR[index].title.clone() } else { "Set: ${SETS[index - GUIDE_GEAR.len()].name}" }
@@ -170,37 +176,96 @@ pub fn World.guide_text(world: World, tab: u64, index: u64) -> Vec<str> {
         2 => [GUIDE_LOBBY[index].text.clone()]
         3 => [GUIDE_FIELD[index].text.clone()]
         4 => [GUIDE_VALUES[value_row(index)].clone()]
+        5 => [TOOL_TEXTS[index].clone()]
+        6 => {
+            if index == 0 { return ["Three seals in the right order form a clause. ${world.progress.clauses.len()} of ${CLAUSES.len()} are found."] }
+            ["Works only in the tool it is pressed into. The same seal in the same socket raises its level. There is no limit."]
+        }
+        7 => if index < GUIDE_GEAR.len() { [GUIDE_GEAR[index].text.clone()] } else { ["Wear two pieces for the first bonus. Wear four and get both."] }
+        9 => [RUNE_TEXTS[index].clone()]
+        _ => [RIVAL_TEXTS[index].clone(), "Health and damage grow with every minute."]
+    }
+}
+
+/// `121 6 s|148 +1` becomes two chips.
+fn read_chips(text: str) -> Vec<Chip> {
+    let chips: Vec<Chip> = []
+    if text.len() == 0 { return chips }
+    for piece in text.split("|") {
+        let space = piece.find(" ") catch { NotFound { .. } => continue }
+        let icon = std.num.parse_u64(piece[0..space]) catch { std.Malformed { .. } | std.Overflow { .. } => continue }
+        chips.push(Chip { icon, label: "${piece[space + 1..piece.len()]}" })
+    }
+    chips
+}
+
+/// Numbers of a page as icons with values.
+pub fn guide_chips(tab: u64, index: u64) -> Vec<Chip> {
+    match tab {
+        0 => read_chips(GUIDE_BASICS[index].chips)
+        1 => read_chips(GUIDE_FORMS[index].chips)
+        2 => read_chips(GUIDE_LOBBY[index].chips)
+        3 => read_chips(GUIDE_FIELD[index].chips)
         5 => {
             let tool = TOOLS[index]
-            let damage = one_digit(tool.damage)
-            [TOOL_TEXTS[index].clone(), "Base damage $damage, one attack every ${one_digit(tool.cooldown)} seconds, ${one_digit(tool.crit * 100.0)}% crit chance."]
+            [
+                Chip { icon: 0, label: one_digit(tool.damage) },
+                Chip { icon: 121, label: "${two_digits(tool.cooldown)} s" },
+                Chip { icon: 3, label: "${one_digit(tool.crit * 100.0)}%" },
+                Chip { icon: 7, label: one_digit(tool.count) },
+            ]
         }
-        6 => {
-            if index > 0 {
-                let seal = SEALS[index - 1]
-                return ["Per level: ${effect_text(seal.stat, seal.value)}, only for the tool it is pressed into.", "The same seal in the same socket again raises its level. There is no limit."]
-            }
-            let lines: Vec<str> = ["Three seals in the right order form a clause: 30% more damage and a rule of its own."]
-            for clause in 0..CLAUSES.len() {
-                let kind = CLAUSES[clause]
-                let first = SEALS[kind.seals[0]].name
-                if world.progress.clauses.contains(clause) { lines.push("${kind.name}: $first, ${SEALS[kind.seals[1]].name}, ${SEALS[kind.seals[2]].name}: ${kind.about}") }
-                else { lines.push("Unknown: starts with $first") }
-            }
-            lines
-        }
+        6 => if index == 0 { [] } else { [Chip { icon: SEALS[index - 1].stat, label: value_text(SEALS[index - 1].stat, SEALS[index - 1].value), good: true }] }
         7 => {
-            if index < GUIDE_GEAR.len() { return [GUIDE_GEAR[index].text.clone()] }
+            if index < GUIDE_GEAR.len() { return read_chips(GUIDE_GEAR[index].chips) }
             let office = SETS[index - GUIDE_GEAR.len()]
-            ["2 pieces: ${effect_text(office.two_stat, office.two_value)}", "4 pieces: ${effect_text(office.four_stat, office.four_value)}", "The second bonus is added to the first."]
+            [Chip { icon: 154, label: "2 worn" }, Chip { icon: office.two_stat, label: value_text(office.two_stat, office.two_value), good: true }, Chip { icon: 154, label: "4 worn" }, Chip { icon: office.four_stat, label: value_text(office.four_stat, office.four_value), good: true }]
         }
-        9 => [RUNES[index].about.clone(), RUNE_TEXTS[index].clone(), "Per level: ${RUNES[index].growth}. One rune per tool, equal runes raise the level."]
-        _ => {
+        8 => {
             let kind = ENEMIES[index]
-            let health = one_digit(kind.health)
-            let speed = one_digit(kind.speed / HERO_SPEED * 100.0)
-            [RIVAL_TEXTS[index].clone(), "Health $health, contact damage ${one_digit(kind.damage)}, speed $speed% of yours, experience ${one_digit(kind.xp)}.", "Health and damage grow with every minute."]
+            [
+                Chip { icon: 9, label: short_number(kind.health) },
+                Chip { icon: 0, label: one_digit(kind.damage) },
+                Chip { icon: 12, label: "${std.f32.round(kind.speed / HERO_SPEED * 100.0).to_u64()}%" },
+                Chip { icon: 14, label: one_digit(kind.xp) },
+            ]
         }
+        _ => []
+    }
+}
+
+pub fn guide_formula(tab: u64, index: u64) -> str {
+    match tab {
+        1 => GUIDE_FORMS[index].formula.clone()
+        4 => match value_row(index) { 0 => "100%|+|20%|+|30%|=x 1.5", 1 => "1 s|/|2|=0.5 s", 5 => "150%|=1 safe|+|50%", 10 => "12|-|5|=7", _ => "" }
+        9 => "Level up|=${RUNES[index].growth}"
+        _ => ""
+    }
+}
+
+/// Figure on a page, or 999 for its icon.
+pub fn guide_figure(tab: u64, index: u64) -> u64 {
+    match tab {
+        0 => GUIDE_BASICS[index].figure
+        1 => GUIDE_FORMS[index].figure
+        2 => GUIDE_LOBBY[index].figure
+        3 => GUIDE_FIELD[index].figure
+        5 => if index == TOOL_DOG { 30 } else { 999 }
+        7 => if index < GUIDE_GEAR.len() { GUIDE_GEAR[index].figure } else { 999 }
+        8 => ENEMIES[index].figure
+        _ => 999
+    }
+}
+
+/// Light behind the picture of a page.
+pub fn guide_color(tab: u64, index: u64) -> u32 {
+    match tab {
+        2 => if index < 8 { BUILDINGS[index].color } else { 0xffd75e }
+        5 => TOOLS[index].color
+        6 => if index > 0 { SEALS[index - 1].color } else { 0xffd75e }
+        9 => RUNES[index].color
+        8 => if ENEMIES[index].figure >= 20 { 0xc9a7ff } else { 0xffb14a }
+        _ => 0xffb14a
     }
 }
 
@@ -252,12 +317,18 @@ pub fn wrap(text: str, room: u64) -> Vec<str> {
 /// Icon of a page.
 pub fn guide_icon(tab: u64, index: u64) -> u64 {
     match tab {
+        0 => GUIDE_BASICS[index].icon
+        1 => GUIDE_FORMS[index].icon
+        2 => GUIDE_LOBBY[index].icon
+        3 => GUIDE_FIELD[index].icon
         4 => stat_icon(value_row(index))
         5 => tool_icon(index)
         6 => if index == 0 { 58 } else { seal_icon(index - 1) }
-        7 => if index < GUIDE_GEAR.len() { 70 + std.num.min(index, 4) } else { 154 }
+        7 => if index < GUIDE_GEAR.len() { GUIDE_GEAR[index].icon } else { 154 }
         8 => if ENEMIES[index].figure >= 20 { 145 } else { 122 }
-        9 => rune_icon(index)
-        _ => GUIDE_TAB_ICONS[tab]
+        _ => rune_icon(index)
     }
 }
+
+/// First letter large, for headlines.
+pub fn capital(word: str) -> str { if word.len() == 0 { "" } else { "${word[0..1].upper()}${word[1..word.len()]}" } }

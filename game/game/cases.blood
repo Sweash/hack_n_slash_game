@@ -181,7 +181,7 @@ fn World.step_cases(mut world: World, input: Input, pressed: u32) {
     if pressed & KEY_LEFT != 0 { world.selected = (world.selected + count - 1) % count }
     if pressed & KEY_DOWN != 0 { world.selected = (world.selected + CASE_COLUMNS) % count }
     if pressed & KEY_UP != 0 { world.selected = (world.selected + count - CASE_COLUMNS) % count }
-    for index in 0..count { if click && case_area(index).holds(input.pointer_x, input.pointer_y) { world.selected = index } }
+    for index in 0..count { if world.hovers(case_area(index)) || click && case_area(index).holds(input.pointer_x, input.pointer_y) { world.selected = index } }
 }
 
 pub const HINT_WALK: u64 = 0

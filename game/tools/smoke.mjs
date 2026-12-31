@@ -27,7 +27,7 @@ for (let seed = 1; seed <= seeds; seed += 1) {
     mostShapes = Math.max(mostShapes, shapes.length / STRIDE)
     if (shapes.length % STRIDE !== 0) throw new Error(`drawing list incomplete in step ${step}`)
     if (!shapes.every(Number.isFinite)) throw new Error(`NaN or Infinity in step ${step}`)
-    const textShapes = shapes.filter((value, index) => index % STRIDE === 0 && value === 2).length
+    const textShapes = shapes.filter((value, index) => index % STRIDE === 0 && (value === 2 || value === 15)).length
     if (texts.length - 1 !== textShapes) throw new Error(`texts do not match the drawing list in step ${step}`)
   }
   console.log(`Seed ${seed}: ${steps} steps ok, at most ${mostShapes} shapes, ${soundCount} sounds, slowest step ${slowest.toFixed(2)} ms, progress ${progress || 'none'}`)

@@ -47,12 +47,13 @@ Needs Blood 0.0.28, Clang 16 or newer, wasm-ld and Node.js 18 or newer.
 blood check && blood lint && blood test
 node tools/build.mjs
 node tools/smoke.mjs
+node tools/menus.mjs forms,gear heavy
 node tools/balance.mjs 6
 node tools/balance.mjs 6 auto 12 '' arena
 node tools/balance.mjs 6 veteran
 ```
 
-`balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. For late parts of a run in the browser, add `#tempo=20` to the address.
+`menus.mjs` takes pictures of menus into `dist/menus`, all of them without a name. `heavy` shows extreme numbers, `empty` a new player. `balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. For late parts of a run in the browser, add `#tempo=20` to the address.
 
 ## Structure
 
@@ -74,6 +75,11 @@ node tools/balance.mjs 6 veteran
 | `game/particles.blood` | Visual particles with their own random numbers |
 | `game/icons.blood` | Icon and figure numbers, directions |
 | `game/view.blood`, `game/draw.blood`, `game/layout.blood` | Drawing and places of buttons |
+| `game/view_parts.blood` | Shared parts of every menu: headlines, buttons, values, seals of wax |
+| `game/view_cards.blood` | Forms, writs, equipment, seals and runes to choose from |
+| `game/view_menus.blood`, `game/view_buildings.blood` | Start, pause and result, inside of the buildings |
+| `game/view_pages.blood` | Character, wardrobe, case files and guide |
+| `game/example.blood` | Filled worlds for pictures of the menus |
 | `web/` | Browser host, figures and sounds |
 
 Figures and sounds were made for this game. There are no external assets. See the [design brief](../docs/design.md).

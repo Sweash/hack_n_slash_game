@@ -94,3 +94,8 @@ namespace game.wasm
 @export("game_debug") pub fn game_debug(handle: u64, minutes: f32, mode: u32, place: u32, boss: u32) {
     std.hot.with_box_mut<game.World, ()>(handle) { mut world => world.start_late(minutes, mode.to_u64(), place.to_u64(), boss.to_u64()) }
 }
+
+/// Only for tools/menus.mjs: opens a screen with example data. Nothing in the game calls it.
+@export("game_example") pub fn game_example(handle: u64, number: u32, heavy: u32) {
+    std.hot.with_box_mut<game.World, ()>(handle) { mut world => world.show_example(number.to_u64(), heavy != 0) }
+}

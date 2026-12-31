@@ -224,6 +224,10 @@ pub struct World {
     pub phase: Phase = .Title
     pub rng: std.rand.Rng
     pub previous_held: u32 = 0
+    /// Last place of the pointer, and whether it moved in this step.
+    pub pointer_x: f32 = 0.0
+    pub pointer_y: f32 = 0.0
+    pub pointer_moved: bool = false
     pub progress: Progress = Progress {}
     /// Set when the host should store `progress`.
     pub save_pending: bool = false
@@ -538,6 +542,10 @@ pub fn World.step(mut world: World, input: Input) {
     world.blink += STEP_SECONDS
     let pressed = input.held & ~world.previous_held
     world.previous_held = input.held
+    world.pointer_moved = input.pointer_x != world.pointer_x || input.pointer_y != world.pointer_y
+    world.pointer_x = input.pointer_x
+    world.pointer_y = input.pointer_y
+    if world.phase == .Over || world.phase == .Won { world.open_seconds += STEP_SECONDS }
     world.notice_left = std.f32.max(world.notice_left - STEP_SECONDS, 0.0)
     if world.phase == .Playing || world.phase == .Forms { world.hint_left = std.f32.max(world.hint_left - STEP_SECONDS, 0.0) }
     world.case_news_left = std.f32.max(world.case_news_left - STEP_SECONDS, 0.0)
@@ -575,14 +583,15 @@ pub fn World.step(mut world: World, input: Input) {
         .Wardrobe => world.step_wardrobe(input, pressed)
         .Runes => world.step_runes(input, pressed)
         .Cases => world.step_cases(input, pressed)
-        .Over => if confirm || click { world.to_lobby() }
+        // A held mouse button of the last fight must not skip the result.
+        .Over => if confirm || click && world.open_seconds > 0.6 { world.to_lobby() }
         .Won => {
             if world.mode == MODE_BOSS && (confirm || click || pause) { world.to_lobby() }
-            else if confirm || click {
+            else if confirm || click && AGAIN_AREA.holds(input.pointer_x, input.pointer_y) {
                 world.endless = true
                 world.phase = .Playing
                 world.tell("Overtime. There is no end now.")
-            } else if pause { world.to_lobby() }
+            } else if pause || click && LEAVE_AREA.holds(input.pointer_x, input.pointer_y) { world.to_lobby() }
         }
     }
 }
@@ -614,6 +623,7 @@ pub fn World.buy_office(mut world: World, index: u64) {
 /// Books the result of a run. A won run is booked again when overtime ends, with new fees only.
 pub fn World.finish(mut world: World, won: bool) {
     world.phase = if won { .Won } else { .Over }
+    world.open_seconds = 0.0
     if world.mode == MODE_DUNGEON {
         world.progress.best_seconds = std.num.max(world.progress.best_seconds, world.seconds.to_u64())
         world.progress.best_level = std.num.max(world.progress.best_level, world.level)

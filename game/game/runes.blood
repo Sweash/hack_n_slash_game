@@ -51,6 +51,7 @@ fn World.step_runes(mut world: World, input: Input, pressed: u32) {
     if pressed & KEY_LEFT != 0 { world.rune_chosen = (world.rune_chosen + 2) % 3 }
     if pressed & KEY_DOWN != 0 { world.selected = (world.selected + 1) % count }
     if pressed & KEY_UP != 0 { world.selected = (world.selected + count - 1) % count }
+    for row in 0..count { if world.hovers(rune_tool_area(row)) { world.selected = row } }
     if click {
         for row in 0..count {
             if rune_tool_area(row).holds(input.pointer_x, input.pointer_y) {
