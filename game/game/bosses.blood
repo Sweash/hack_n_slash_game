@@ -128,13 +128,15 @@ pub fn Zone.holds(zone: Zone, x: f32, y: f32, body: f32) -> bool {
 
 pub fn World.quake(mut world: World, strength: f32) { world.shake = std.f32.min(std.f32.max(world.shake, strength), 1.0) }
 
+const SHOT_LIMIT: u64 = 220
+
 fn World.warn(mut world: World, warning: Warning) {
     if world.warnings.len() < 80 { world.warnings.push(warning) }
     world.hear(SOUND_WARNING)
 }
 
 fn World.shoot(mut world: World, x: f32, y: f32, angle: f32, speed: f32, left: f32, damage: f32, look: u64) {
-    if world.shots.len() >= 220 { return }
+    if world.shots.len() >= SHOT_LIMIT { return }
     world.shots.push(Shot { x, y, speed_x: std.f32.cos(angle) * speed, speed_y: std.f32.sin(angle) * speed, left, damage, look })
 }
 
@@ -329,6 +331,7 @@ fn World.close_walls(mut world: World, mut enemy: Enemy, angle: f32, pace: f32) 
 fn World.call_staff(mut world: World, enemy: Enemy, count: u64) {
     world.sounds.push(SOUND_BELL)
     for number in 0..count {
+        if !world.has_room() { return }
         world.add_enemy(if number % 3 == 2 { KIND_DEBTOR } else { KIND_RUNNER }, false)
         let last = world.enemies.len() - 1
         let angle = number.to_f32() * std.f32.TAU / count.to_f32()
@@ -379,6 +382,7 @@ pub fn World.run_warnings(mut world: World) {
             }
             EFFECT_KEYS => {
                 for index in 0..5 {
+                    if world.shots.len() >= SHOT_LIMIT { break }
                     let way = angle + (index.to_f32() - 2.0) * 0.27
                     world.shoot(x, y, way, 330.0, 2.6, warning.damage, 2)
                     let last = world.shots.len() - 1

@@ -50,12 +50,16 @@ pub fn World.run_events(mut world: World) {
     }
 }
 
-fn World.guest(mut world: World, kind: u64, x: f32, y: f32) {
-    if world.enemies.len() >= CROWD_CAP { return }
+pub fn World.has_room(world: World) -> bool { world.enemies.len() < CROWD_CAP }
+
+/// Puts a rival at a place. False when the crowd is full, then nobody came.
+fn World.guest(mut world: World, kind: u64, x: f32, y: f32) -> bool {
+    if !world.has_room() { return false }
     world.add_enemy(kind, false)
     let last = world.enemies.len() - 1
     world.enemies[last].x = x
     world.enemies[last].y = y
+    true
 }
 
 pub fn World.start_event(mut world: World, kind: u64) {
@@ -72,7 +76,7 @@ pub fn World.start_event(mut world: World, kind: u64) {
             for index in 0..count {
                 let angle = index.to_f32() * std.f32.TAU / count.to_f32()
                 if turn_between(angle, gap) < 0.35 { continue }
-                world.guest(if minutes > 9.0 && index % 2 == 0 { KIND_GHOST } else { KIND_DEBTOR }, hero_x + std.f32.cos(angle) * 350.0, hero_y + std.f32.sin(angle) * 350.0)
+                let _ = world.guest(if minutes > 9.0 && index % 2 == 0 { KIND_GHOST } else { KIND_DEBTOR }, hero_x + std.f32.cos(angle) * 350.0, hero_y + std.f32.sin(angle) * 350.0)
             }
         }
         EVENT_COLUMN => {
@@ -82,7 +86,7 @@ pub fn World.start_event(mut world: World, kind: u64) {
             for index in 0..count {
                 let back = (index / 3).to_f32() * 30.0
                 let beside = ((index % 3).to_f32() - 1.0) * 27.0
-                world.guest(KIND_RUNNER, world.event_x - way_x * back - way_y * beside, world.event_y - way_y * back + way_x * beside)
+                if !world.guest(KIND_RUNNER, world.event_x - way_x * back - way_y * beside, world.event_y - way_y * back + way_x * beside) { break }
                 let last = world.enemies.len() - 1
                 world.enemies[last].rush_x = way_x * 285.0
                 world.enemies[last].rush_y = way_y * 285.0
@@ -94,14 +98,14 @@ pub fn World.start_event(mut world: World, kind: u64) {
             for _ in 0..(16.0 + size * 3.6).to_u64() {
                 let way = angle + world.rng.range_f32(-0.5, 0.5)
                 let far = world.rng.range_f32(480.0, 640.0)
-                world.guest(KIND_RUNNER, hero_x + std.f32.cos(way) * far, hero_y + std.f32.sin(way) * far)
+                let _ = world.guest(KIND_RUNNER, hero_x + std.f32.cos(way) * far, hero_y + std.f32.sin(way) * far)
             }
         }
         EVENT_PARADE => {
             let angle = world.rng.range_f32(0.0, std.f32.TAU)
             for index in 0..(4.0 + size * 0.5).to_u64() {
                 let way = angle + (index.to_f32() - 4.0) * 0.12
-                world.guest(if index % 3 == 0 { KIND_BRUTE } else { KIND_SAFE }, hero_x + std.f32.cos(way) * 500.0, hero_y + std.f32.sin(way) * 500.0)
+                let _ = world.guest(if index % 3 == 0 { KIND_BRUTE } else { KIND_SAFE }, hero_x + std.f32.cos(way) * 500.0, hero_y + std.f32.sin(way) * 500.0)
             }
         }
         _ => {
@@ -109,7 +113,7 @@ pub fn World.start_event(mut world: World, kind: u64) {
             for index in 0..(14.0 + size).to_u64() {
                 let way = angle + world.rng.range_f32(-0.35, 0.35)
                 let far = world.rng.range_f32(470.0, 600.0)
-                world.guest(if index % 5 == 0 { KIND_MONK } else { KIND_GHOST }, hero_x + std.f32.cos(way) * far, hero_y + std.f32.sin(way) * far)
+                let _ = world.guest(if index % 5 == 0 { KIND_MONK } else { KIND_GHOST }, hero_x + std.f32.cos(way) * far, hero_y + std.f32.sin(way) * far)
             }
         }
     }
@@ -125,9 +129,14 @@ pub fn World.run_gifts(mut world: World) {
     let distance = if world.mode == MODE_ARENA { world.rng.range_f32(120.0, 200.0) } else { world.rng.range_f32(240.0, 420.0) }
     let x = world.hero_x + std.f32.cos(angle) * distance
     let y = world.hero_y + std.f32.sin(angle) * distance
+    // Behind the wall of the arena nobody could reach it.
+    let away = std.f32.hypot(x, y)
+    if world.mode == MODE_ARENA && away > ARENA_RADIUS - 40.0 {
+        x = x * (ARENA_RADIUS - 40.0) / away
+        y = y * (ARENA_RADIUS - 40.0) / away
+    }
     let roll = world.rng.below(10)
-    if roll < 3 && world.minutes() > 2.5 {
-        world.guest(KIND_MIMIC, x, y)
+    if roll < 3 && world.minutes() > 2.5 && world.guest(KIND_MIMIC, x, y) {
         world.enemies[world.enemies.len() - 1].hidden = true
     } else if roll < 6 { world.drops.push(Drop { x, y, value: 0.0, prize: 5 }) }
     else if roll < 8 { world.drops.push(Drop { x, y, value: 0.0, prize: 6 }) }
@@ -148,17 +157,18 @@ fn World.reveal(mut world: World, mut enemy: Enemy) {
 pub fn World.open_chest(mut world: World, x: f32, y: f32) {
     world.count(COUNT_CHESTS, 1)
     let roll = world.rng.below(100)
-    if roll < 18 && world.minutes() > 2.0 {
-        world.guest(KIND_MIMIC, x, y)
+    if roll < 18 && world.minutes() > 2.0 && world.guest(KIND_MIMIC, x, y) {
         let last = world.enemies.len() - 1
         world.enemies[last].elite = true
         world.enemies[last].health = world.enemies[last].health * 3.0
         world.enemies[last].health_full = world.enemies[last].health
         let enemy = world.enemies[last]
         world.reveal(mut enemy)
+        world.hear(SOUND_MIMIC)
         world.enemies[last] = enemy
         return
     }
+    world.hear(SOUND_CHEST)
     if roll < 48 { world.drops.push(Drop { x: x + 14.0, y, value: 0.0, prize: 4 }) }
     else if roll < 72 { world.drops.push(Drop { x: x + 14.0, y, value: 0.0, prize: 3 }) }
     else if roll < 88 { for number in 0..2 { world.drops.push(Drop { x: x + 14.0 - number.to_f32() * 28.0, y, value: 0.0, stamp: true, prize: 1 }) } }

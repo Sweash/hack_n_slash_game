@@ -97,6 +97,11 @@ fn World.carve_automatically(mut world: World) {
             }
         }
     }
+    // Nothing fits: an old rune is worth more than a fresh one of another kind.
+    if world.runes[world.tools[best_row]].level > 0 && world.runes[world.tools[best_row]].rune != world.rune_offers[best_offer] {
+        world.close_runes()
+        return
+    }
     world.rune_chosen = best_offer
     world.carve_rune(best_row)
 }
@@ -119,9 +124,9 @@ fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bo
             for _ in 0..world.sheets[tool].rune_level {
                 if world.rune_budget == 0 { return }
                 let near = world.enemies_near(x, y, 120.0)
-                if near.len() < 2 { return }
+                near.retain { other => other != index }
+                if near.len() == 0 { return }
                 let target = near[world.rng.below(near.len())]
-                if target == index { continue }
                 world.rune_budget -= 1
                 let away_x = world.enemies[target].x - x
                 let away_y = world.enemies[target].y - y
@@ -154,7 +159,7 @@ fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bo
             if world.rune_budget == 0 { return }
             world.rune_budget -= 1
             let gain = 0.09 * level * (if world.sheets[tool].clause == CLAUSE_BLOOD { 2.0 } else { 1.0 })
-            world.health = std.f32.min(world.health + gain, world.health_full)
+            world.heal(gain)
             if world.dust.below(6) == 0 { world.spray(PARTICLE_MAGIC, x, y, 1, std.f32.atan2(world.hero_y - y, world.hero_x - x), 0.2, 0xe5484d) }
         }
         RUNE_MIDAS => {

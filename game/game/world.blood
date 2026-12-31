@@ -231,16 +231,41 @@ pub const MARK_REVEAL: u64 = 17
     pub hints: Vec<u64> = []
 }
 
+/// Largest number that a save may hold. Everything above is damage and would overflow later.
+pub const SAVE_LIMIT: u64 = 1000000000000000
+/// Largest level of anything that is bought, charged or opened between shifts.
+pub const LEVEL_LIMIT: u64 = 9999
+
+/// Keeps only known numbers, and each of them once.
+fn keep_known(mut numbers: Vec<u64>, limit: u64) {
+    let known: Vec<u64> = []
+    for number in numbers { if number < limit && !known.contains(number) { known.push(number) } }
+    numbers = known
+}
+
 /// Unreadable saves count as empty.
 pub fn Progress.parse(saved: str) -> Progress {
     let progress = std.json.decode<Progress>(saved) catch { std.json.Bad { .. } => Progress {} }
     if progress.hero >= HEROES.len() { progress.hero = 0 }
     if progress.focus >= FOCUSES.len() { progress.focus = 0 }
+    progress.best_seconds = std.num.min(progress.best_seconds, SAVE_LIMIT)
+    progress.best_level = std.num.min(progress.best_level, SAVE_LIMIT)
+    progress.runs = std.num.min(progress.runs, SAVE_LIMIT)
+    progress.wins = std.num.min(progress.wins, SAVE_LIMIT)
+    progress.fees = std.num.min(progress.fees, SAVE_LIMIT)
+    progress.wave_best = std.num.min(progress.wave_best, SAVE_LIMIT)
+    progress.boss_best = std.num.min(progress.boss_best, LEVEL_LIMIT)
+    progress.case_best = std.num.min(progress.case_best, LEVEL_LIMIT)
+    for level in mut progress.office { level = std.num.min(level, LEVEL_LIMIT) }
+    for level in mut progress.pylons { level = std.num.min(level, LEVEL_LIMIT) }
+    for sum in mut progress.counts { sum = std.num.min(sum, SAVE_LIMIT) }
     progress.case_level = std.num.min(progress.case_level, progress.case_best)
     if progress.place >= PLACE_COUNT { progress.place = 0 }
     if progress.pylon >= PYLONS.len() { progress.pylon = 0 }
-    progress.rituals.retain { ritual => ritual < RITUALS.len() }
-    progress.cases.retain { number => number < CASES.len() }
+    keep_known(mut progress.rituals, RITUALS.len())
+    keep_known(mut progress.cases, CASES.len())
+    keep_known(mut progress.hints, HINTS.len())
+    keep_known(mut progress.clauses, CLAUSES.len())
     progress.repair_locker()
     progress
 }
@@ -539,6 +564,7 @@ fn World.reset_run(mut world: World) {
 pub fn World.start_run(mut world: World) {
     if !world.progress.hero_open(world.progress.hero) {
         world.sounds.push(SOUND_DENY)
+        world.mode = MODE_DUNGEON
         return
     }
     world.reset_run()
@@ -640,6 +666,7 @@ pub fn World.step(mut world: World, input: Input) {
         // A held mouse button of the last fight must not skip the result.
         .Over => if confirm || click && world.open_seconds > 0.6 { world.to_lobby() }
         .Won => {
+            click = click && world.open_seconds > 0.6
             if world.mode == MODE_BOSS && (confirm || click || pause) { world.to_lobby() }
             else if confirm || click && AGAIN_AREA.holds(input.pointer_x, input.pointer_y) {
                 world.endless = true
@@ -736,6 +763,11 @@ fn World.play(mut world: World, input: Input) {
     world.fly_clips()
     world.run_blasts()
     world.bury_dead()
+    // A won shift is booked already. Whatever still flies cannot lose it again.
+    if world.phase != .Playing {
+        world.health = std.f32.max(world.health, 1.0)
+        return
+    }
     world.collect_drops()
     world.move_shots()
     world.age_marks()
@@ -799,6 +831,9 @@ fn World.move_hero(mut world: World, input: Input) {
     if push_x < -0.1 * length { world.face_left = true }
     if push_x > 0.1 * length { world.face_left = false }
 }
+
+/// Every kind of healing. With the lights out nothing heals.
+pub fn World.heal(mut world: World, amount: f32) { if !world.dark { world.health = std.f32.min(world.health + amount, world.health_full) } }
 
 /// Damage to the bailiff. Armor subtracts, at least one fifth always gets through.
 pub fn World.hurt(mut world: World, damage: f32, source: u64) {

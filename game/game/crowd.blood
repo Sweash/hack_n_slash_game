@@ -80,8 +80,8 @@ pub fn World.add_enemy(mut world: World, kind: u64, elite: bool) {
     let (x, y) = world.edge_place()
     let minutes = world.minutes()
     let factor: f32 = if elite { 9.0 } else { 1.0 }
-    let health = ENEMIES[kind].health * toughness(minutes) * factor * std.f32.pow(1.4, world.case_level.to_f32()) * world.health_factor
-    let damage = ENEMIES[kind].damage * menace(minutes) * std.f32.pow(1.12, world.case_level.to_f32()) * world.damage_factor * (if elite { 1.4 } else { 1.0 })
+    let health = std.f32.min(ENEMIES[kind].health * toughness(minutes) * factor * std.f32.pow(1.4, world.case_level.to_f32()) * world.health_factor, STRENGTH_LIMIT * 1000000.0)
+    let damage = std.f32.min(ENEMIES[kind].damage * menace(minutes) * std.f32.pow(1.12, world.case_level.to_f32()) * world.damage_factor * (if elite { 1.4 } else { 1.0 }), STRENGTH_LIMIT * 1000000.0)
     world.serial += 1
     let wait = world.rng.range_f32(1.0, 4.0)
     world.enemies.push(Enemy { serial: world.serial, kind, x, y, health, health_full: health, damage, elite, wait })
@@ -121,7 +121,7 @@ pub fn World.fill_crowd(mut world: World) {
     if world.elite_left <= 0.0 {
         world.elite_left = std.f32.max(40.0 - minutes, 18.0) * world.elite_factor / (if world.mode == MODE_ARENA { 2.0 } else { 1.0 })
         let kind = world.pick_kind()
-        world.add_enemy(kind, true)
+        if world.has_room() { world.add_enemy(kind, true) }
     }
     world.spawn_left -= STEP_SECONDS
     if world.spawn_left > 0.0 { return }
@@ -198,7 +198,7 @@ pub fn World.move_crowd(mut world: World) {
             else if enemy.rush_left > 0.0 { enemy.face = direction_of(way_x, way_y) }
             else { enemy.face = direction_of(away_x, away_y) }
         }
-        if distance < radius + HERO_RADIUS && enemy.frozen_left <= 0.0 {
+        if distance < radius + HERO_RADIUS && enemy.frozen_left <= 0.0 && enemy.health > 0.0 {
             let blow = enemy.damage * (if dashing { 1.1 } else { 1.0 })
             if blow > touch {
                 touch = blow
@@ -405,7 +405,7 @@ pub fn World.collect_drops(mut world: World) {
     }
     world.fees += coins
     if snacks > 0.0 { world.count(COUNT_SNACKS, snacks.to_u64()) }
-    world.health = std.f32.min(world.health + snacks * SNACK_HEAL * world.health_full, world.health_full)
+    world.heal(snacks * SNACK_HEAL * world.health_full)
     world.drops.retain { drop => drop.value >= 0.0 }
     if gained > 0.0 { world.hear(SOUND_PICKUP) }
     if coins > 0.0 { world.hear(SOUND_COIN) }

@@ -20,6 +20,8 @@ fn World.nearest_enemy(world: World, limit: f32) -> Option<u64> {
 
 /// One hit of a tool: critical, burning, numbers, and the chance for an explosion on a kill.
 pub fn World.strike(mut world: World, index: u64, tool: u64) {
+    // An earlier hit of the same attack settled it already. Nobody is settled twice.
+    if world.enemies[index].health <= 0.0 { return }
     let sheet = world.sheets[tool]
     let damage = sheet.damage * world.rng.range_f32(0.9, 1.1)
     if world.writs[WRIT_PANIC] > 0 && world.health < world.health_full * 0.5 {
@@ -42,7 +44,7 @@ pub fn World.strike(mut world: World, index: u64, tool: u64) {
     if sheet.clause == CLAUSE_FORECLOSURE && !boss && world.enemies[index].health < world.enemies[index].health_full * 0.15 { world.enemies[index].health = 0.0 }
     if world.enemies[index].health <= 0.0 {
         world.tool_kills[tool] += 1.0
-        if sheet.clause == CLAUSE_BLOOD { world.health = std.f32.min(world.health + 0.4, world.health_full) }
+        if sheet.clause == CLAUSE_BLOOD { world.heal(0.4) }
     }
     if sheet.clause == CLAUSE_SCORCHED && world.blasts.len() < 24 && world.rng.unit_f32() < 0.1 {
         let x = world.enemies[index].x

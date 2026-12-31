@@ -473,3 +473,185 @@ test "short texts stay short and have icons" {
     for line in 0..LINES.len() { assert Form { line, tier: 1 }.icon() < 17 }
     for tab in 0..GUIDE_TABS.len() { for index in 0..guide_count(tab) { assert guide_icon(tab, index) < 156 } }
 }
+
+test "damaged and huge saves load and play" {
+    let most = "18446744073709551615"
+    let list = "[$most,$most,$most,$most,$most,$most]"
+    let saved = "{\"best_seconds\":$most,\"best_level\":$most,\"runs\":$most,\"wins\":$most,\"fees\":$most,\"office\":$list,\"case_level\":$most,\"case_best\":$most,\"boss_best\":$most,\"wave_best\":$most,\"pylons\":$list,\"counts\":$list,\"cases\":[23,23,23,99],\"clauses\":[1,1],\"hints\":$list}"
+    for mode in 0..3 {
+        let world = World.new(1)
+        world.progress = Progress.parse(saved)
+        assert world.progress.cases.len() == 1
+        assert world.progress.clauses.len() == 1
+        assert world.progress.hints.len() == 0
+        world.enter_building(mode)
+        world.start_mode(mode)
+        for _ in 0..60 { world.keep_going(Input {}) }
+        world.finish_site(Site { kind: SITE_PYLON, x: 0.0, y: 0.0 })
+        let _ = world.roll_item(1)
+        world.finish(true)
+        assert Progress.parse(std.json.encode(world.progress)).fees >= SAVE_LIMIT
+    }
+}
+
+test "merges without end stay a number and keep the wardrobe" {
+    let world = on_shift(2)
+    world.worn[0] = Item { slot: 0, rarity: 3, office: 0, stats: [0, 1, 15, 9], values: [0.5, 0.5, 0.0, -30.0], real: true, home: 1 }
+    world.progress.locker = Vec.filled(ITEM_NUMBERS, 0.0)
+    for _ in 0..600 {
+        world.found = [Item { slot: 0, rarity: 3, real: true }]
+        world.decide_gear(1)
+    }
+    assert std.f32.is_finite(world.sheets[TOOL_GAVEL].damage)
+    // Another hat on top does not take the merges away.
+    world.found = [Item { slot: 0, real: true }]
+    world.decide_gear(0)
+    assert world.progress.locker[3] == 600.0
+    assert Progress.parse(std.json.encode(world.progress)).item_count() == 1
+}
+
+test "rivals stay settleable after hours" {
+    let world = on_shift(3)
+    world.seconds = 60000.0
+    world.case_level = 50
+    for kind in 0..ENEMIES.len() {
+        world.add_enemy(kind, true)
+        let last = world.enemies.len() - 1
+        assert std.f32.is_finite(world.enemies[last].health * 7.0)
+        assert std.f32.is_finite(world.enemies[last].damage * 7.0)
+    }
+}
+
+test "a won shift is not lost in the same step" {
+    let world = on_shift(4)
+    let boss = world.place_rival(KIND_AUDITOR, 300.0, 0.0)
+    world.enemies[boss].health = 0.0
+    world.health = 0.5
+    world.shots.push(Shot { x: 0.0, y: 0.0, speed_x: 0.0, speed_y: 0.0, left: 1.0, damage: 50.0 })
+    world.step(Input {})
+    assert world.phase == .Won
+    assert world.progress.runs == 1
+    assert world.health >= 1.0
+    // A click of the last fight does not close the result.
+    world.step(Input { held: KEY_POINTER, pointer_x: LEAVE_AREA.x, pointer_y: LEAVE_AREA.y })
+    assert world.phase == .Won
+}
+
+test "a full crowd changes nobody" {
+    let world = on_shift(5)
+    world.seconds = 900.0
+    while world.has_room() { world.add_enemy(KIND_DEBTOR, false) }
+    let last = world.enemies.len() - 1
+    let health = world.enemies[last].health
+    for kind in 0..EVENTS.len() { world.start_event(kind) }
+    world.post_guards(0.0, 0.0)
+    for _ in 0..40 {
+        world.open_chest(0.0, 0.0)
+        world.gift_left = 0.0
+        world.run_gifts()
+    }
+    assert world.enemies.len() == CROWD_CAP
+    assert world.enemies[last].health == health
+    assert !world.enemies[last].elite && !world.enemies[last].guard && !world.enemies[last].hidden
+    assert world.enemies[last].rush_left == 0.0
+}
+
+test "a mimic in the arena stays in reach" {
+    let world = World.new(6)
+    world.start_mode(MODE_ARENA)
+    world.seconds = 300.0
+    world.hero_x = ARENA_RADIUS
+    for _ in 0..60 {
+        world.gift_left = 0.0
+        world.run_gifts()
+    }
+    let hidden: u64 = 0
+    for enemy in world.enemies {
+        if !enemy.hidden { continue }
+        hidden += 1
+        assert std.f32.hypot(enemy.x, enemy.y) < ARENA_RADIUS
+    }
+    assert hidden > 0
+}
+
+test "lights out means no healing at all" {
+    let world = World.new(7)
+    world.progress.rituals = [RITUAL_DARK]
+    world.start_mode(MODE_DUNGEON)
+    world.health = 40.0
+    world.skip_forms()
+    let victim = world.place_rival(KIND_DEBTOR, 30.0, 0.0)
+    world.sheets[TOOL_GAVEL].clause = CLAUSE_BLOOD
+    world.sheets[TOOL_GAVEL].rune = RUNE_VAMPIRE
+    world.sheets[TOOL_GAVEL].rune_level = 5
+    world.rune_budget = 40
+    world.strike(victim, TOOL_GAVEL)
+    assert world.health == 40.0
+}
+
+test "nobody is settled twice and the dead do not hit" {
+    let world = on_shift(8)
+    let victim = world.place_rival(KIND_DEBTOR, 5.0, 0.0)
+    for _ in 0..5 { world.strike(victim, TOOL_GAVEL) }
+    assert world.enemies[victim].health <= 0.0
+    assert world.tool_kills[TOOL_GAVEL] == 1.0
+    let before = world.health
+    world.move_crowd()
+    assert world.health == before
+}
+
+test "ricochet always finds the neighbor" {
+    let world = on_shift(9)
+    let first = world.place_rival(KIND_SAFE, 100.0, 0.0)
+    let second = world.place_rival(KIND_SAFE, 140.0, 0.0)
+    world.sheets[TOOL_GAVEL].rune = RUNE_RICOCHET
+    world.sheets[TOOL_GAVEL].rune_level = 3
+    world.sheets[TOOL_GAVEL].damage = 1.0
+    world.rune_budget = 40
+    world.strike(first, TOOL_GAVEL)
+    assert world.enemies[second].health < world.enemies[second].health_full
+    assert world.rune_budget == 37
+}
+
+test "auto sign never overwrites a level for something new" {
+    let world = on_shift(10)
+    world.auto_sign = true
+    world.runes[TOOL_GAVEL] = Rune { rune: RUNE_ECHO, level: 6 }
+    world.runes_open = 1
+    world.open_runes()
+    world.rune_offers = [RUNE_FROST, RUNE_MIDAS, RUNE_GLASS]
+    for _ in 0..30 { world.step(Input {}) }
+    assert world.runes[TOOL_GAVEL].level == 6
+    assert world.runes_open == 0
+    for place in 0..SOCKETS { world.sockets[place] = Socket { seal: 0, level: 4 } }
+    world.seals_open = 1
+    world.open_seals()
+    world.seal_offers = [1, 2, 3]
+    for _ in 0..30 { world.step(Input {}) }
+    for place in 0..SOCKETS { assert world.sockets[place].level == 4 }
+    assert world.seals_open == 0
+}
+
+test "a chest makes one sound, its own" {
+    let creaks: u64 = 0
+    let teeth: u64 = 0
+    for seed in 0..40 {
+        let world = on_shift(seed)
+        world.seconds = 300.0
+        world.sounds.clear()
+        world.finish_site(Site { kind: SITE_CHEST, x: 0.0, y: 0.0 })
+        assert world.sounds.contains(SOUND_CHEST) != world.sounds.contains(SOUND_MIMIC)
+        if world.sounds.contains(SOUND_MIMIC) { teeth += 1 } else { creaks += 1 }
+    }
+    assert teeth > 0 && creaks > 0
+}
+
+test "the wardrobe changes the values in the lobby at once" {
+    let world = World.new(11)
+    let item = Item { slot: 0, stats: [10, 15, 15, 15], values: [6.0, 0.0, 0.0, 0.0], real: true }
+    for number in item.numbers() { world.progress.locker.push(number) }
+    world.toggle_item(0)
+    assert world.armor == 6.0
+    world.scrap_item(0)
+    assert world.armor == 0.0
+}

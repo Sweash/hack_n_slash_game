@@ -431,16 +431,19 @@ pub const FOCUSES: [FocusKind; 5] = [
     FocusKind { name: "experience", damage: 0.9, reach: 0.9, survival: 0.9, growth: 2.6 },
 ]
 
+/// Keeps numbers finite in shifts that last for hours. Infinite health could never be settled.
+pub const STRENGTH_LIMIT: f32 = 1000000000000000000000000.0
+
 /// Health factor of enemies after `minutes`.
 pub fn toughness(minutes: f32) -> f32 {
     let early = 1.0 + 0.2 * minutes + 0.02 * minutes * minutes + 0.019 * minutes * minutes * minutes
-    if minutes > RUN_MINUTES { early * std.f32.pow(1.16, minutes - RUN_MINUTES) } else { early }
+    if minutes > RUN_MINUTES { std.f32.min(early * std.f32.pow(1.16, minutes - RUN_MINUTES), STRENGTH_LIMIT) } else { early }
 }
 
 /// Damage factor of enemies after `minutes`.
 pub fn menace(minutes: f32) -> f32 {
     let early = 1.0 + 0.1 * minutes + 0.005 * minutes * minutes
-    if minutes > RUN_MINUTES { early * std.f32.pow(1.10, minutes - RUN_MINUTES) } else { early }
+    if minutes > RUN_MINUTES { std.f32.min(early * std.f32.pow(1.10, minutes - RUN_MINUTES), STRENGTH_LIMIT) } else { early }
 }
 
 /// Number of living enemies the crowd aims for.

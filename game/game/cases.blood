@@ -59,7 +59,7 @@ pub const GIFT_NAMES: [str; 6] = ["", "+1 parcel per shift", "+1 redraw stamp pe
 pub const GIFT_ICONS: [u64; 6] = [120, 136, 43, 50, 100, 40]
 
 pub const CASES: [CaseKind; 30] = [
-    CaseKind { name: "First Hundred", about: "Settle 500 debtors", icon: 122, measure: 0, goal: 500, fees: 40 },
+    CaseKind { name: "First Stack", about: "Settle 500 debtors", icon: 122, measure: 0, goal: 500, fees: 40 },
     CaseKind { name: "Backlog", about: "Settle 10000 debtors", icon: 122, measure: 0, goal: 10000, fees: 150 },
     CaseKind { name: "Mass Lawsuit", about: "Settle 100000 debtors", icon: 122, measure: 0, goal: 100000, fees: 800, gift: 2 },
     CaseKind { name: "Golden Ring", about: "Settle 10 elites", icon: 154, measure: 1, goal: 10, fees: 50 },
