@@ -18,6 +18,8 @@ pub const SNACK_HEAL: f32 = 0.2
 
 pub const RUN_MINUTES: f32 = 20.0
 pub const CROWD_LIMIT: f32 = 900.0
+/// Living lawyers at most, plus one per minute.
+pub const LAWYERS: f32 = 4.0
 
 /// Strength gained by a shelved form per level waited.
 pub const INTEREST: f32 = 0.15
@@ -108,16 +110,16 @@ pub struct ToolKind {
 }
 
 pub const TOOLS: [ToolKind; 11] = [
-    ToolKind { name: "Gavel", about: "Swings at the nearest debtor", damage: 24.0, cooldown: 0.85, radius: 88.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xe8b04a },
-    ToolKind { name: "Red Letter", about: "Mail that pierces", damage: 22.0, cooldown: 0.75, radius: 12.0, count: 3.0, crit: 0.10, burn: 0.0, color: 0xe5484d },
-    ToolKind { name: "Final Notice", about: "Lightning on random debtors", damage: 34.0, cooldown: 1.35, radius: 44.0, count: 2.0, crit: 0.10, burn: 0.0, color: 0x7fd1ff },
-    ToolKind { name: "Small Change", about: "Coins circle around you", damage: 14.0, cooldown: 0.32, radius: 82.0, count: 3.0, crit: 0.05, burn: 0.0, color: 0xffd75e },
-    ToolKind { name: "Burning Files", about: "Sets the ground on fire", damage: 9.0, cooldown: 2.3, radius: 54.0, count: 1.0, crit: 0.0, burn: 0.35, color: 0xff7a33 },
+    ToolKind { name: "Gavel", about: "Swings at the nearest debtor", damage: 30.0, cooldown: 0.85, radius: 96.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xe8b04a },
+    ToolKind { name: "Red Letter", about: "Mail that pierces", damage: 24.0, cooldown: 0.75, radius: 12.0, count: 3.0, crit: 0.10, burn: 0.0, color: 0xe5484d },
+    ToolKind { name: "Final Notice", about: "Lightning on random debtors", damage: 26.0, cooldown: 1.35, radius: 44.0, count: 2.0, crit: 0.10, burn: 0.0, color: 0x7fd1ff },
+    ToolKind { name: "Small Change", about: "Coins circle around you", damage: 19.0, cooldown: 0.32, radius: 82.0, count: 3.0, crit: 0.05, burn: 0.0, color: 0xffd75e },
+    ToolKind { name: "Burning Files", about: "Sets the ground on fire", damage: 7.0, cooldown: 2.3, radius: 54.0, count: 1.0, crit: 0.0, burn: 0.35, color: 0xff7a33 },
     ToolKind { name: "Closing Bell", about: "A wave that pushes back", damage: 28.0, cooldown: 2.8, radius: 135.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xc9a7ff },
-    ToolKind { name: "Red Tape", about: "A long strike that slows", damage: 23.0, cooldown: 1.3, radius: 250.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xff6f91, slow: 0.6 },
-    ToolKind { name: "Guard Dog", about: "Hunts and bites on its own", damage: 26.0, cooldown: 0.5, radius: 190.0, count: 1.0, crit: 0.10, burn: 0.0, color: 0xc08552 },
+    ToolKind { name: "Red Tape", about: "A long strike that slows", damage: 27.0, cooldown: 1.3, radius: 250.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xff6f91, slow: 0.6 },
+    ToolKind { name: "Guard Dog", about: "Hunts and bites on its own", damage: 30.0, cooldown: 0.5, radius: 190.0, count: 1.0, crit: 0.10, burn: 0.0, color: 0xc08552 },
     ToolKind { name: "Paper Clip", about: "Flies out and comes back", damage: 15.0, cooldown: 1.5, radius: 22.0, count: 1.0, crit: 0.10, burn: 0.0, color: 0xb8c4d6 },
-    ToolKind { name: "Counterclaim", about: "Armor and pain become spikes", damage: 26.0, cooldown: 2.6, radius: 112.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0x9be564 },
+    ToolKind { name: "Counterclaim", about: "Armor and pain become spikes", damage: 19.0, cooldown: 2.6, radius: 112.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0x9be564 },
     ToolKind { name: "Bailiff", about: "", damage: 0.0, cooldown: 1.0, radius: 0.0, count: 0.0, crit: 0.0, burn: 0.0, color: 0x8fd694 },
 ]
 
@@ -282,22 +284,27 @@ pub const ENEMIES: [EnemyKind; 12] = [
     EnemyKind { name: "Mimic Box", health: 130.0, speed: 78.0, radius: 14.0, damage: 13.0, xp: 12.0, from_minute: 999.0, weight: 0.0, sprite: 4, size: 40.0, figure: 15 },
     EnemyKind { name: "Brute", health: 190.0, speed: 30.0, radius: 18.0, damage: 12.0, xp: 9.0, from_minute: 6.0, weight: 0.32, sprite: 2, size: 58.0, figure: 16 },
     EnemyKind { name: "Candle Monk", health: 44.0, speed: 40.0, radius: 10.0, damage: 8.0, xp: 4.0, from_minute: 7.0, weight: 0.45, sprite: 5, size: 36.0, figure: 17 },
-    EnemyKind { name: "Loan Shark", health: 740.0, speed: 54.0, radius: 30.0, damage: 16.0, xp: 40.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 92.0, figure: 20 },
+    EnemyKind { name: "Loan Shark", health: 600.0, speed: 54.0, radius: 30.0, damage: 16.0, xp: 40.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 92.0, figure: 20 },
     EnemyKind { name: "The Auditor", health: 4200.0, speed: 52.0, radius: 38.0, damage: 22.0, xp: 150.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 120.0, figure: 21 },
-    EnemyKind { name: "The Notary", health: 1000.0, speed: 50.0, radius: 34.0, damage: 18.0, xp: 45.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 100.0, figure: 22 },
-    EnemyKind { name: "The Landlord", health: 950.0, speed: 44.0, radius: 36.0, damage: 17.0, xp: 50.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 108.0, figure: 23 },
+    EnemyKind { name: "The Notary", health: 1100.0, speed: 50.0, radius: 34.0, damage: 18.0, xp: 45.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 100.0, figure: 22 },
+    EnemyKind { name: "The Landlord", health: 900.0, speed: 44.0, radius: 36.0, damage: 17.0, xp: 50.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 108.0, figure: 23 },
 ]
 
 pub struct OfficeKind { pub name: str, pub about: str, pub stat: u64, pub value: f32, pub price: f32 }
 
+/// What a settled debtor, an elite and a boss pay.
+pub const FEE_DEBTOR: f32 = 0.02
+pub const FEE_ELITE: f32 = 5.0
+pub const FEE_BOSS: f32 = 60.0
+
 /// Permanent upgrades without a maximum.
 pub const OFFICE: [OfficeKind; 6] = [
-    OfficeKind { name: "Sharper Pens", about: "+5% damage", stat: 0, value: 0.05, price: 60.0 },
-    OfficeKind { name: "Canteen", about: "+8 health", stat: 9, value: 8.0, price: 50.0 },
-    OfficeKind { name: "Padded Coats", about: "+0.5 armor", stat: 10, value: 0.5, price: 70.0 },
-    OfficeKind { name: "Training", about: "+3% experience", stat: 14, value: 0.03, price: 80.0 },
-    OfficeKind { name: "Coffee Machine", about: "+2% attack speed", stat: 1, value: 0.02, price: 90.0 },
-    OfficeKind { name: "Stamp Supplies", about: "+1 stamp of one kind", stat: 15, value: 1.0, price: 150.0 },
+    OfficeKind { name: "Sharper Pens", about: "+5% damage", stat: 0, value: 0.05, price: 180.0 },
+    OfficeKind { name: "Canteen", about: "+8 health", stat: 9, value: 8.0, price: 150.0 },
+    OfficeKind { name: "Padded Coats", about: "+0.5 armor", stat: 10, value: 0.5, price: 210.0 },
+    OfficeKind { name: "Training", about: "+3% experience", stat: 14, value: 0.03, price: 240.0 },
+    OfficeKind { name: "Coffee Machine", about: "+2% attack speed", stat: 1, value: 0.02, price: 270.0 },
+    OfficeKind { name: "Stamp Supplies", about: "+1 stamp of one kind", stat: 15, value: 1.0, price: 450.0 },
 ]
 pub const OFFICE_GROWTH: f32 = 1.22
 
@@ -333,7 +340,7 @@ pub const CLAUSES: [ClauseKind; 8] = [
     ClauseKind { name: "Fine Print", seals: [1, 6, 1], about: "+2 amount" },
     ClauseKind { name: "Blood Money", seals: [7, 0, 5], about: "Kills heal 0.4" },
     ClauseKind { name: "Foreclosure", seals: [0, 3, 7], about: "Settles anyone below 15% health" },
-    ClauseKind { name: "Compound Fee", seals: [4, 7, 6], about: "+0.1% damage per kill, no limit" },
+    ClauseKind { name: "Compound Fee", seals: [4, 7, 6], about: "+0.02% damage per kill, no limit" },
     ClauseKind { name: "Open House", seals: [4, 4, 1], about: "60% more area" },
     ClauseKind { name: "Rush Order", seals: [1, 1, 5], about: "35% shorter cooldown" },
 ]
@@ -356,9 +363,9 @@ pub const RUNES: [RuneKind; 10] = [
     RuneKind { name: "Vampire", about: "Hits heal you a little", growth: "+100% healing", color: 0xe5484d },
     RuneKind { name: "Giant", about: "Huge and heavy, but slower", growth: "more of both", color: 0xc08552 },
     RuneKind { name: "Swarm", about: "Many more, each one weaker", growth: "+1 amount", color: 0x9be564 },
-    RuneKind { name: "Echo", about: "Every 4th attack comes three times", growth: "+1 repeat", color: 0xc9a7ff },
+    RuneKind { name: "Echo", about: "Every 3rd attack comes three times", growth: "+1 repeat", color: 0xc9a7ff },
     RuneKind { name: "Midas", about: "Settled debtors drop coins", growth: "+100% coins", color: 0xffd75e },
-    RuneKind { name: "Magnet", about: "Hits pull debtors together", growth: "stronger pull", color: 0xff6f91 },
+    RuneKind { name: "Magnet", about: "Pulls together, 30% more damage", growth: "+15% damage", color: 0xff6f91 },
     RuneKind { name: "Thunder", about: "Critical hits call lightning", growth: "+50% lightning", color: 0x7fd1ff },
     RuneKind { name: "Glass", about: "Double damage, you break easier", growth: "+50% damage", color: 0xd8f4ff },
 ]
@@ -368,7 +375,8 @@ pub const SLOT_NAMES: [str; 5] = ["Hat", "Coat", "Gloves", "Trousers", "Shoes"]
 pub const RARITY_NAMES: [str; 4] = ["Plain", "Certified", "Notarized", "Cursed"]
 pub const RARITY_COLORS: [u32; 4] = [0xb9adc0, 0x66c7f4, 0xffd75e, 0xff5fa2]
 pub const LOCKER_LIMIT: u64 = 28
-/// Growth of every stat per merge, times rarity rank.
+/// Growth of every stat per merge, times rarity rank. Every earlier merge counts as two ranks and
+/// makes the next one smaller, otherwise a kept piece would double with every shift.
 pub const MERGE_GROWTH: f32 = 0.08
 
 /// Stats that equipment can carry, with the value of a plain piece at minute 0.
@@ -434,16 +442,20 @@ pub const FOCUSES: [FocusKind; 5] = [
 /// Keeps numbers finite in shifts that last for hours. Infinite health could never be settled.
 pub const STRENGTH_LIMIT: f32 = 1000000000000000000000000.0
 
+/// Factors on health and damage of enemies per case level.
+pub const CASE_HEALTH: f32 = 1.4
+pub const CASE_DAMAGE: f32 = 1.3
+
 /// Health factor of enemies after `minutes`.
 pub fn toughness(minutes: f32) -> f32 {
-    let early = 1.0 + 0.2 * minutes + 0.02 * minutes * minutes + 0.019 * minutes * minutes * minutes
-    if minutes > RUN_MINUTES { std.f32.min(early * std.f32.pow(1.16, minutes - RUN_MINUTES), STRENGTH_LIMIT) } else { early }
+    let early = 1.0 + 0.2 * minutes + 0.045 * minutes * minutes * minutes
+    if minutes > RUN_MINUTES { std.f32.min(early * std.f32.pow(1.10, minutes - RUN_MINUTES), STRENGTH_LIMIT) } else { early }
 }
 
 /// Damage factor of enemies after `minutes`.
 pub fn menace(minutes: f32) -> f32 {
-    let early = 1.0 + 0.1 * minutes + 0.005 * minutes * minutes
-    if minutes > RUN_MINUTES { std.f32.min(early * std.f32.pow(1.10, minutes - RUN_MINUTES), STRENGTH_LIMIT) } else { early }
+    let early = 1.0 + 0.2 * minutes + 0.012 * minutes * minutes
+    if minutes > RUN_MINUTES { std.f32.min(early * std.f32.pow(1.07, minutes - RUN_MINUTES), STRENGTH_LIMIT) } else { early }
 }
 
 /// Number of living enemies the crowd aims for.
@@ -492,7 +504,7 @@ pub const PLACES: [PlaceKind; 6] = [
     PlaceKind { name: "Cold Cellar", about: "Slow and tough debtors", detail: "+40% experience, more seals", crowd: 1.0, health: 1.45, speed: 0.85, xp: 1.4, vents: false, prize: 2, need_minutes: 8, need_wins: 0, floor: [0x1c2c40, 0x1f3046, 0x192739], mix: [1.0, 0.5, 1.8, 0.8, 1.6, 1.0, 1.6, 0.6], bosses: [10, 8, 11], props: [67, 64, 69, 70, 63, 72] },
     PlaceKind { name: "Boiler Room", about: "Fast debtors, hot steam", detail: "+45% experience, more equipment", crowd: 1.0, health: 1.1, speed: 1.15, xp: 1.45, vents: true, prize: 3, need_minutes: 14, need_wins: 0, floor: [0x3a201f, 0x3f2422, 0x341c1c], mix: [0.8, 1.9, 0.8, 0.6, 0.7, 1.0, 1.0, 2.6], bosses: [11, 8, 10], props: [66, 72, 65, 69, 71, 66] },
     PlaceKind { name: "Endless Archive", about: "A mass from the start", detail: "Weaker debtors, more stamps", crowd: 1.6, health: 0.8, speed: 1.0, xp: 0.85, vents: false, prize: 1, need_minutes: 0, need_wins: 1, floor: [0x2c2a1f, 0x302e22, 0x27251b], mix: [1.4, 0.8, 0.6, 1.8, 1.2, 2.0, 0.6, 1.2], bosses: [10, 11, 8], props: [68, 60, 61, 69, 73, 65] },
-    PlaceKind { name: "Arena", about: "", detail: "", crowd: 0.8, health: 1.0, speed: 1.05, xp: 2.4, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x35281f, 0x3a2c22, 0x30241c] },
+    PlaceKind { name: "Arena", about: "", detail: "", crowd: 0.8, health: 0.5, speed: 1.05, xp: 2.4, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x35281f, 0x3a2c22, 0x30241c] },
     PlaceKind { name: "Boss Hunt", about: "", detail: "", crowd: 0.24, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x271c3a, 0x2b1f40, 0x231934] },
 ]
 

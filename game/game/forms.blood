@@ -60,11 +60,12 @@ pub fn World.refresh_sheets(mut world: World) {
                 haste = haste * 1.35
             }
             RUNE_SWARM => {
-                own_more = own_more * 0.65
+                own_more = own_more * 0.8
                 count += 1 + count / 2 + carved.level
             }
             RUNE_GLASS => own_more = own_more * (2.0 + 0.5 * step)
             RUNE_THUNDER => raw_crit += 0.1
+            RUNE_MAGNET => own_more = own_more * (1.3 + 0.15 * step)
             _ => {}
         }
         let overflow = std.f32.max(raw_crit - 1.0, 0.0)

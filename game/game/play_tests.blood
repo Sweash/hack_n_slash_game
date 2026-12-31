@@ -655,3 +655,16 @@ test "the wardrobe changes the values in the lobby at once" {
     world.scrap_item(0)
     assert world.armor == 0.0
 }
+
+test "lawyers never fill the hall" {
+    let world = World.new(4)
+    world.start_run()
+    world.seconds = 600.0
+    world.bosses = 2
+    for _ in 0..4000 {
+        let kind = world.pick_kind()
+        world.add_enemy(kind, false)
+    }
+    assert world.count_kind(KIND_CLERK) > 5
+    assert world.count_kind(KIND_CLERK) < 20
+}

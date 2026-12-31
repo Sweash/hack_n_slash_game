@@ -39,7 +39,7 @@ Statements marked as user statement come from the project owner. The remaining e
 
 ## Crowd
 
-Large crowds are a hard requirement. The number of living enemies rises from about 15 at the start to about 280 at minute 10 and about 800 at minute 20.
+Large crowds are a hard requirement. The number of living enemies rises from about 15 at the start to about 280 at minute 10 and about 800 at minute 20. Lawyers keep their distance and outlive the others, so only 4 of them plus one per minute may be alive.
 
 ## Round
 
@@ -55,7 +55,7 @@ Pixel figures drawn for this game, paper forms and red rubber stamps on a dark v
 
 ## Equipment
 
-Five slots, four rarities, five sets with bonuses at two and four pieces. A find is worn, merged into the worn piece (8% per rank, no limit), mailed home or left. The wardrobe keeps pieces and their merges between shifts.
+Five slots, four rarities, five sets with bonuses at two and four pieces. A find is worn, merged into the worn piece (8% per rank, each merge a little less than the one before, no limit), mailed home or left. The wardrobe keeps pieces and their merges between shifts.
 
 ## Seals
 
@@ -65,7 +65,15 @@ Every tool has three sockets. Equal seals raise the level without a limit. Eight
 
 The lobby shows each part of the game as a building: dungeons, arena, boss hunt, altar, pylons, rituals, staff room, wardrobe and library. What is chosen there returns in the field: altars trade health for a seal, pylons give the attuned bonus and grow permanently, circles call a crowd and give equipment.
 
+A case level multiplies the health of rivals by 1.4 and their damage by 1.3. Upgrades start at 150 to 450 fees and cost 22% more per step. A settled debtor pays 0.02, an elite 5, a boss 60.
+
 Dungeon case levels, boss tiers, arena waves, altar upgrades and pylon levels have no maximum.
+
+## Balance
+
+Goals: a first shift lasts 6 to 12 minutes and pays for 1 to 3 upgrades, the first win comes after about 5 to 10 shifts, and case levels keep it hard. Health of rivals grows by `1 + 0.2 m + 0.045 m³` with the minutes, their damage by `1 + 0.2 m + 0.012 m²`. In overtime both also grow by 10% and 7% per minute. Tools, runes and clauses should stay within a factor of two of each other. A clause may beat a single seal by more.
+
+`tools/probe.mjs` measures all of that with forced builds, whole shifts and careers of many shifts. Auto walk must stay weaker than its `veteran` variant, which stands for a practiced human.
 
 ## Next milestones
 

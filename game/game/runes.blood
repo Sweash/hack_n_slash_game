@@ -131,7 +131,7 @@ fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bo
                 let away_x = world.enemies[target].x - x
                 let away_y = world.enemies[target].y - y
                 world.add_mark(Mark { kind: MARK_JUMP, x, y, size: std.f32.hypot(away_x, away_y), angle: std.f32.atan2(away_y, away_x), left: 0.16, life: 0.16, info: tool })
-                world.hit_again(target, tool, damage * 0.55)
+                world.hit_again(target, tool, damage * 0.75)
             }
         }
         RUNE_FROST => {
@@ -164,13 +164,19 @@ fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bo
         }
         RUNE_MIDAS => {
             if world.enemies[index].health > 0.0 || world.rng.unit_f32() > 0.22 { return }
-            world.leave_drop(Drop { x: x + 6.0, y, value: 0.0, prize: 7, fees: 0.35 * level * (1.0 + world.minutes() * 0.05) })
+            world.leave_drop(Drop { x: x + 6.0, y, value: 0.0, prize: 7, fees: 0.15 * level * (1.0 + world.minutes() * 0.05) })
             world.burst(PARTICLE_COIN, x, y, 3, 0xffd75e)
         }
         RUNE_MAGNET => {
             if boss { return }
             let away_x = world.impact_x - x
             let away_y = world.impact_y - y
+            // Attacks around the hero gather their victims in a ring and not in its arms.
+            if std.f32.hypot(world.impact_x - world.hero_x, world.impact_y - world.hero_y) < 30.0 {
+                let distance = std.f32.max(std.f32.hypot(away_x, away_y), 1.0)
+                away_x = away_x * (1.0 - 95.0 / distance)
+                away_y = away_y * (1.0 - 95.0 / distance)
+            }
             let strength = std.f32.min(5.0 + 1.5 * level, 9.0)
             world.enemies[index].push_x = away_x * strength
             world.enemies[index].push_y = away_y * strength

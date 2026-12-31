@@ -171,7 +171,7 @@ pub fn World.decide_gear(mut world: World, choice: u64) {
                 world.sounds.push(SOUND_DENY)
                 return
             }
-            let factor = 1.0 + MERGE_GROWTH * (item.rarity + 1).to_f32()
+            let factor = 1.0 + MERGE_GROWTH * (item.rarity + 1).to_f32() / (1.0 + 2.0 * MERGE_GROWTH * world.worn[item.slot].merges.to_f32())
             for index in 0..4 {
                 if world.worn[item.slot].values[index] > 0.0 { world.worn[item.slot].values[index] = std.f32.min(world.worn[item.slot].values[index] * factor, VALUE_LIMIT) }
             }

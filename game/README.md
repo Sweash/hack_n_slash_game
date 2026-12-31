@@ -54,9 +54,11 @@ node tools/sounds.mjs
 node tools/balance.mjs 6
 node tools/balance.mjs 6 auto 12 '' arena
 node tools/balance.mjs 6 veteran
+node tools/probe.mjs runes 6
+node tools/probe.mjs career 4
 ```
 
-`menus.mjs` takes pictures of menus into `dist/menus`, all of them without a name. `heavy` shows extreme numbers, `empty` a new player. `shots.mjs` plays the real game to a moment and takes a picture into `dist/shots`, `QUALITY=low` shows the lowest level. `balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. `fuzz.mjs` plays with random input and damaged saves until something breaks. For late parts of a run in the browser, add `#tempo=20` to the address.
+`menus.mjs` takes pictures of menus into `dist/menus`, all of them without a name. `heavy` shows extreme numbers, `empty` a new player. `shots.mjs` plays the real game to a moment and takes a picture into `dist/shots`, `QUALITY=low` shows the lowest level. `balance.mjs` plays whole runs with both switches on and prints how they end. `veteran` lets auto walk play like a practiced human. `fuzz.mjs` plays with random input and damaged saves until something breaks. `probe.mjs` compares forced builds and plays careers of many shifts, its first lines list everything it can measure. For late parts of a run in the browser, add `#tempo=20` to the address.
 
 ## Structure
 

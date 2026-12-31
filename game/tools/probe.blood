@@ -1,0 +1,56 @@
+// Hooks for tools/probe.mjs, which adds them to the interface of its own build. The game never contains them.
+
+/// Forces a part of a build. The numbers are explained in tools/probe.mjs.
+@export("game_force") pub fn game_force(handle: u64, order: u32, first: u32, second: u32, amount: f32) {
+    let one = first.to_u64()
+    let two = second.to_u64()
+    std.hot.with_box_mut<game.World, ()>(handle) { mut world =>
+        match order {
+            0 => {
+                world.tools = [one]
+                if two > 0 { world.hired = 99 }
+            }
+            1 => world.runes[one] = game.Rune { rune: two, level: amount.to_u64() }
+            2 => world.sockets[one] = game.Socket { seal: two, level: amount.to_u64() }
+            3 => world.writs[one] += two
+            4 => {
+                world.level += one
+                world.levels_open += one
+            }
+            5 => {
+                world.seconds = amount * 60.0
+                world.bosses = (world.minutes() / 5.0).to_u64()
+            }
+            6 => {
+                for slot in 0..two { world.worn[slot] = game.Item { slot, office: one, real: true } }
+                world.sum_gear()
+            }
+            7 => world.health = world.health_full
+            8 => world.bonus[game.OWNER_HERO * game.STAT_WIDTH + one] += amount
+            9 => world.tools.push(one)
+            10 => world.health_factor = world.health_factor * amount
+            11 => world.damage_factor = world.damage_factor * amount
+            12 => world.xp_factor = world.xp_factor * amount
+            _ => {}
+        }
+        world.refresh_sheets()
+    }
+}
+
+@export("game_read") pub fn game_read(handle: u64, index: u32) -> f32 {
+    std.hot.with_box<game.World, f32>(handle) { world =>
+        if index < 10 { return world.dealt[index.to_u64()] }
+        if index < 20 { return if world.tools.contains(index.to_u64() - 10) { 1.0 } else { 0.0 } }
+        match index {
+            20 => world.health
+            21 => world.health_full
+            22 => world.booked.to_f32()
+            23 => world.fees
+            24 => world.armor
+            25 => world.walk_goal.to_f32()
+            26 => { let left: f32 = 0.0; for enemy in world.enemies { if enemy.kind >= game.KIND_BOSS { left = enemy.health / enemy.health_full } }; left }
+            27 => world.xp_gain
+            _ => 0.0
+        }
+    }
+}
