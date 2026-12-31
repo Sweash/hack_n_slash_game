@@ -1,4 +1,4 @@
-/// Command line entry: `bake FIGURE DIRECTION OUT [SAMPLES] [ZOOM]` writes all frames of one direction.
+/// Command line entry: `bake FIGURE DIRECTION OUT [SAMPLES] [FRAME...]` writes the frames of one direction, all of them if none are named.
 /// Without arguments it prints the table of models as lines for `bake.mjs`.
 namespace art.bake
 
@@ -22,15 +22,17 @@ fn bake() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { std.sys
     let wanted = number(list, 0, 0.0).to_u32()
     let direction = number(list, 1, 0.0).to_u64()
     let samples = number(list, 3, 3.0).to_u64()
-    let enlarge = number(list, 4, 1.0)
+    let chosen: Vec<u64> = []
+    for index in 4..std.num.max(list.len(), 4) { chosen.push(number(list, index, 0.0).to_u64()) }
     for row in art.table() {
         if row.number != wanted { continue }
         let first = art.pose_scene(row, 0, 0)
         let (width, height) = art.measure(first, row.elevation)
-        let zoom = (if row.height > 0.0 { row.height / height } else { row.width / width }) / row.unit * enlarge
+        let zoom = (if row.height > 0.0 { row.height / height } else { row.width / width }) / row.unit
         let view = art.View.new(row.elevation, zoom, samples, row.reach, row.contour)
         let out = std.bytes.Bytes.new()
         for frame in 0..row.frames + row.attack {
+            if row.frames > 1 && chosen.len() > 0 && !chosen.contains(frame) { continue }
             let picture = art.render(art.pose_scene(row, frame, direction), view)
             out.push_u32_le(picture.width.to_u32())
             out.push_u32_le(picture.height.to_u32())

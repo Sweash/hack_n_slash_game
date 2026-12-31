@@ -1,7 +1,7 @@
 /// Shapes and paints. A model fills a `Scene` with parts, the renderer reads them.
 namespace art
 
-pub enum Shape { Egg, Dome, Limb, Box, Cone, Ring, Sheet, Prism }
+pub enum Shape { Egg, Dome, Limb, Box, Cone, Ring, Sheet, Prism, Crystal }
 pub enum Pattern { Plain, Folds, Stripes, Fur, Iron, Bone, Writing, Wood, Bands, Bricks, Hearts, Scales, Coins, Marble }
 
 /// `other` is the second color of the pattern, `size` its length in model units, `relief` its depth.
@@ -164,6 +164,12 @@ pub fn Scene.prism(mut scene: Scene, joint: Joint, wide: f32, high: f32, deep: f
     scene.push(7, joint, vec(wide, high, deep), .{ round: round }, ink, joint.at, vec(wide, high, deep).length() + round)
 }
 
+/// Cut stone with flat faces: radius, height above and below the joint, amount of sides.
+pub fn Scene.crystal(mut scene: Scene, joint: Joint, radius: f32, above: f32, below: f32, sides: f32, ink: u32) {
+    let longest = std.f32.max(radius / (std.f32.PI / sides).cos(), std.f32.max(above, below))
+    scene.push(8, joint, vec(radius, above, below), .{ waves: sides }, ink, joint.at, longest)
+}
+
 /// Signed distance of one part and the spot in its own space.
 @inline pub fn Part.local(part: Part, spot: Vec3) -> Vec3 {
     let offset = spot.sub(part.joint.at)
@@ -209,6 +215,15 @@ pub fn Part.distance(part: Part, spot: Vec3) -> f32 {
         let down = clamp01((size.y - place.y) / (2.0 * size.y))
         let bulge = part.depth * (1.0 - across * across) + part.waves * down * ((place.y / size.y * 3.0 + place.x / size.x * 1.5 + part.phase).sin())
         return box_distance(vec(place.x, place.y, place.z - bulge), size, std.f32.min(part.round, size.z)) * 0.7
+    }
+    if part.kind == 8 {
+        let sector = std.f32.TAU / part.waves
+        let turn = place.z.atan2(place.x)
+        let folded = turn - sector * (turn / sector).round()
+        let across = pair_length(place.x, place.z) * folded.cos()
+        let tall = if place.y > 0.0 { size.y } else { size.z }
+        let slope = (across * tall + place.y.abs() * size.x - size.x * tall) / pair_length(tall, size.x)
+        return std.f32.max(slope, across - size.x * 0.86)
     }
     // Prism: two slopes, floor and both ends.
     let steep = pair_length(size.x, size.y)

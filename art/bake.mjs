@@ -15,6 +15,7 @@ const draft = join(root, 'dist', 'draft')
 const workers = Number(process.env.WORKERS ?? 3)
 const words = process.argv.slice(2)
 const looking = words[0] === 'look'
+const frames = looking && process.env.FRAMES ? process.env.FRAMES.split(',') : []
 if (looking) words.shift()
 
 mkdirSync(raw, { recursive: true })
@@ -41,7 +42,7 @@ const work = async () => {
   while (queue.length) {
     const { number, direction } = queue.shift()
     await new Promise((resolve, reject) => {
-      const child = spawn('nice', [tool, String(number), String(direction), output(number, direction), looking ? '2' : '3'], { stdio: 'inherit' })
+      const child = spawn('nice', [tool, String(number), String(direction), output(number, direction), looking ? '2' : '3', ...frames], { stdio: 'inherit' })
       child.on('exit', (code) => (code ? reject(new Error(`figure ${number} direction ${direction} failed`)) : resolve()))
     })
   }

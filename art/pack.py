@@ -147,9 +147,7 @@ def pack(models):
 def sheet(target, scale, paths, size=None):
     """Contact sheet: one row per raw file, on a dark ground."""
     rows = [read_frames(Path(path)) for path in paths]
-    chosen = os.environ.get('FRAMES')
-    if chosen:
-        rows = [[row[int(word)] for word in chosen.split(',') if int(word) < len(row)] for row in rows]
+    rows = [row for row in rows if row]
     images = []
     for row in rows:
         cells = []
