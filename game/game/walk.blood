@@ -100,7 +100,7 @@ pub fn World.plan_walk(mut world: World) {
     world.choose_goal()
     let share = world.health / world.health_full
     // A weak hero is more careful.
-    let fear: f32 = if share < 0.4 { 1.5 } else { 1.0 }
+    let fear: f32 = if world.veteran { 2.4 - share } else if share < 0.4 { 1.4 } else { 1.0 }
     let reaction: f32 = if world.veteran { 0.1 } else { 0.3 }
     let goal_far = std.f32.max(world.goal_distance(), 1.0)
     let goal_x = (world.walk_goal_x - world.hero_x) / goal_far
@@ -128,7 +128,11 @@ pub fn World.plan_walk(mut world: World) {
                 if square < wide { score -= (1.0 - square / wide) * (if world.enemies[rival].kind >= KIND_BOSS { 6.0 } else { 1.6 }) * weight }
             }
             for shot in world.shots {
-                if std.f32.hypot(shot.x + shot.speed_x * 0.25 - x, shot.y + shot.speed_y * 0.25 - y) < 34.0 { score -= 0.8 }
+                if world.veteran {
+                    // Where the shot will be when the hero arrives.
+                    let ahead = stage.to_f32() * 34.0 / world.move_speed
+                    if std.f32.hypot(shot.x + shot.speed_x * ahead - x, shot.y + shot.speed_y * ahead - y) < 30.0 { score -= 3.0 }
+                } else if std.f32.hypot(shot.x + shot.speed_x * 0.25 - x, shot.y + shot.speed_y * 0.25 - y) < 34.0 { score -= 0.8 }
             }
             for warning in world.warnings {
                 if warning.total - warning.left < reaction { continue }
@@ -161,7 +165,7 @@ pub fn World.plan_walk(mut world: World) {
     }
     if !world.veteran {
         // Nobody walks in a perfectly straight line.
-        let wobble = 0.28 * std.f32.sin(world.seconds * 1.7) + world.rng.range_f32(-0.12, 0.12)
+        let wobble = 0.34 * std.f32.sin(world.seconds * 1.7) + world.rng.range_f32(-0.2, 0.2)
         let turned_x = best_x * std.f32.cos(wobble) - best_y * std.f32.sin(wobble)
         best_y = best_x * std.f32.sin(wobble) + best_y * std.f32.cos(wobble)
         best_x = turned_x

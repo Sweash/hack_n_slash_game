@@ -282,10 +282,10 @@ pub const ENEMIES: [EnemyKind; 12] = [
     EnemyKind { name: "Mimic Box", health: 130.0, speed: 78.0, radius: 14.0, damage: 13.0, xp: 12.0, from_minute: 999.0, weight: 0.0, sprite: 4, size: 40.0, figure: 15 },
     EnemyKind { name: "Brute", health: 190.0, speed: 30.0, radius: 18.0, damage: 14.0, xp: 9.0, from_minute: 6.0, weight: 0.45, sprite: 2, size: 58.0, figure: 16 },
     EnemyKind { name: "Candle Monk", health: 44.0, speed: 40.0, radius: 10.0, damage: 8.0, xp: 4.0, from_minute: 7.0, weight: 0.45, sprite: 5, size: 36.0, figure: 17 },
-    EnemyKind { name: "Loan Shark", health: 900.0, speed: 54.0, radius: 30.0, damage: 16.0, xp: 40.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 92.0, figure: 20 },
+    EnemyKind { name: "Loan Shark", health: 780.0, speed: 54.0, radius: 30.0, damage: 16.0, xp: 40.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 92.0, figure: 20 },
     EnemyKind { name: "The Auditor", health: 4200.0, speed: 52.0, radius: 38.0, damage: 22.0, xp: 150.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 120.0, figure: 21 },
-    EnemyKind { name: "The Notary", health: 1000.0, speed: 50.0, radius: 34.0, damage: 16.0, xp: 45.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 100.0, figure: 22 },
-    EnemyKind { name: "The Landlord", health: 1150.0, speed: 44.0, radius: 36.0, damage: 17.0, xp: 50.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 108.0, figure: 23 },
+    EnemyKind { name: "The Notary", health: 860.0, speed: 50.0, radius: 34.0, damage: 16.0, xp: 45.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 100.0, figure: 22 },
+    EnemyKind { name: "The Landlord", health: 950.0, speed: 44.0, radius: 36.0, damage: 17.0, xp: 50.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 108.0, figure: 23 },
 ]
 
 pub struct OfficeKind { pub name: str, pub about: str, pub stat: u64, pub value: f32, pub price: f32 }
