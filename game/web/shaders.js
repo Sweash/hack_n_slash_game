@@ -189,7 +189,7 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
     result += base * glow * 1.9;
     if ((flags & 2) != 0) {
       float tongue = cloth(vec2(share.x * 0.35 + details.w, share.y * 0.4 + seconds * 0.55)).r;
-      result = mix(result, vec3(1.7, 0.42, 0.05) * (0.1 + 0.8 * min(grey(result), 0.5) + 0.5 * tongue), 0.1 + 0.42 * smoothstep(0.4, 0.75, tongue) * (0.35 + 0.65 * share.y));
+      result = mix(result, vec3(1.7, 0.42, 0.05) * (0.1 + 0.8 * min(grey(result), 0.5) + 0.5 * tongue), 0.06 + 0.42 * smoothstep(0.4, 0.75, tongue) * (0.12 + 0.88 * share.y));
     }
     float brim = (1.0 - normal.z) * (1.0 - normal.z);
     // Slowed: cold but still in its own colors
@@ -449,6 +449,8 @@ vec4 gauge() {
 // the outline alone. Always crimson on a darkened floor with a pale inner line. Own effects are
 // gold, blue or green and never darken the floor, so nobody mistakes one for the other.
 vec4 danger() {
+  // In the interface layer only the bars need the outline again, see draw_dangers_on_top in view_hud.blood.
+  if (layer == 3 && spot.y > 94.0 && (spot.y < 494.0 || spot.x > 140.0)) discard;
   bool bare = kinds.y >= 4;
   int form = kinds.y & 3;
   float share = details.z;

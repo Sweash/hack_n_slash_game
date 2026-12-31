@@ -26,8 +26,8 @@ fn World.draw_effects_over(mut world: World, shift_x: f32, shift_y: f32) {
     world.draw_finishes(shift_x, shift_y)
     world.draw_flying(shift_x, shift_y)
     for index in 0..world.marks.len() { world.draw_mark(world.marks[index], shift_x, shift_y, hero_x, hero_y) }
-    // In a storm of tools the hero stands above them, so that nobody loses sight of him.
-    if world.stage.calm < 0.6 { world.draw_hero(shift_x, shift_y, 1.0) }
+    // In a storm of tools or dangers the hero stands above them, so that nobody loses sight of him.
+    if world.stage.calm < 0.6 || world.warnings.len() > 2 { world.draw_hero(shift_x, shift_y, 1.0) }
     if world.level_glow > 0.0 { world.drawing.beam(hero_x, hero_y + 14.0, 230.0, 30.0 * world.level_glow, -std.f32.PI * 0.5, 0xffe2a0, 0.8 * world.level_glow) }
     if world.health < world.health_full {
         let share = std.f32.max(world.health / world.health_full, 0.0)
@@ -280,7 +280,9 @@ fn World.draw_figures(mut world: World, shift_x: f32, shift_y: f32) {
         // The place of the hit without the rise of the number, so that it stays in its field.
         let field = ((figure.x + 100000.0) / wide).to_u64() * 100000 + ((figure.y - figure.left * 26.0 + 100000.0) / high).to_u64() * 2 + (if figure.crit { 1 } else { 0 })
         if crowded && taken.contains(field) { continue }
-        let fade = std.f32.min(figure.left * 3.4, 1.0)
+        // Numbers in front of the hero are only hinted at.
+        let covers = std.f32.abs(x - 480.0) < 34.0 && std.f32.abs(y - 262.0) < 44.0
+        let fade = std.f32.min(figure.left * 3.4, 1.0) * (if covers { 0.3 } else { 1.0 })
         let fresh = std.f32.max(figure.left - 0.46, 0.0) * 7.0
         let label = short_number(std.f32.max(figure.value, 1.0))
         if figure.crit && golden < CRIT_LIMIT {
