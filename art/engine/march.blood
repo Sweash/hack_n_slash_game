@@ -210,7 +210,15 @@ fn shade(scene: Scene, view: View, list: [u32], wide_list: [u32], spot: Vec3) ->
 
     let height = normal.dot(view.up)
     let front = clamp01(normal.dot(view.toward))
-    let base = ink.color.mix(ink.other, look.share)
+    let base = match ink.pattern {
+        15 => ink.color.mix(ink.other, ramp(0.97, 0.4, front))
+        // Every facet gets its own tone from deep over the color to the bright second color.
+        16 => {
+            let turned = facing * 0.5 + 0.5
+            if turned < 0.55 { ink.color.times(0.22).mix(ink.color, turned / 0.55) } else { ink.color.mix(ink.other, ramp(0.55, 1.0, turned)) }
+        }
+        _ => ink.color.mix(ink.other, look.share)
+    }
     let direct = clamp01(facing * 0.92 + 0.08) * shadow
     let bright = open * (0.36 + 0.26 * (0.5 + 0.5 * height)) + direct * (0.45 + 0.55 * open) * 0.78
     let tint = vec(mix(0.92, 1.05, bright), mix(0.86, 1.0, bright), mix(1.16, 0.95, bright))

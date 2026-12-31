@@ -171,7 +171,7 @@ fn gravestone(mut scene: Scene, root: Joint, pose: Pose) {
 fn candle_stand(mut scene: Scene, root: Joint, pose: Pose) {
     let iron = scene.paint(iron_paint(0x4c4a5c))
     let wax = scene.paint(Paint { color: 0xd8c8a4, other: 0xa89470, gloss: 0.4, glow: 0.08 })
-    let flame = scene.paint(glow_paint(0xffa42a))
+    let flame = scene.paint(flame_paint(0xffc850, 0xf06a18))
     let core = scene.paint(glow_paint(0xfff2b8))
     scene.body(1.0)
     for step in 0..3u64 { scene.bent(root.yaw(step.to_f32() * 2.094), vec(0.0, 12.0, 0.0), vec(0.0, 10.0, 11.0), vec(0.0, 1.0, 15.0), 2.0, 1.8, iron) }
@@ -235,8 +235,8 @@ fn valve_pipe(mut scene: Scene, root: Joint, pose: Pose) {
 }
 
 fn ice_crystal(mut scene: Scene, root: Joint, pose: Pose) {
-    let ice = scene.paint(Paint { color: 0x5c9cc0, other: 0x9cd0e4, relief: 0.0, gloss: 0.9, glow: 0.18 })
-    let deep = scene.paint(Paint { color: 0x3c6c9c, other: 0x70a8cc, relief: 0.0, gloss: 0.9, glow: 0.12 })
+    let ice = scene.paint(Paint { color: 0x5c9cc0, other: 0xc4e4f0, pattern: .Cut, relief: 0.0, gloss: 0.9, glow: 0.18 })
+    let deep = scene.paint(Paint { color: 0x3c6c9c, other: 0x9cc8e0, pattern: .Cut, relief: 0.0, gloss: 0.9, glow: 0.12 })
     let snow = scene.paint(Paint { color: 0xb8ccd8, other: 0x8ca4bc, relief: 0.4 })
     let leans = [0.05f32, -0.5, 0.5, -0.85, 0.85, -0.2, 0.28]
     let sizes = [1.0f32, 0.7, 0.62, 0.42, 0.46, 0.5, 0.56]
@@ -244,7 +244,7 @@ fn ice_crystal(mut scene: Scene, root: Joint, pose: Pose) {
         let size = sizes[step]
         let spot = root.go(leans[step] * 18.0, 0.0, if step >= 5 { 10.0 } else { jitter(step, 9) * 5.0 }).roll(leans[step]).pitch(if step >= 5 { 0.35 } else { 0.0 }).yaw(step.to_f32() * 0.7)
         scene.body(0.0)
-        scene.crystal(spot.go(0.0, 34.0 * size, 0.0), 12.0 * size, 26.0 * size, 60.0 * size, 6.0, if step % 2 == 0 { ice } else { deep })
+        scene.crystal(spot.go(0.0, 34.0 * size, 0.0), 12.0 * size, 26.0 * size, 38.0 * size, 6.0, if step % 2 == 0 { ice } else { deep })
     }
     scene.body(3.0)
     for step in 0..7u64 {
@@ -258,7 +258,7 @@ fn book_stack(mut scene: Scene, root: Joint, pose: Pose) {
     let page = scene.paint(Paint { color: 0xc8baa0, other: 0x8a7a68, pattern: .Bands, size: 1.4, relief: 0.4 })
     let covers = [scene.paint(leather_paint(0x7a3438)), scene.paint(leather_paint(0x3c5a68)), scene.paint(leather_paint(0x5c6840)), scene.paint(leather_paint(0x6a4a70)), scene.paint(leather_paint(0x8a6438))]
     let wax = scene.paint(Paint { color: 0xd8c8a4, gloss: 0.4 })
-    let flame = scene.paint(glow_paint(0xffa42a))
+    let flame = scene.paint(flame_paint(0xffc850, 0xf06a18))
     let core = scene.paint(glow_paint(0xfff2b8))
     let tip = scene.books(root.go(-7.0, 0.0, -4.0).yaw(0.3), 15.0, 6, 11, covers, page)
     let low = scene.books(root.go(16.0, 0.0, 6.0).yaw(-0.35), 12.0, 3, 24, covers, page)

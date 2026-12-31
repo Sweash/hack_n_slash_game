@@ -6,6 +6,9 @@ pub fn brick_paint(color: u32, other: u32, size: f32) -> Paint { Paint { color: 
 pub fn wood_paint(color: u32, other: u32) -> Paint { Paint { color: color, other: other, pattern: .Wood, size: 5.0, relief: 0.35, gloss: 0.15 } }
 pub fn tile_paint(color: u32, other: u32, size: f32) -> Paint { Paint { color: color, other: other, pattern: .Scales, size: size, relief: 0.5, gloss: 0.25 } }
 
+/// Cobbles for flat ground.
+pub fn paving_paint(color: u32, other: u32) -> Paint { Paint { color: color, other: other, pattern: .Coins, size: 9.0, relief: 0.7, gloss: 0.15 } }
+
 /// Random number from -1 to 1.
 pub fn jitter(step: u64, salt: u64) -> f32 { chance(step, salt) * 2.0 - 1.0 }
 
@@ -123,14 +126,14 @@ pub fn Scene.fire_bowl(mut scene: Scene, place: Joint, size: f32, iron: u32, fla
     scene.ring(place.go(0.0, size * 0.95, 0.0), size, size * 0.14, iron, .{})
     scene.body(0.0)
     scene.egg(place.go(0.0, size * 0.95, 0.0), size * 0.85, size * 0.25, size * 0.85, flame)
-    for step in 0..5u64 {
-        let turn = step.to_f32() * 1.257 + 0.3
-        let high = size * (0.9 + chance(step, 17) * 0.7)
-        scene.body(1.0)
-        scene.bent(place.go(0.0, size, 0.0), vec(turn.sin() * size * 0.5, 0.0, turn.cos() * size * 0.5), vec(turn.sin() * size * 0.7, high * 0.6, turn.cos() * size * 0.6), vec(turn.sin() * size * 0.15, high, turn.cos() * size * 0.2), size * 0.34, 0.2, flame)
+    for step in 0..6u64 {
+        scene.body(0.0)
+        let turn = step.to_f32() * 1.047 + 0.3
+        let high = size * (0.8 + chance(step, 17) * 1.0)
+        scene.bent(place.go(0.0, size * 0.9, 0.0), vec(turn.sin() * size * 0.55, 0.0, turn.cos() * size * 0.5), vec(turn.sin() * size * 0.85, high * 0.5, turn.cos() * size * 0.6), vec(turn.sin() * size * 0.35 + size * 0.12, high, turn.cos() * size * 0.25), size * 0.3, 0.1, flame)
     }
-    scene.body(1.0)
-    scene.bent(place.go(0.0, size, size * 0.3), vec(0.0, 0.0, 0.0), vec(size * 0.3, size * 1.0, 0.0), vec(0.0 - size * 0.1, size * 2.0, 0.0), size * 0.42, 0.2, flame)
+    scene.body(0.0)
+    scene.bent(place.go(0.0, size * 0.9, 0.0), vec(0.0, 0.0, 0.0), vec(size * 0.45, size * 1.1, 0.0), vec(0.0 - size * 0.1, size * 2.3, 0.0), size * 0.5, 0.1, flame)
     scene.body(0.4)
     scene.bent(place.go(0.0, size, size * 0.62), vec(0.0, 0.0, 0.0), vec(size * 0.2, size * 0.6, 0.0), vec(0.0, size * 1.1, 0.0), size * 0.28, 0.2, core)
 }

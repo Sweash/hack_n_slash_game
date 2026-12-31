@@ -43,7 +43,7 @@ fn coin(mut scene: Scene, root: Joint, pose: Pose) {
 }
 
 fn paper_ball(mut scene: Scene, root: Joint, pose: Pose) {
-    let paper = scene.paint(Paint { color: 0xfff6e0, other: 0x8a7aa0, pattern: .Writing, size: 5.0, relief: 0.0 })
+    let paper = scene.paint(Paint { color: 0xd8c8b8, other: 0xfffaec, pattern: .Cut, relief: 0.0 })
     let ball = root.go(0.0, 13.0, 0.0).pitch(pose.walk).roll(0.4)
     scene.body(1.2)
     scene.ball(ball, 10.5, paper)
@@ -55,17 +55,30 @@ fn paper_ball(mut scene: Scene, root: Joint, pose: Pose) {
     }
 }
 
-fn gem(mut scene: Scene, root: Joint, color: u32, other: u32, shards: u64) {
-    let stone = scene.paint(Paint { color: color, other: other, relief: 0.0, gloss: 1.0, glow: 0.42 })
-    let light = scene.paint(Paint { color: other, other: other, relief: 0.0, gloss: 1.0, glow: 0.8 })
+/// Cut stone with a flat table on top, tilted to the viewer.
+fn Scene.brilliant(mut scene: Scene, middle: Joint, radius: f32, sides: f32, stone: u32, light: u32) {
     scene.body(0.0)
-    let middle = root.go(0.0, 13.0, 0.0).roll(0.12).yaw(0.35)
-    scene.crystal(middle, 10.0, 21.0, 14.0, 6.0, stone)
-    scene.crystal(middle.go(-2.0, 5.0, 6.0), 3.4, 9.0, 8.0, 4.0, light)
-    for step in 1..shards {
+    scene.crystal(middle, radius, radius * 1.0, radius * 1.5, sides, stone)
+    scene.carve(0.0)
+    scene.crate(middle.go(0.0, radius * 1.42, 0.0), radius * 2.0, radius, radius * 2.0, 0.0, light)
+}
+
+fn gem(mut scene: Scene, root: Joint, color: u32, other: u32, stones: u64) {
+    let stone = scene.paint(Paint { color: color, other: other, pattern: .Cut, relief: 0.0, gloss: 1.0, glow: 0.5 })
+    let table_face = scene.paint(Paint { color: color, other: other, pattern: .Cut, relief: 0.0, gloss: 0.6, glow: 0.6 })
+    let white = scene.paint(glow_paint(0xffffff))
+    let middle = root.go(0.0, 20.0, 0.0).pitch(-0.28).roll(0.16)
+    scene.brilliant(middle, 13.0, 8.0, stone, table_face)
+    for step in 1..stones {
         let side: f32 = if step % 2 == 0 { 1.0 } else { -1.0 }
-        let far = 7.0 + step.to_f32() * 1.6
-        scene.crystal(root.go(side * far, 8.0, 3.0 - step.to_f32() * 1.2).roll(side * 0.5).yaw(step.to_f32()), 6.6 - step.to_f32() * 0.6, 14.0 - step.to_f32(), 9.0, 5.0, stone)
+        scene.brilliant(root.go(side * (12.0 + step.to_f32() * 0.8), 10.0 - step.to_f32() * 0.6, 6.0 - step.to_f32() * 1.4).pitch(-0.2).roll(side * 0.55), 8.4 - step.to_f32() * 0.5, 6.0, stone, table_face)
+    }
+    // Sparkle in the corner of the table.
+    scene.body(0.0)
+    let spark = middle.go(-6.6, 8.6, 6.0)
+    for step in 0..4u64 {
+        let turn = step.to_f32() * 1.5708
+        scene.limb(spark, vec(0.0, 0.0, 0.0), vec(turn.sin() * 6.4, turn.cos() * 6.4, 2.0), 1.3, 0.2, white)
     }
 }
 fn gem_small(mut scene: Scene, root: Joint, pose: Pose) { gem(mut scene, root, 0x2f8cff, 0xb4f0ff, 1) }
@@ -304,7 +317,7 @@ fn pylon(mut scene: Scene, root: Joint, pose: Pose) {
     let stone = scene.paint(Paint { color: 0x4d4a72, other: 0x2c2a48, pattern: .Bone, size: 13.0, relief: 0.5, gloss: 0.25 })
     let light = scene.paint(Paint { color: 0x8480a8, other: 0x55527a, pattern: .Bone, size: 12.0, relief: 0.4 })
     let gold = scene.paint(gold_paint())
-    let crystal = scene.paint(Paint { color: 0x28c8ff, other: 0xc8f8ff, relief: 0.0, gloss: 1.0, glow: 0.7 })
+    let crystal = scene.paint(Paint { color: 0x18a8ff, other: 0xc8f8ff, pattern: .Cut, relief: 0.0, gloss: 1.0, glow: 0.7 })
     let line = scene.paint(glow_paint(0x54e4ff))
     scene.body(0.0)
     scene.cone(root.go(0.0, 4.0, 0.0), 4.0, 30.0, 27.0, light, .{ round: 1.4 })

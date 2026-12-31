@@ -31,3 +31,4 @@ pub fn Scene.brows(mut scene: Scene, head: Joint, spread: f32, high: f32, deep: 
 
 /// Shining glass or fire with a bright middle.
 pub fn halo_paint(color: u32, other: u32) -> Paint { Paint { color: color, other: other, pattern: .Halo, relief: 0.0, glow: 0.95 } }
+pub fn flame_paint(color: u32, other: u32) -> Paint { Paint { color: color, other: other, pattern: .Flame, relief: 0.0, glow: 1.0 } }
