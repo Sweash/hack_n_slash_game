@@ -263,7 +263,8 @@ fn old_debt(mut scene: Scene, root: Joint, pose: Pose) {
 
 /// Mimic: an archive box that bites.
 fn mimic(mut scene: Scene, root: Joint, pose: Pose) {
-    let card = scene.paint(Paint { color: 0xc08a4a, other: 0x7a4e22, pattern: .Wood, size: 9.0, relief: 0.15 })
+    let card = scene.paint(Paint { color: 0xc98f4c, other: 0x8a5626, relief: 0.2, gloss: 0.15 })
+    let seam = scene.paint(Paint { color: 0x6a3c1a, relief: 0.1 })
     let inside = scene.paint(Paint { color: 0x7e1c34, other: 0x3c0a1a, gloss: 0.5 })
     let teeth = scene.paint(Paint { color: 0xfffbe6, gloss: 0.5 })
     let tongue = scene.paint(Paint { color: 0xff5a7c, other: 0xc02c52, gloss: 0.7, relief: 0.1 })
@@ -305,6 +306,10 @@ fn mimic(mut scene: Scene, root: Joint, pose: Pose) {
     scene.crate(lid.go(0.0, 0.0, 19.0), 24.0, 5.0, 16.0, 1.0, inside)
     scene.body(0.0)
     scene.crate(lid.go(0.0, 6.0, 40.4), 9.0, 3.4, 0.8, 0.5, label)
+    // Reinforced edges and a red stamp on the lid.
+    for side in [-1.0f32, 1.0] { scene.crate(lid.go(side * 25.0, 7.0, 19.0), 3.0, 6.2, 21.8, 1.4, seam) }
+    scene.crate(lid.go(0.0, 11.6, 14.0).yaw(0.3), 12.0, 1.0, 7.0, 0.5, paper)
+    scene.cone(lid.go(6.0, 12.6, 16.0), 0.7, 4.0, 4.0, inside, .{ round: 0.4 })
     for side in [-1.0f32, 1.0] {
         scene.ball(lid.go(side * 11.0, 13.0, 34.0), 7.4, claw)
         scene.egg(lid.go(side * 10.8, 13.0, 37.0), 5.4, 5.4, 5.2, shine)
@@ -357,6 +362,17 @@ fn brute(mut scene: Scene, root: Joint, pose: Pose) {
     scene.body(2.0)
     scene.bent(body, vec(-26.0, 42.0, 9.0), vec(0.0, 32.0, 34.0), vec(20.0, 4.0, 17.0), 5.4, 5.4, rags)
     scene.bent(body, vec(-26.0, 42.0, -9.0), vec(0.0, 32.0, -32.0), vec(20.0, 4.0, -17.0), 5.4, 5.4, rags)
+    // Unpaid bills are nailed to his back.
+    let paper = scene.paint(Paint { color: 0xf8ecd0, other: 0x5a4668, pattern: .Writing, size: 4.6 })
+    let red = scene.paint(Paint { color: 0xe02c40, gloss: 0.6 })
+    let bills = [vec(-13.0, 40.0, -20.0), vec(13.0, 44.0, -18.0), vec(17.0, 26.0, -21.0)]
+    for step in 0..3u64 {
+        let bill = body.go(bills[step].x, bills[step].y, bills[step].z).yaw(std.f32.PI + (chance(step, 71) - 0.5) * 0.5).pitch(-0.5 + step.to_f32() * 0.16).roll((chance(step, 72) - 0.5) * 0.9)
+        scene.body(0.0)
+        scene.sheet(bill, 7.0, 9.0, 0.8, paper, .{ round: 0.5, waves: 0.8, phase: pose.walk })
+        scene.ball(bill.go(0.0, 7.0, 1.4), 1.9, light_iron)
+        scene.ball(bill.go(3.0, -5.0, 1.0), 2.6, red)
+    }
     // Heavy arms.
     for side in [-1.0f32, 1.0] {
         scene.body(3.0)

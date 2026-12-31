@@ -3,8 +3,8 @@ namespace art
 
 /// Damned soul in rags with turned out pockets.
 fn debtor(mut scene: Scene, root: Joint, pose: Pose) {
-    let skin = scene.paint(skin_paint(0xa9a0c2))
-    let rags = scene.paint(Paint { color: 0x6d6290, other: 0x3d3558, pattern: .Folds, size: 9.0, relief: 0.6 })
+    let skin = scene.paint(skin_paint(0xb0a8c6))
+    let rags = scene.paint(Paint { color: 0x64506e, other: 0x35283c, pattern: .Folds, size: 9.0, relief: 0.6 })
     let trousers = scene.paint(Paint { color: 0x4f4a66, other: 0x322d44, pattern: .Folds, size: 7.0, relief: 0.5 })
     let lining = scene.paint(Paint { color: 0xf0e8dc, other: 0xb8aec0, relief: 0.2 })
     let hollow = scene.paint(Paint { color: 0x1a1226 })

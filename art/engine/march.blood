@@ -142,7 +142,7 @@ pub fn measure(scene: Scene, elevation: f32) -> (f32, f32) {
 }
 
 /// Color, normal on the screen and glow of one hit.
-struct Shade { color: Vec3, normal: Vec3, opacity: f32 }
+@derive(Copy) struct Shade { color: Vec3, normal: Vec3, opacity: f32 }
 
 fn shade(scene: Scene, view: View, list: [u32], wide_list: [u32], spot: Vec3) -> Shade {
     let parts = scene.parts.view_of()

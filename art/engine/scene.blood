@@ -1,8 +1,7 @@
 /// Shapes and paints. A model fills a `Scene` with parts, the renderer reads them.
 namespace art
 
-pub enum Shape { Egg, Dome, Limb, Box, Cone, Ring, Sheet, Prism, Crystal }
-pub enum Pattern { Plain, Folds, Stripes, Fur, Iron, Bone, Writing, Wood, Bands, Bricks, Hearts, Scales, Coins, Marble }
+@derive(Copy) pub enum Pattern { Plain, Folds, Stripes, Fur, Iron, Bone, Writing, Wood, Bands, Bricks, Hearts, Scales, Coins, Marble }
 
 /// `other` is the second color of the pattern, `size` its length in model units, `relief` its depth.
 pub struct Paint {
@@ -48,7 +47,7 @@ pub struct Paint {
 }
 
 /// Extras of a part. `squash` presses the depth of cones and rings, `waves` and `depth` are folds.
-pub struct Extra { round: f32 = 1.0, squash: f32 = 1.0, waves: f32 = 0.0, depth: f32 = 0.0, phase: f32 = 0.0 }
+@derive(Copy) pub struct Extra { round: f32 = 1.0, squash: f32 = 1.0, waves: f32 = 0.0, depth: f32 = 0.0, phase: f32 = 0.0 }
 
 pub struct Scene {
     parts: Vec<Part>

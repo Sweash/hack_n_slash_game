@@ -38,7 +38,7 @@ World: x to the right, y up, z towards the viewer. The ground is y = 0, the orig
 
 ## Shapes (`engine/scene.blood`)
 
-`egg` (half sizes), `ball`, `dome` (upper half of an egg), `limb` (round bar between two spots with two radii), `bent` (limb along a curve), `crate` (box with half sizes and rounding), `cone` (half height, radius below and above, also cylinders), `ring`, `sheet` (cloth or paper, `depth` bulges, `waves` ripple), `prism` (roof, ridge along the front axis).
+`egg` (half sizes), `ball`, `dome` (upper half of an egg), `limb` (round bar between two spots with two radii), `bent` (limb along a curve), `crate` (box with half sizes and rounding), `cone` (half height, radius below and above, also cylinders), `ring`, `sheet` (cloth or paper, `depth` bulges, `waves` ripple), `prism` (roof, ridge along the front axis), `crystal` (cut stone with flat faces: radius, height above, height below, sides).
 
 `scene.body(blend)` starts a new body. Parts inside a body melt together over the length `blend`, different bodies only touch. `scene.carve(blend)` cuts the following parts out of the current body, `scene.fill(blend)` returns to adding.
 
@@ -51,3 +51,7 @@ World: x to the right, y up, z towards the viewer. The ground is y = 0, the orig
 ## Poses
 
 `Pose` gives `swing(side)`, `lift(side)`, `bob()`, `sway(delay)` for the walk cycle and `wind`, `strike` for the attack frames. `leg`, `arm`, `hand`, `shoe`, `eyes` and `brows` are ready to use.
+
+## Size and time
+
+40 figures with 949 frames need about 4.6 MB and roughly five minutes with four processes. Bosses use a `unit` of 0.8 and the brute 0.6 to keep the atlas small. The quality of the pages is set in `pack.py` (color 80, alpha 85, normal 55).

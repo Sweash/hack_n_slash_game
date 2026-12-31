@@ -4,7 +4,7 @@ namespace art.bake
 
 fn number(list: [str], index: u64, fallback: f32) -> f32 {
     if index >= list.len() { return fallback }
-    std.num.parse_f64(list[index]).to_f32() catch { _ => fallback }
+    std.num.parse_f64(list[index]).to_f32() catch { Malformed { .. } => fallback }
 }
 
 pub fn main() -> u8 fails { std.sys.IoError } {
