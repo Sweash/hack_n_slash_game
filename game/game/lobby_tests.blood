@@ -220,3 +220,15 @@ test "steam hurts the crowd and the hero" {
     assert world.health < health
     assert world.enemies[0].health <= 0.0
 }
+
+test "a late shift starts with tools and a crowd" {
+    let world = in_lobby(1)
+    world.start_late(15.0, MODE_DUNGEON, 1, 2)
+    assert world.phase == .Playing
+    assert world.tools.len() > 2
+    assert world.minutes() >= 15.0
+    for _ in 0..300 { world.step(Input {}) }
+    assert world.enemies.len() > 50
+    world.draw()
+    assert world.stage.lamps <= 60
+}

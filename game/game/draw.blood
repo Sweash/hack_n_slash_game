@@ -24,6 +24,21 @@ pub const SHAPE_BEAM: f32 = 16.0
 pub const SHAPE_ARC: f32 = 17.0
 pub const SHAPE_SHOCKWAVE: f32 = 18.0
 pub const SHAPE_BAR: f32 = 19.0
+pub const SHAPE_DANGER: f32 = 20.0
+pub const SHAPE_PATCH: f32 = 21.0
+pub const SHAPE_FLAME: f32 = 22.0
+pub const SHAPE_BOLT: f32 = 23.0
+pub const SHAPE_RIBBON: f32 = 24.0
+
+pub const DANGER_CIRCLE: u32 = 0
+pub const DANGER_LINE: u32 = 1
+pub const DANGER_SECTOR: u32 = 2
+
+pub const PATCH_FIRE: f32 = 0.0
+pub const PATCH_WEB: f32 = 1.0
+pub const PATCH_FROST: f32 = 2.0
+pub const PATCH_RING: f32 = 3.0
+pub const PATCH_SPIKES: f32 = 4.0
 
 pub const ALIGN_LEFT: f32 = 0.0
 pub const ALIGN_CENTER: f32 = 1.0
@@ -45,7 +60,6 @@ pub const MODEL_ELITE: u32 = 8
 pub const MODEL_UNLIT: u32 = 16
 /// Alpha is then the share that is left.
 pub const MODEL_DISSOLVE: u32 = 32
-
 
 pub const PANEL_GLASS: f32 = 0.0
 pub const PANEL_PAPER: f32 = 1.0
@@ -203,4 +217,33 @@ pub fn DrawList.shockwave(mut list: DrawList, x: f32, y: f32, radius: f32, thick
 /// Bar around its center, filled from the left to `share` from 0 to 1.
 pub fn DrawList.bar(mut list: DrawList, x: f32, y: f32, width: f32, height: f32, share: f32, color: u32, alpha: f32) {
     list.entry([SHAPE_BAR, x, y, width, height, share, color.to_f32(), alpha])
+}
+
+/// Warning of an attack that fills up with `share`. A line starts at the place and has half the
+/// thickness `width`, a sector opens by `width` to both sides of `angle`.
+pub fn DrawList.danger(mut list: DrawList, form: u32, x: f32, y: f32, size: f32, width: f32, angle: f32, share: f32, alpha: f32) {
+    let filled = (std.f32.clamp(share, 0.0, 1.0) * 1000.0).to_u32()
+    list.entry([SHAPE_DANGER, x, y, size, width, angle, (form * 1024 + filled).to_f32(), alpha])
+}
+
+/// Flat effect on the ground in one of the `PATCH_*` styles. `share` is the progress of the ring
+/// or of the spikes, `seed` keeps the look of one fire.
+pub fn DrawList.patch(mut list: DrawList, style: f32, x: f32, y: f32, radius: f32, share: f32, seed: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_PATCH, x, y, radius, style + std.f32.clamp(share, 0.0, 1.0) * 0.99, seed, color.to_f32(), alpha])
+}
+
+/// Standing flame, x and y are its foot.
+pub fn DrawList.flame(mut list: DrawList, x: f32, y: f32, height: f32, width: f32, seed: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_FLAME, x, y, height, width, seed, color.to_f32(), alpha])
+}
+
+/// Lightning with branches that starts at x and y.
+pub fn DrawList.bolt(mut list: DrawList, x: f32, y: f32, length: f32, width: f32, angle: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_BOLT, x, y, length, width, angle, color.to_f32(), alpha])
+}
+
+/// Printed tape that starts at x and y, rolled out to `share` of its length. `width` is half its
+/// thickness in whole pixels.
+pub fn DrawList.ribbon(mut list: DrawList, x: f32, y: f32, length: f32, width: f32, angle: f32, share: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_RIBBON, x, y, length, std.f32.floor(width) + std.f32.clamp(share, 0.0, 1.0) * 0.99, angle, color.to_f32(), alpha])
 }

@@ -88,3 +88,9 @@ namespace game.wasm
         }
     }
 }
+
+/// Starts a shift that is already `minutes` old, for looking at late crowds. `boss` calls one
+/// of the bosses 1 to 4, 0 calls nobody.
+@export("game_debug") pub fn game_debug(handle: u64, minutes: f32, mode: u32, place: u32, boss: u32) {
+    std.hot.with_box_mut<game.World, ()>(handle) { mut world => world.start_late(minutes, mode.to_u64(), place.to_u64(), boss.to_u64()) }
+}

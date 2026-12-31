@@ -263,6 +263,28 @@ export function createBatch(atlas, text) {
         case 19:
           put(posX, posY, sizeA / 2 + 4, sizeB / 2 + 4, 0, 19, 0, 0, 0, 0, 0, 0, sizeA / 2, sizeB / 2, extra, 0)
           break
+        case 20: {
+          // The color holds the form and the share in thousandths: form * 1024 + share
+          const form = color >> 10
+          const share = (color & 1023) / 1000
+          red = green = blue = 1
+          if (form === 1) put(posX + Math.cos(extra) * sizeA * 0.5, posY + Math.sin(extra) * sizeA * 0.5, sizeA / 2 + 6, sizeB + 6, extra, 20, form, 0, 0, 0, 0, 0, sizeA, sizeB, share, 0)
+          else put(posX, posY, sizeA + 6, sizeA + 6, extra, 20, form, 0, 0, 0, 0, 0, sizeA, sizeB, share, 0)
+          break
+        }
+        case 21:
+          // The whole part of the size B is the style, the rest a share
+          put(posX, posY, sizeA * 1.12, sizeA * 1.12, 0, 21, Math.floor(sizeB), 0, 0, 0, 0, 0, sizeA, 0, (sizeB % 1) / 0.99, extra)
+          break
+        case 22:
+          put(posX, posY - sizeA / 2, sizeB / 2, sizeA / 2, 0, 22, 0, 0, 0, 0, 0, 0, sizeA, sizeB, 0, extra)
+          break
+        case 23:
+          put(posX + Math.cos(extra) * sizeA * 0.5, posY + Math.sin(extra) * sizeA * 0.5, sizeA / 2, Math.max(sizeA * 0.17, sizeB * 5), extra, 23, 0, 0, 0, 0, 0, 0, sizeA, sizeB, 0, (Math.abs(posX * 0.137 + posY * 0.071) % 1))
+          break
+        case 24:
+          put(posX + Math.cos(extra) * sizeA * 0.5, posY + Math.sin(extra) * sizeA * 0.5, sizeA / 2, sizeB * 2, extra, 24, 0, 0, 0, 0, 0, 0, sizeA, Math.floor(sizeB), (sizeB % 1) / 0.99, 0)
+          break
         default:
       }
     }

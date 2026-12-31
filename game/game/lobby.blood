@@ -17,15 +17,15 @@ pub const BUILDING_LIBRARY: u64 = 8
 
 pub struct BuildingKind { pub name: str, pub about: str, pub x: f32, pub y: f32, pub color: u32 }
 pub const BUILDINGS: [BuildingKind; 9] = [
-    BuildingKind { name: "Dungeons", about: "Four departments, 20 minutes each", x: 480.0, y: 140.0, color: 0xc4303b },
-    BuildingKind { name: "Arena", about: "Closed ring, endless waves", x: 295.0, y: 140.0, color: 0xff7a33 },
-    BuildingKind { name: "Boss Hunt", about: "One boss, one appointment", x: 665.0, y: 140.0, color: 0xc9a7ff },
-    BuildingKind { name: "Altar", about: "Fees for permanent strength", x: 110.0, y: 140.0, color: 0xffd75e },
-    BuildingKind { name: "Pylons", about: "Choose what pylons give", x: 850.0, y: 140.0, color: 0x66c7f4 },
-    BuildingKind { name: "Rituals", about: "Harder shifts, better pay", x: 160.0, y: 392.0, color: 0xff5fa2 },
-    BuildingKind { name: "Staff Room", about: "Choose who works tonight", x: 370.0, y: 392.0, color: 0x9be564 },
-    BuildingKind { name: "Wardrobe", about: "Wear, store and scrap equipment", x: 590.0, y: 392.0, color: 0xc08552 },
-    BuildingKind { name: "Library", about: "Everything explained", x: 800.0, y: 392.0, color: 0xbfeaf5 },
+    BuildingKind { name: "Dungeons", about: "Four departments, 20 minutes each", x: 480.0, y: 150.0, color: 0xc4303b },
+    BuildingKind { name: "Arena", about: "Closed ring, endless waves", x: 296.0, y: 132.0, color: 0xff7a33 },
+    BuildingKind { name: "Boss Hunt", about: "One boss, one appointment", x: 664.0, y: 132.0, color: 0xc9a7ff },
+    BuildingKind { name: "Altar", about: "Fees for permanent strength", x: 106.0, y: 148.0, color: 0xffd75e },
+    BuildingKind { name: "Pylons", about: "Choose what pylons give", x: 854.0, y: 148.0, color: 0x66c7f4 },
+    BuildingKind { name: "Rituals", about: "Harder shifts, better pay", x: 120.0, y: 376.0, color: 0xff5fa2 },
+    BuildingKind { name: "Staff Room", about: "Choose who works tonight", x: 334.0, y: 400.0, color: 0x9be564 },
+    BuildingKind { name: "Wardrobe", about: "Wear, store and scrap equipment", x: 626.0, y: 400.0, color: 0xc08552 },
+    BuildingKind { name: "Library", about: "Everything explained", x: 840.0, y: 376.0, color: 0xbfeaf5 },
 ]
 
 pub const ACTION_CONTINUE: u64 = 0
@@ -140,7 +140,7 @@ pub fn World.near_building(world: World) -> u64 {
     for index in 0..BUILDINGS.len() {
         let away_x = std.f32.abs(world.lobby_x - BUILDINGS[index].x)
         let away_y = std.f32.abs(world.lobby_y - BUILDINGS[index].y)
-        if away_x > 76.0 || away_y > 100.0 || away_x + away_y > best_distance { continue }
+        if away_x > 96.0 || away_y > 112.0 || away_x + away_y > best_distance { continue }
         best = index
         best_distance = away_x + away_y
     }
@@ -149,12 +149,14 @@ pub fn World.near_building(world: World) -> u64 {
 
 fn blocked(x: f32, y: f32) -> bool {
     for building in BUILDINGS {
-        if std.f32.abs(x - building.x) < 60.0 && y > building.y - 66.0 && y < building.y + 46.0 { return true }
+        if std.f32.abs(x - building.x) < 82.0 && y > building.y - 66.0 && y < building.y + 104.0 { return true }
     }
-    false
+    // The fountain in the middle.
+    std.f32.abs(x - 480.0) < 46.0 && y > 284.0 && y < 316.0
 }
 
 fn World.step_lobby(mut world: World, input: Input, pressed: u32) {
+    world.moving = false
     if pressed & KEY_PAUSE != 0 {
         world.open_menu()
         return
@@ -193,6 +195,9 @@ fn World.step_lobby(mut world: World, input: Input, pressed: u32) {
     if !blocked(world.lobby_x, next_y) { world.lobby_y = next_y }
     if push_x < -0.1 * length { world.face_left = true }
     if push_x > 0.1 * length { world.face_left = false }
+    world.moving = true
+    world.aim = direction_of(push_x, push_y)
+    world.walk_phase = std.f32.rem_euclid(world.walk_phase + 210.0 * STEP_SECONDS / 13.0, 8.0)
 }
 
 pub fn World.enter_building(mut world: World, building: u64) {
@@ -385,4 +390,31 @@ fn World.mail_finds(mut world: World) {
         world.mailed.push(item)
     }
     world.found.clear()
+}
+
+/// Shift for testing that is already `minutes` old, with the forms and tools of that time.
+pub fn World.start_late(mut world: World, minutes: f32, mode: u64, place: u64, boss: u64) {
+    world.progress.best_seconds = std.num.max(world.progress.best_seconds, 1200)
+    world.progress.wins = std.num.max(world.progress.wins, 1)
+    world.progress.place = std.num.min(place, PLACE_COUNT - 1)
+    world.boss_tier = std.num.max(world.boss_tier, 1)
+    world.progress.hints = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    let by_hand = !world.auto_sign
+    world.start_mode(std.num.min(mode, MODE_BOSS))
+    let levels = (minutes * 3.4).to_u64()
+    world.level += levels
+    world.levels_open += levels
+    world.seals_open += (minutes * 0.7).to_u64()
+    world.runes_open += (minutes * 0.35).to_u64()
+    world.auto_sign = true
+    for _ in 0..40000 {
+        world.step(Input {})
+        if world.phase == .Playing && world.levels_open == 0 && world.seals_open == 0 && world.runes_open == 0 { break }
+        world.health = world.health_full
+    }
+    if by_hand { world.auto_sign = false }
+    world.seconds = minutes * 60.0
+    world.health = world.health_full
+    world.bosses = (world.minutes() / 5.0).to_u64()
+    if boss > 0 { world.add_enemy(KIND_BOSS + std.num.min(boss, 4) - 1, false) }
 }

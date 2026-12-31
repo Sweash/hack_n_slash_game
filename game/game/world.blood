@@ -248,8 +248,8 @@ pub struct World {
     pub tool_limit: u64 = 5
     pub dark: bool = false
 
-    pub lobby_x: f32 = 480.0
-    pub lobby_y: f32 = 232.0
+    pub lobby_x: f32 = 550.0
+    pub lobby_y: f32 = 266.0
     pub building: u64 = 0
     /// Views to return to from the menu and from its pages.
     pub menu_from: Phase = .Title
@@ -396,6 +396,7 @@ pub struct World {
     /// Sounds of this time step, fetched by the host.
     pub sounds: Vec<u32> = []
     pub drawing: DrawList = DrawList {}
+    pub stage: Stage = Stage {}
 }
 
 pub fn World.new(seed: u64) -> World {
