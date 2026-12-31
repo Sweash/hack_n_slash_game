@@ -79,3 +79,5 @@ export function spriteImage(number) {
   cache.set(number, image)
   return image
 }
+
+export const SPRITE_COUNT = FIGURES.length

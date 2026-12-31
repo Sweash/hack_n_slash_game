@@ -1,6 +1,9 @@
 // Browser host: input, fixed time step, drawing, sound, storage. Contains no game rules.
-import { loadGame, STRIDE, KEYS } from './bridge.js'
-import { spriteImage } from './sprites.js'
+import { loadGame, KEYS } from './bridge.js'
+import { loadAtlas } from './atlas.js'
+import { loadFonts } from './text.js'
+import { createRenderer } from './gl.js'
+import { readGamepad } from './gamepad.js'
 
 const VIEW = { width: 960, height: 540 }
 // Number from game_stat in game/wasm.blood
@@ -8,6 +11,8 @@ const PHASE_QUIT = 14
 const STEP_MS = 1000 / 60
 const SAVE_KEY = 'overdue-progress'
 const SOUND_KEY = 'overdue-sound'
+// auto, high, medium or low
+const QUALITY_KEY = 'overdue-quality'
 
 // Sound number -> [wave or 'noise', start frequency, end frequency, seconds, volume, minimum gap in seconds]
 const SOUNDS = {
@@ -61,7 +66,6 @@ const KEY_MAP = {
 }
 
 const canvas = document.querySelector('canvas')
-const context = canvas.getContext('2d')
 const muteButton = document.querySelector('#mute')
 const volumeSlider = document.querySelector('#volume')
 
@@ -72,12 +76,15 @@ const pointer = { x: 0, y: 0 }
 let audio = null
 
 function resize() {
-  const ratio = window.devicePixelRatio || 1
+  const ratio = Math.min(window.devicePixelRatio || 1, 2)
   const scale = Math.min(window.innerWidth / VIEW.width, window.innerHeight / VIEW.height)
   canvas.style.width = `${VIEW.width * scale}px`
   canvas.style.height = `${VIEW.height * scale}px`
-  canvas.width = Math.round(VIEW.width * scale * ratio)
-  canvas.height = Math.round(VIEW.height * scale * ratio)
+  // Assigning a size clears the picture, so only do it for a real change.
+  const width = Math.max(Math.round(VIEW.width * scale * ratio), 1)
+  const height = Math.max(Math.round(VIEW.height * scale * ratio), 1)
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
 }
 
 function movePointer(event) {
@@ -159,93 +166,6 @@ function playSound(number) {
   source.stop(start + duration)
 }
 
-// Soft light per color, painted once and copied afterwards.
-const glows = new Map()
-function glowImage(color) {
-  if (glows.has(color)) return glows.get(color)
-  const image = new OffscreenCanvas(128, 128)
-  const brush = image.getContext('2d')
-  const gradient = brush.createRadialGradient(64, 64, 0, 64, 64, 64)
-  gradient.addColorStop(0, cssColor(color))
-  gradient.addColorStop(1, `${cssColor(color)}00`)
-  brush.fillStyle = gradient
-  brush.fillRect(0, 0, 128, 128)
-  glows.set(color, image)
-  return image
-}
-
-const FONT = '"Courier New", "Liberation Mono", monospace'
-const cssColor = (value) => `#${value.toString(16).padStart(6, '0')}`
-
-function paint({ shapes, texts }) {
-  const zoom = canvas.width / VIEW.width
-  context.setTransform(zoom, 0, 0, zoom, 0, 0)
-  context.globalAlpha = 1
-  context.imageSmoothingEnabled = false
-  context.fillStyle = '#1f1829'
-  context.fillRect(0, 0, VIEW.width, VIEW.height)
-  let textIndex = 0
-  for (let offset = 0; offset < shapes.length; offset += STRIDE) {
-    const shape = shapes[offset]
-    const posX = shapes[offset + 1]
-    const posY = shapes[offset + 2]
-    const sizeA = shapes[offset + 3]
-    const sizeB = shapes[offset + 4]
-    const extra = shapes[offset + 5]
-    const color = shapes[offset + 6]
-    const alpha = shapes[offset + 7]
-    context.globalAlpha = alpha
-    context.fillStyle = cssColor(color)
-    if (shape === 0 && extra === 0) {
-      context.fillRect(posX - sizeA / 2, posY - sizeB / 2, sizeA, sizeB)
-    } else if (shape === 0) {
-      context.save()
-      context.translate(posX, posY)
-      context.rotate(extra)
-      context.fillRect(-sizeA / 2, -sizeB / 2, sizeA, sizeB)
-      context.restore()
-    } else if (shape === 1) {
-      context.beginPath()
-      context.arc(posX, posY, sizeA, 0, Math.PI * 2)
-      context.fill()
-    } else if (shape === 2) {
-      context.font = `700 ${sizeA}px ${FONT}`
-      context.textAlign = ['left', 'center', 'right'][sizeB]
-      context.textBaseline = 'middle'
-      const textWidth = context.measureText(texts[textIndex]).width
-      if (extra > 0 && textWidth > extra) context.font = `700 ${(sizeA * extra) / textWidth}px ${FONT}`
-      context.fillText(texts[textIndex], posX, posY)
-      textIndex += 1
-    } else if (shape === 3) {
-      context.beginPath()
-      context.arc(posX, posY, sizeA, 0, Math.PI * 2)
-      context.lineWidth = sizeB
-      context.strokeStyle = cssColor(color)
-      context.stroke()
-    } else if (shape === 4 && extra === 0) {
-      context.drawImage(spriteImage(sizeB), posX - sizeA / 2, posY - sizeA / 2, sizeA, sizeA)
-    } else if (shape === 4) {
-      context.save()
-      context.translate(posX, posY)
-      context.rotate(extra)
-      context.drawImage(spriteImage(sizeB), -sizeA / 2, -sizeA / 2, sizeA, sizeA)
-      context.restore()
-    } else if (shape === 5) {
-      context.drawImage(glowImage(color), posX - sizeA, posY - sizeA, sizeA * 2, sizeA * 2)
-    } else if (shape === 6) {
-      const light = context.createRadialGradient(posX, posY, 0, posX, posY, sizeA)
-      light.addColorStop(0, cssColor(color))
-      light.addColorStop(1, `${cssColor(color)}00`)
-      context.fillStyle = light
-      context.beginPath()
-      context.moveTo(posX, posY)
-      context.arc(posX, posY, sizeA, extra - sizeB / 2, extra + sizeB / 2)
-      context.closePath()
-      context.fill()
-    }
-  }
-}
-
 // Storage can be blocked (private window, embedded page). The game then runs without it.
 function readStored(key) {
   try {
@@ -263,11 +183,13 @@ function writeStored(key, value) {
   }
 }
 
-function showError(error) {
+function showMessage(message) {
   const box = document.querySelector('#error')
-  box.textContent = `The game was stopped: ${error.message}`
+  box.textContent = message
   box.hidden = false
 }
+
+const showError = (error) => showMessage(`The game was stopped: ${error.message}`)
 
 function listen() {
   muteButton.addEventListener('click', () => {
@@ -312,7 +234,19 @@ function listen() {
 // Time lapse for testing late parts of a run: index.html#tempo=20
 const readTempo = () => Number(new URLSearchParams(location.hash.slice(1)).get('tempo')) || 1
 
-export async function start(wasmBytes) {
+export async function openRenderer(assets) {
+  resize()
+  await loadFonts(assets.fonts)
+  const atlas = await loadAtlas(assets.atlas, assets.pages)
+  return createRenderer(canvas, atlas, readStored(QUALITY_KEY) || 'auto')
+}
+
+export async function start(wasmBytes, assets) {
+  const renderer = await openRenderer(assets)
+  if (!renderer) {
+    showMessage('This game needs WebGL 2. Please switch on hardware acceleration or use a current browser.')
+    return
+  }
   const game = await loadGame(wasmBytes, Date.now())
   game.restore(readStored(SAVE_KEY))
   restoreSound()
@@ -321,6 +255,7 @@ export async function start(wasmBytes) {
   let previous = performance.now()
   let backlog = 0
   let lastPhase = 0
+  let padBefore = 0
   let tempo = readTempo()
   window.addEventListener('hashchange', () => {
     tempo = readTempo()
@@ -332,8 +267,11 @@ export async function start(wasmBytes) {
       backlog = Math.min(backlog + now - previous, 100)
       const stepMs = STEP_MS / tempo
       previous = now
+      const pad = readGamepad()
+      tapped |= pad & ~padBefore
+      padBefore = pad
       while (backlog >= stepMs) {
-        game.step(held | tapped, pointer.x, pointer.y)
+        game.step(held | pad | tapped, pointer.x, pointer.y)
         tapped = 0
         game.sounds().forEach(playSound)
         backlog -= stepMs
@@ -342,7 +280,8 @@ export async function start(wasmBytes) {
       const phase = game.stat(0)
       if (phase === PHASE_QUIT && lastPhase !== PHASE_QUIT) window.close()
       lastPhase = phase
-      paint(game.frame())
+      const { shapes, texts } = game.frame()
+      renderer.draw(shapes, texts, now)
       const progress = game.progress()
       if (progress) writeStored(SAVE_KEY, progress)
       requestAnimationFrame(loop)
