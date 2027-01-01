@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>OVERDUE Gameloops</title>
+<meta name="claude:search" content="Zehn kleine spielbare Gameloop Prototypen für OVERDUE, ein Survivors artiges Hack and Slash über einen Gerichtsvollzieher der Unterwelt. Man wählt einen Loop, sieht ihn von selbst laufen und spielt ihn mit Tastatur, Maus oder Touch. Dunkle Amtsstube mit 3D wirkenden Figuren, darunter Kern, Entscheidung und Risiko jedes Loops.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Zehn Gameloops für OVERDUE</h1>
+    <p>Unten aussuchen, kurz zusehen, auf Spielen drücken.</p>
+  </header>
+  <section id="stage" aria-label="Spielfeld">
+    <canvas id="field" tabindex="0" aria-label="Spielfeld des gewählten Gameloops"></canvas>
+    <div id="hud" hidden>
+      <div id="meter"><span id="metertext"></span><div id="meterbar"><i></i></div></div>
+      <div id="facts"></div>
+    </div>
+    <div id="tools" hidden>
+      <button id="auto" aria-pressed="false"><i data-icon="134"></i><span>Auto</span></button>
+      <button id="sound" aria-pressed="false"><i data-icon="142"></i><span>Ton</span></button>
+      <button id="again"><i data-icon="65"></i><span>Neu</span></button>
+      <button id="leave"><i data-icon="131"></i><span>Ende</span></button>
+    </div>
+    <p id="notice" role="status"></p>
+    <div id="actions"></div>
+    <div id="sheet" hidden></div>
+    <div id="cover">
+      <h2 id="covername"></h2>
+      <p id="coverline"></p>
+      <button id="play" class="seal">Spielen</button>
+      <p id="coverhelp"></p>
+    </div>
+    <p id="loading">Akten werden geladen …</p>
+  </section>
+  <nav id="strip" aria-label="Alle zehn Gameloops"></nav>
+  <article id="file">
+    <div id="story">
+      <h2 id="name"></h2>
+      <p id="core"></p>
+      <h3>Deine Entscheidung</h3>
+      <p id="choice"></p>
+    </div>
+    <ol id="steps" aria-label="Der Kreislauf"></ol>
+    <div id="verdict">
+      <div><h3 id="fit"></h3><p id="fittext"></p></div>
+      <div><h3>Schwachstelle</h3><p id="risk"></p></div>
+    </div>
+  </article>
+  <section id="picks">
+    <h2>Meine drei Favoriten</h2>
+    <div id="picklist"></div>
+  </section>
+</main>
+<script src="assets/sprites.js"></script>
+<script src="core.js"></script>
+<script src="loops/geldsack.js"></script>
+<script src="loops/mahnung.js"></script>
+<script src="loops/doppelschicht.js"></script>
+<script src="loops/koerper.js"></script>
+<script src="loops/kette.js"></script>
+<script src="loops/pump.js"></script>
+<script src="loops/stempeltakt.js"></script>
+<script src="loops/aktenkoffer.js"></script>
+<script src="loops/warteschlange.js"></script>
+<script src="loops/feierabend.js"></script>
+<script src="host.js"></script>
+</body>
+</html>
