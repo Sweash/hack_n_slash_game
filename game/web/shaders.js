@@ -84,6 +84,8 @@ uniform sampler2D shadowMap;
 uniform float pixel;
 uniform float seconds;
 uniform int layer;
+// Always 0, see web/ground.js
+uniform int nothing;
 uniform vec2 camera;
 ${LIGHT_LIBRARY}
 out vec4 outColor;
@@ -130,9 +132,9 @@ vec4 textured(vec2 screen, vec2 gradX, vec2 gradY) {
   if ((flags & 8) != 0) {
     float around = 0.0;
     float thick = raw.y > 50.0 ? 1.9 : 1.0;
-    for (int turn = 0; turn < 12; turn++) {
+    for (int turn = 0; turn < 12 + nothing; turn++) {
       float angle = float(turn) * TAU / 12.0;
-      for (int ring = 0; ring < 2; ring++) {
+      for (int ring = 0; ring < 2 + nothing; ring++) {
         vec2 near = share + vec2(cos(angle), sin(angle)) * (ring == 0 ? 1.1 : 2.6) * thick / raw * 0.5;
         if (any(lessThan(near, vec2(0.0))) || any(greaterThan(near, vec2(1.0)))) continue;
         around = max(around, textureGrad(colorPages, vec3(mix(origin.xy, origin.zw, near), page), stepX, stepY).a * (ring == 0 ? 1.0 : 0.36));

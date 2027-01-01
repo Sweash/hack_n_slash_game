@@ -280,7 +280,7 @@ fn World.draw_guide_picture(mut world: World, tab: u64, index: u64, x: f32, y: f
     let foot = y + 122.0
     world.draw_shadow(x, foot - 4.0, std.f32.min(tall * scale * 0.36, 70.0), std.f32.min(tall * scale * 0.1, 18.0), 0x000000, 0.45)
     let walks = figure < 30
-    world.drawing.model(figure.to_u32(), x, foot, scale, if walks && figure < 20 { (world.blink * 0.45).to_u32() % 8 } else { 0 }, if walks { (world.blink * 7.0).to_u32() % 8 } else { 0 }, MODEL_UNLIT, 1.0)
+    world.drawing.model(figure.to_u32(), x, foot, scale, 0, if walks { (world.blink * 10.0).to_u32() % 8 } else { 0 }, MODEL_UNLIT, 1.0)
 }
 
 /// Height of a figure at scale 1, from docs/figures.md.

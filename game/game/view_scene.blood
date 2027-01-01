@@ -247,8 +247,10 @@ fn World.draw_title(mut world: World) {
             world.draw_title_hero()
             shown = true
         }
-        let sway = std.f32.sin(world.blink * 0.7 + lurker.x) * 3.0
-        world.drawing.model(lurker.figure, lurker.x + sway, lurker.y, lurker.scale, lurker.face, ((world.blink * 1.6 + lurker.x).to_u32()) % 8, 0, 1.0)
+        // One still picture that breathes and sways. Slow steps of the walk would look like a stutter.
+        let sway = std.f32.sin(world.blink * 0.7 + lurker.x) * 4.0
+        let breath = 1.0 + 0.022 * std.f32.sin(world.blink * 1.7 + lurker.x * 0.7)
+        world.drawing.model(lurker.figure, lurker.x + sway, lurker.y, lurker.scale * breath, lurker.face, (lurker.x * 0.13).to_u32() % 8, 0, 1.0)
     }
     world.drawing.layer(LAYER_EFFECTS)
     world.draw_drift(46, 0.8)
@@ -259,7 +261,7 @@ fn World.draw_title(mut world: World) {
 }
 
 fn World.draw_title_hero(mut world: World) {
-    world.drawing.model(hero_figure(world.progress.hero, world.progress.pawned).to_u32(), 206.0, 446.0, 3.0, 7, 0, 0, 1.0)
+    world.drawing.model(hero_figure(world.progress.hero, world.progress.pawned).to_u32(), 206.0, 446.0, 3.0 + 0.036 * std.f32.sin(world.blink * 1.9), 7, 0, 0, 1.0)
 }
 
 /// Records as pictures with numbers.

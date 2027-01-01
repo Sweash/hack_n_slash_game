@@ -256,13 +256,12 @@ fn World.draw_shadow(mut world: World, x: f32, y: f32, wide: f32, high: f32, col
     }
 }
 
-/// Hero on a small stage, slowly walking.
+/// Hero on a small stage, walking on the spot.
 fn World.draw_walker(mut world: World, hero: u64, x: f32, y: f32, scale: f32, dark: bool) {
-    let turn = if dark { 0 } else { (world.blink * 0.45).to_u32() % 8 }
-    let frame = if dark { 0 } else { (world.blink * 7.0).to_u32() % 8 }
+    let frame = if dark { 0 } else { (world.blink * 10.0).to_u32() % 8 }
     world.draw_shadow(x, y - 1.0 * scale, 17.0 * scale, 6.0 * scale, 0x000000, 0.45)
     if dark { world.drawing.model_tinted(hero_figure(hero, false).to_u32(), x, y, scale, 0, 0, MODEL_UNLIT, 0x1c1426, 1.0) }
-    else { world.drawing.model(hero_figure(hero, world.progress.pawned).to_u32(), x, y, scale, turn, frame, MODEL_UNLIT, 1.0) }
+    else { world.drawing.model(hero_figure(hero, world.progress.pawned).to_u32(), x, y, scale, 0, frame, MODEL_UNLIT, 1.0) }
 }
 
 /// Slot for a piece of equipment.

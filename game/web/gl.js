@@ -50,6 +50,7 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
   canvas.addEventListener('webglcontextrestored', () => {
     lost = false
     world = setup()
+    world.needed.forEach(finishProgram)
   })
 
   function compile(kind, source) {
@@ -69,6 +70,8 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
 
   // Asking for the result waits for the compiler, so all programs start first.
   function finishProgram(program) {
+    if (program.ready) return program
+    program.ready = true
     if (!gl.getProgramParameter(program.handle, gl.LINK_STATUS) && !gl.isContextLost()) {
       const notes = program.parts.map((part) => gl.getShaderInfoLog(part)).join('\n')
       throw new Error(`Shader: ${notes || gl.getProgramInfoLog(program.handle)}`)
@@ -187,6 +190,8 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
   }
 
   function setup() {
+    // Has to be asked for before the first program starts.
+    gl.getExtension('KHR_parallel_shader_compile')
     const floats = gl.getExtension('EXT_color_buffer_float')
     const halves = floats || gl.getExtension('EXT_color_buffer_half_float')
     const programs = {
@@ -198,20 +203,21 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
       grow: startProgram(SCREEN_VERTEX, BLOOM_UP),
       final: startProgram(SCREEN_VERTEX, FINAL_FRAGMENT),
     }
-    for (const program of Object.values(programs)) finishProgram(program)
     gl.disable(gl.DEPTH_TEST)
     gl.disable(gl.CULL_FACE)
-    const tools = { program: (vertex, fragment) => finishProgram(startProgram(vertex, fragment)), target, dropTarget, bindTexture, screenVertex: SCREEN_VERTEX }
+    const tools = { start: startProgram, finish: finishProgram, target, dropTarget, bindTexture, screenVertex: SCREEN_VERTEX }
     const text = createText(gl)
+    const ground = createGround(gl, tools)
     return {
       programs,
+      needed: [...Object.values(programs), ...ground.needed],
       text,
       wideFormat: halves ? gl.RGBA16F : gl.RGBA8,
       smallFormat: floats ? gl.R11F_G11F_B10F : halves ? gl.RGBA16F : gl.RGBA8,
       directed: Boolean(halves),
       pages: uploadAtlas(gl, atlas),
       noise: noiseTexture(),
-      ground: createGround(gl, tools),
+      ground,
       batch: createBatch(atlas, text),
       streams: Array.from({ length: 4 }, () => instanceStream(INSTANCE_NUMBERS, 5)),
       lights: instanceStream(LIGHT_NUMBERS, 2),
@@ -472,6 +478,20 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
     gl.bindVertexArray(null)
   }
 
+  // The compiler works beside the page where the browser allows it, so the loading bar keeps moving.
+  async function getReady(report) {
+    const parallel = gl.getExtension('KHR_parallel_shader_compile')
+    const { needed } = world
+    const isDone = (program) => gl.isContextLost() || !parallel || gl.getProgramParameter(program.handle, parallel.COMPLETION_STATUS_KHR)
+    for (;;) {
+      const done = needed.filter(isDone).length
+      await report(done / needed.length)
+      if (done === needed.length) break
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    }
+    world.needed.forEach(finishProgram)
+  }
+
   world = setup()
   function setQuality(name) {
     automatic = !(name in QUALITY_NAMES)
@@ -480,5 +500,5 @@ export function createRenderer(canvas, atlas, wish = 'auto') {
     slowFrames = 0
   }
 
-  return { draw, setQuality, quality: () => quality, finish: () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)) }
+  return { draw, getReady, setQuality, quality: () => quality, finish: () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)) }
 }

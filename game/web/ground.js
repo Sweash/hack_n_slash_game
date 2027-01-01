@@ -6,6 +6,8 @@ const GROUND_COLUMNS = 6
 const GROUND_ROWS = 5
 // Chunks this close to the picture are painted ahead, one per frame.
 const GROUND_AHEAD = 110
+// The title and the lobby come first.
+const GROUND_FIRST = 6
 
 export const NOISE_LIBRARY = `
 uint scramble(uint value) {
@@ -13,21 +15,33 @@ uint scramble(uint value) {
   uint word = ((value >> ((value >> 28u) + 4u)) ^ value) * 277803737u;
   return (word >> 22u) ^ word;
 }
+uvec2 scramble(uvec2 value) {
+  value = value * 747796405u + 2891336453u;
+  uvec2 word = ((value >> ((value >> 28u) + 4u)) ^ value) * 277803737u;
+  return (word >> 22u) ^ word;
+}
+uvec4 scramble(uvec4 value) {
+  value = value * 747796405u + 2891336453u;
+  uvec4 word = ((value >> ((value >> 28u) + 4u)) ^ value) * 277803737u;
+  return (word >> 22u) ^ word;
+}
 float random1(ivec2 cell, int salt) { return float(scramble(uint(cell.x) + scramble(uint(cell.y) + scramble(uint(salt)))) >> 8u) / 16777216.0; }
-vec2 random2(ivec2 cell, int salt) { return vec2(random1(cell, salt), random1(cell, salt + 57)); }
+vec2 random2(ivec2 cell, int salt) { return vec2(scramble(uint(cell.x) + scramble(uint(cell.y) + scramble(uvec2(salt, salt + 57)))) >> 8u) / 16777216.0; }
+// All four corners in one step, which keeps the program short.
 float noise(vec2 point, int salt) {
   vec2 base = floor(point);
   vec2 part = point - base;
   part = part * part * part * (part * (part * 6.0 - 15.0) + 10.0);
-  ivec2 cell = ivec2(base);
-  float upper = mix(random1(cell, salt), random1(cell + ivec2(1, 0), salt), part.x);
-  float lower = mix(random1(cell + ivec2(0, 1), salt), random1(cell + ivec2(1, 1), salt), part.x);
-  return mix(upper, lower, part.y);
+  uvec2 cell = uvec2(ivec2(base));
+  uvec2 rows = scramble(uvec2(cell.y, cell.y + 1u) + scramble(uint(salt)));
+  vec4 corners = vec4(scramble(uvec4(cell.x, cell.x + 1u, cell.x, cell.x + 1u) + rows.xxyy) >> 8u) / 16777216.0;
+  vec2 sides = mix(corners.xz, corners.yw, part.x);
+  return mix(sides.x, sides.y, part.y);
 }
 float fractal(vec2 point, int octaves, int salt) {
   float total = 0.0;
   float weight = 0.5;
-  for (int octave = 0; octave < octaves; octave++) {
+  for (int octave = 0; octave < octaves + nothing; octave++) {
     total += noise(point, salt + octave) * weight;
     point = mat2(1.6, 1.2, -1.2, 1.6) * point + 17.3;
     weight *= 0.5;
@@ -50,12 +64,13 @@ float boxDistance(vec2 point, vec2 halfSize) {
 }
 `
 
-export const GROUND_BAKE = `#version 300 es
+const GROUND_BAKE_START = `#version 300 es
 precision highp float;
 precision highp int;
-uniform int place;
 uniform vec2 origin;
 uniform float texelSize;
+// Always 0. Windows unrolls every loop with a known end, which made the first start take minutes.
+uniform int nothing;
 layout(location = 0) out vec4 outSurface;
 layout(location = 1) out vec4 outShape;
 ${NOISE_LIBRARY}
@@ -67,8 +82,8 @@ float joints(vec2 point, out ivec2 stone, out vec2 inside) {
   vec2 base = floor(point);
   float nearest = 9.0;
   vec2 closest = vec2(0.0);
-  for (int row = -1; row <= 1; row++) {
-    for (int column = -1; column <= 1; column++) {
+  for (int row = -1; row <= 1 + nothing; row++) {
+    for (int column = -1; column <= 1 + nothing; column++) {
       vec2 cell = base + vec2(column, row);
       vec2 away = cell + 0.5 + (random2(ivec2(cell), 3) - 0.5) * 0.72 - point;
       float distance = dot(away, away);
@@ -77,8 +92,8 @@ float joints(vec2 point, out ivec2 stone, out vec2 inside) {
   }
   inside = closest;
   float edge = 9.0;
-  for (int row = -2; row <= 2; row++) {
-    for (int column = -2; column <= 2; column++) {
+  for (int row = -2; row <= 2 + nothing; row++) {
+    for (int column = -2; column <= 2 + nothing; column++) {
       vec2 cell = base + vec2(column, row);
       vec2 away = cell + 0.5 + (random2(ivec2(cell), 3) - 0.5) * 0.72 - point;
       vec2 between = away - closest;
@@ -101,8 +116,8 @@ float cracks(vec2 point, float spacing, float width, float share, int salt) {
 // Sheets of paper that lie around, painted over the surface below.
 void papers(inout Surface surface, vec2 point, float spacing, float share, vec3 tone, int salt) {
   ivec2 cell = ivec2(floor(point / spacing));
-  for (int row = -1; row <= 1; row++) {
-    for (int column = -1; column <= 1; column++) {
+  for (int row = -1; row <= 1 + nothing; row++) {
+    for (int column = -1; column <= 1 + nothing; column++) {
       ivec2 place = cell + ivec2(column, row);
       if (random1(place, salt) > share) continue;
       vec2 middle = (vec2(place) + 0.5 + (random2(place, salt + 1) - 0.5) * 0.9) * spacing;
@@ -128,8 +143,11 @@ void papers(inout Surface surface, vec2 point, float spacing, float share, vec3 
     }
   }
 }
+`
 
-Surface frontOffice(vec2 point) {
+// One program per place: all of them in one took the compiler of Windows far too long.
+const GROUND_PLACES = [
+`Surface material(vec2 point) {
   Surface surface;
   float size = 64.0;
   vec2 grid = point / size;
@@ -206,9 +224,8 @@ Surface frontOffice(vec2 point) {
   surface.color *= 0.62 + 0.6 * dirt;
   papers(surface, point, 150.0, 0.32, vec3(0.62, 0.56, 0.44), 81);
   return surface;
-}
-
-Surface coldCellar(vec2 point) {
+}`,
+`Surface material(vec2 point) {
   Surface surface;
   vec2 bent = point + (vec2(fractal(point * 0.03, 3, 13), fractal(point * 0.03, 3, 14)) - 0.5) * 16.0;
   ivec2 stone;
@@ -242,9 +259,8 @@ Surface coldCellar(vec2 point) {
   surface.gloss = max(surface.gloss, 0.55 * frost);
   surface.glow = 0.0;
   return surface;
-}
-
-Surface boilerRoom(vec2 point) {
+}`,
+`Surface material(vec2 point) {
   Surface surface;
   float size = 96.0;
   vec2 grid = point / size;
@@ -309,9 +325,8 @@ Surface boilerRoom(vec2 point) {
   surface.gloss *= 1.0 - around;
   surface.color *= 0.68 + 0.5 * fractal(point * 0.012, 4, 35);
   return surface;
-}
-
-Surface archive(vec2 point) {
+}`,
+`Surface material(vec2 point) {
   Surface surface;
   // Basket parquet: blocks of four staves in turning direction
   float size = 52.0;
@@ -345,9 +360,8 @@ Surface archive(vec2 point) {
   surface.color = mix(surface.color, vec3(0.03, 0.03, 0.055), 0.85 * ink);
   surface.gloss = max(surface.gloss, 0.9 * ink);
   return surface;
-}
-
-Surface arena(vec2 point) {
+}`,
+`Surface material(vec2 point) {
   Surface surface;
   vec2 bent = point + 40.0 * (vec2(fractal(point * 0.01, 3, 11), fractal(point * 0.01, 3, 12)) - 0.5);
   float dune = fractal(bent * 0.008, 5, 13);
@@ -386,9 +400,8 @@ Surface arena(vec2 point) {
   surface.color *= 1.0 - 0.2 * scrape;
   surface.height -= 0.7 * scrape;
   return surface;
-}
-
-Surface ritual(vec2 point) {
+}`,
+`Surface material(vec2 point) {
   Surface surface;
   float size = 128.0;
   vec2 grid = point / size;
@@ -439,10 +452,9 @@ Surface ritual(vec2 point) {
   surface.gloss = mix(surface.gloss, 0.55, blood);
   surface.color *= 0.66 + 0.55 * fractal(point * 0.01, 4, 18);
   return surface;
-}
-
-// Night plaza: small wet cobbles, rings of stones around the fountain, slabs on the paths
-Surface lobby(vec2 point) {
+}`,
+  // Night plaza: small wet cobbles, rings of stones around the fountain, slabs on the paths
+`Surface material(vec2 point) {
   Surface surface;
   vec2 middle = point - vec2(480.0, 300.0);
   vec2 oval = middle * vec2(1.0, 1.18);
@@ -498,23 +510,20 @@ Surface lobby(vec2 point) {
   surface.glow = 0.0;
   papers(surface, point, 190.0, 0.22, vec3(0.5, 0.46, 0.38), 91);
   return surface;
-}
+}`,
+]
 
+const GROUND_BAKE_END = `
 void main() {
   vec2 point = origin + (gl_FragCoord.xy - 1.0) * texelSize;
-  Surface surface;
-  if (place == 0) surface = frontOffice(point);
-  else if (place == 1) surface = coldCellar(point);
-  else if (place == 2) surface = boilerRoom(point);
-  else if (place == 3) surface = archive(point);
-  else if (place == 4) surface = arena(point);
-  else if (place == 5) surface = ritual(point);
-  else surface = lobby(point);
+  Surface surface = material(point);
   outSurface = vec4(clamp(surface.color, 0.0, 1.0), clamp(surface.glow, 0.0, 1.0));
   // 16 bits of height in two channels, 0 to 16 units
   float height = clamp((surface.height + 6.0) / 24.0, 0.0, 1.0) * 255.0;
   outShape = vec4(floor(height) / 255.0, fract(height), clamp(surface.gloss, 0.0, 1.0), 1.0);
 }`
+
+export const GROUND_BAKES = GROUND_PLACES.map((material) => GROUND_BAKE_START + material + GROUND_BAKE_END)
 
 // Turns heights into slopes. The chunk has a border of one texel, so chunks meet without seams.
 export const GROUND_FINISH = `#version 300 es
@@ -545,8 +554,10 @@ void main() {
 }`
 
 export function createGround(gl, tools) {
-  const bake = tools.program(tools.screenVertex, GROUND_BAKE)
-  const finish = tools.program(tools.screenVertex, GROUND_FINISH)
+  // The first one and the finish start before the rest, only programs in use have to be ready.
+  const finish = tools.start(tools.screenVertex, GROUND_FINISH)
+  const first = tools.start(tools.screenVertex, GROUND_BAKES[GROUND_FIRST])
+  const bakes = GROUND_BAKES.map((source, number) => (number === GROUND_FIRST ? first : tools.start(tools.screenVertex, source)))
   let density = 0
   let work = null
   let store = null
@@ -566,10 +577,12 @@ export function createGround(gl, tools) {
 
   function paintChunk(column, row, slotColumn, slotRow) {
     const side = GROUND_CHUNK * density
+    const bake = tools.finish(bakes[place])
+    tools.finish(finish)
     gl.bindFramebuffer(gl.FRAMEBUFFER, work.frame)
     gl.viewport(0, 0, side + 2, side + 2)
     gl.useProgram(bake.handle)
-    gl.uniform1i(bake.spots.place, place)
+    gl.uniform1i(bake.spots.nothing, 0)
     gl.uniform2f(bake.spots.origin, column * GROUND_CHUNK, row * GROUND_CHUNK)
     gl.uniform1f(bake.spots.texelSize, 1 / density)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -615,5 +628,5 @@ export function createGround(gl, tools) {
     }
   }
 
-  return { resize, prepare, width: GROUND_CHUNK * GROUND_COLUMNS, height: GROUND_CHUNK * GROUND_ROWS }
+  return { resize, prepare, needed: [bakes[GROUND_FIRST], finish], width: GROUND_CHUNK * GROUND_COLUMNS, height: GROUND_CHUNK * GROUND_ROWS }
 }

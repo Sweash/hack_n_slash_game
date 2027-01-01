@@ -295,6 +295,7 @@ export async function openRenderer(assets, quality = 'auto') {
   const atlas = await loadAtlas(assets.atlas, assets.pages, (share) => report(0.1 + 0.7 * share))
   await report(0.85)
   const renderer = createRenderer(canvas, atlas, readStored(QUALITY_KEY) || quality)
+  if (renderer) await renderer.getReady((share) => report(0.85 + 0.15 * share))
   document.querySelector('#loading').hidden = true
   return renderer
 }

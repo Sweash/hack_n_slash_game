@@ -67,3 +67,13 @@ These rules keep a crowd of a thousand readable:
 `rects[directionIndex * (frames + attack) + frame]`. `unit` is the size of one atlas pixel in logical pixels at scale 1. `anchor` is the ground point inside the trimmed rectangle in atlas pixels. Rendered directions are south, south west, west, north west, north (index 0 to 4). Directions 5, 6, 7 mirror 3, 2, 1. A figure with `directions` 1 ignores the direction. Color pages hold albedo with baked ambient occlusion and straight alpha. Normal pages hold x and y of the normal (0.5 = 0, x to the right, y up on the screen) in red and green and glow (emission) in blue, alpha is always 1.
 
 Figure and icon numbers: `docs/figures.md`.
+
+## Shaders and the first start
+
+Chrome and Edge on Windows translate every shader with the compiler of Direct3D. It unrolls loops with a known end and inlines every function, so a large program can take minutes. Three rules keep the start short:
+
+1. The floor has one program per place (`GROUND_PLACES` in `web/ground.js`), only the lobby has to be ready for the title.
+2. Loops of the floor and the outline end at `count + nothing`. The uniform `nothing` is always 0, the compiler does not know that and keeps the loop.
+3. All programs start together and `getReady` in `web/gl.js` waits for them without blocking the page.
+
+Measured with `d3dcompiler_47.dll`: the floor took 45 s as one program, now each place takes less than 1 s.
