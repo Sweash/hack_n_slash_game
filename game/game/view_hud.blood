@@ -1,0 +1,250 @@
+/// The interface during a shift: pictures and numbers, hardly any words.
+namespace game
+
+const HUD_TEXT: u32 = 0xf6eedf
+const HUD_SOFT: u32 = 0xc4b6c6
+const BOSS_CARD_SECONDS: f32 = 2.2
+
+fn World.draw_bars(mut world: World) {
+    world.draw_alarm()
+    world.draw_site_signs()
+    world.draw_arrows()
+    world.draw_person_bars()
+    world.draw_tool_slots()
+    world.draw_clock()
+    world.draw_counts()
+    world.draw_switches()
+    world.draw_messages()
+    world.draw_dangers_on_top()
+}
+
+/// Outlines of dangers once more above bars and slots, nothing may hide behind them.
+fn World.draw_dangers_on_top(mut world: World) {
+    let shift_x = VIEW_WIDTH * 0.5 - world.stage.camera_x
+    let shift_y = VIEW_HEIGHT * 0.5 - world.stage.camera_y
+    for index in 0..world.warnings.len() {
+        let warning = world.warnings[index]
+        let spot_y = warning.y + shift_y
+        if spot_y - warning.size > 128.0 && spot_y + warning.size < 495.0 { continue }
+        world.draw_warning(warning, shift_x, shift_y, DANGER_BARE, 0.6)
+    }
+    for index in 0..world.vents.len() {
+        let vent = world.vents[index]
+        let point_y = vent.y + shift_y
+        if point_y - VENT_RADIUS < 128.0 || point_y + VENT_RADIUS > 495.0 { world.drawing.danger(DANGER_BARE + DANGER_CIRCLE, vent.x + shift_x, point_y, VENT_RADIUS, 0.0, 0.0, 1.0 - vent.left / VENT_SECONDS, 0.5) }
+    }
+}
+
+/// What a place asks for, what it gives and how far it is, right above it.
+fn World.draw_site_signs(mut world: World) {
+    for index in 0..world.sites.len() {
+        let site = world.sites[index]
+        let spot_x = site.x + VIEW_WIDTH * 0.5 - world.stage.camera_x
+        let ground = site.y + VIEW_HEIGHT * 0.5 - world.stage.camera_y
+        if spot_x < 60.0 || spot_x > 900.0 || ground < 60.0 || ground > 560.0 { continue }
+        let color = world.site_color(site.kind)
+        let guarded = site.kind == SITE_CHEST && world.guards_near(site.x, site.y)
+        let left = std.f32.ceil(site.goal() - site.charge)
+        let (tall, asks, label, gives): (f32, u32, str, u32) = match site.kind {
+            SITE_ALTAR => (82.0, 9, "-30%", 50)
+            SITE_PYLON => (108.0, 121, "${short_number(left)}s", pylon_icon(world.progress.pylon).to_u32())
+            SITE_RITUAL => (158.0, 121, "${short_number(left)}s", 136)
+            SITE_CHEST => (66.0, if guarded { 145 } else { 150 }, if guarded { "guards" } else { "open" }, 120)
+            _ => (174.0, 122, short_number(left), 100)
+        }
+        // Below the foot when the bars at the top would cover it.
+        let spot_y = if ground - tall < 158.0 { std.f32.max(ground + 48.0, 158.0) } else { ground - tall }
+        // The hero stays free.
+        if std.f32.abs(spot_x - 480.0) < 90.0 && spot_y > 205.0 && spot_y < 325.0 { spot_y = 192.0 }
+        world.drawing.panel(spot_x, spot_y, 128.0, 32.0, PANEL_TOOLTIP, color, 0.92)
+        world.drawing.icon(asks, spot_x - 48.0, spot_y, 23.0, 1.0)
+        world.drawing.heading(label, spot_x - 12.0, spot_y + 0.5, 15.5, ALIGN_CENTER, 44.0, HUD_TEXT, 1.0)
+        for side in 0..2 { world.drawing.rect(spot_x + 20.0, spot_y + (side.to_f32() * 2.0 - 1.0) * 2.8, 9.0, 2.8, (side.to_f32() * 2.0 - 1.0) * -0.75, color, 1.0) }
+        world.drawing.icon(gives, spot_x + 44.0, spot_y, 26.0, 1.0)
+        if site.charge > 0.0 { world.drawing.bar(spot_x, spot_y + 20.0, 122.0, 8.0, site.share(), color, 1.0) }
+        if std.f32.hypot(site.x - world.hero_x, site.y - world.hero_y) < SITES[site.kind].radius + 110.0 { world.drawing.text(SITES[site.kind].about, spot_x, spot_y - 25.0, 13.0, ALIGN_CENTER, HUD_TEXT, 0.95) }
+    }
+}
+
+/// The edge of the picture turns red with every hit, and beats when little health is left.
+fn World.draw_alarm(mut world: World) {
+    let share = world.health / world.health_full
+    let beat = if share < 0.35 { (0.35 - share) * 1.6 * (0.65 + 0.35 * std.f32.sin(world.blink * 5.0)) } else { 0.0 }
+    let blow = std.f32.max(world.hurt_left - HURT_SECONDS + 0.3, 0.0) * 1.4
+    let alpha = std.f32.min(beat + blow, 0.6)
+    if alpha <= 0.01 { return }
+    for side in 0..2 {
+        let spot_x = side.to_f32() * VIEW_WIDTH
+        world.drawing.glow(spot_x, 0.0, 330.0, 0xff1c14, alpha)
+        world.drawing.glow(spot_x, VIEW_HEIGHT, 330.0, 0xff1c14, alpha)
+        world.drawing.glow(spot_x, 270.0, 240.0, 0xff1c14, 0.7 * alpha)
+    }
+}
+
+/// Experience along the top, portrait, level and health.
+fn World.draw_person_bars(mut world: World) {
+    world.drawing.bar(480.0, 6.0, 956.0, 10.0, std.f32.min(world.xp / xp_for(world.level), 1.0), 0x3f9cf0, 1.0)
+    world.drawing.panel(40.0, 50.0, 62.0, 62.0, PANEL_SLOT, if world.level_glow > 0.0 { 0xffe08a } else { 0xb08a48 }, 1.0)
+    world.drawing.icon(160 + world.progress.hero.to_u32(), 40.0, 49.0, 55.0, 1.0)
+    let share = std.f32.max(world.health / world.health_full, 0.0)
+    world.drawing.bar(168.0, 33.0, 182.0, 19.0, share, if share < 0.35 { 0xff4030 } else { 0xd8323a }, 1.0)
+    world.drawing.icon(9, 80.0, 33.0, 22.0, 1.0)
+    world.drawing.text("${short_number(std.f32.ceil(world.health))} / ${short_number(std.f32.ceil(world.health_full))}", 170.0, 33.5, 13.5, ALIGN_CENTER, 0xfff4ea, 1.0)
+    world.drawing.panel(40.0, 83.0, 38.0, 19.0, PANEL_TOOLTIP, 0xd8a850, 1.0)
+    world.drawing.heading("${world.level}", 40.0, 83.5, 15.0, ALIGN_CENTER, 34.0, 0xffe2a0, 1.0)
+}
+
+/// One slot per tool: tier, time until the next attack, seals and rune.
+fn World.draw_tool_slots(mut world: World) {
+    for index in 0..std.num.max(world.tool_limit, world.tools.len()) {
+        let spot_x = 94.0 + index.to_f32() * 41.0
+        let spot_y: f32 = 66.0
+        if index >= world.tools.len() {
+            world.drawing.panel(spot_x, spot_y, 36.0, 36.0, PANEL_SLOT, 0, 0.45)
+            continue
+        }
+        let tool = world.tools[index]
+        world.drawing.panel(spot_x, spot_y, 36.0, 36.0, PANEL_SLOT, 0x7a6450, 0.95)
+        world.drawing.icon(tool_icon(tool).to_u32(), spot_x, spot_y, 31.0, 1.0)
+        let wait = std.f32.clamp(world.cooldowns[tool] / std.f32.max(world.sheets[tool].cooldown, 0.01), 0.0, 1.0)
+        if tool != TOOL_CHANGE && tool != TOOL_DOG && world.sheets[tool].cooldown > 0.4 { world.drawing.rect(spot_x, spot_y - 16.0 + 16.0 * wait, 32.0, 32.0 * wait, 0.0, 0x0a0710, 0.5) }
+        world.drawing.heading("${world.tiers[tool]}", spot_x + 16.0, spot_y + 12.0, 13.5, ALIGN_RIGHT, 0.0, 0xffe2a0, 1.0)
+        for place in 0..SOCKETS {
+            let socket = world.sockets[tool * SOCKETS + place]
+            let spot = spot_x - 10.0 + place.to_f32() * 10.0
+            world.drawing.circle(spot, spot_y + 24.0, 3.4, 0x120c18, 0.8)
+            if socket.level > 0 { world.drawing.circle(spot, spot_y + 24.0, 2.6, SEALS[socket.seal].color, 1.0) }
+        }
+        if world.runes[tool].level > 0 { world.drawing.icon(rune_icon(world.runes[tool].rune).to_u32(), spot_x - 12.0, spot_y - 12.0, 17.0, 1.0) }
+    }
+}
+
+/// Clock with wave or case, and the strongest boss below it.
+fn World.draw_clock(mut world: World) {
+    world.drawing.panel(480.0, 36.0, 132.0, 38.0, PANEL_GLASS, 0x8a6c48, 1.0)
+    world.drawing.icon(if world.mode == MODE_ARENA { 149 } else { 121 }, 438.0, 36.0, 26.0, 1.0)
+    if world.mode == MODE_ARENA {
+        world.drawing.heading("${world.wave()}", 470.0, 37.0, 24.0, ALIGN_CENTER, 40.0, HUD_TEXT, 1.0)
+        world.drawing.text(clock(world.seconds), 536.0, 37.0, 14.0, ALIGN_RIGHT, HUD_SOFT, 1.0)
+    } else { world.drawing.heading(clock(world.seconds), 494.0, 37.0, 24.0, ALIGN_CENTER, 84.0, HUD_TEXT, 1.0) }
+    let count = if world.mode == MODE_BOSS { world.boss_tier } else { world.case_level }
+    if count > 0 {
+        world.drawing.icon(if world.mode == MODE_BOSS { 145 } else { 155 }, 566.0, 36.0, 22.0, 1.0)
+        world.drawing.heading("$count", 580.0, 37.0, 17.0, ALIGN_LEFT, 40.0, 0xffcf70, 1.0)
+    }
+    if world.stage.boss >= world.enemies.len() { return }
+    let boss = world.enemies[world.stage.boss]
+    if boss.kind < KIND_BOSS { return }
+    let share = std.f32.max(boss.health / boss.health_full, 0.0)
+    world.drawing.icon(145, 306.0, 77.0, 34.0, 1.0)
+    world.drawing.bar(484.0, 77.0, 326.0, 17.0, share, if boss.rage > 0 { 0xff4a20 } else { 0xc42a34 }, 1.0)
+    // Marks where the boss loses patience.
+    world.drawing.rect(484.0 - 163.0 + 326.0 * 0.33, 77.0, 1.6, 13.0, 0.0, 0x1a0c10, 0.9)
+    world.drawing.rect(484.0 - 163.0 + 326.0 * 0.66, 77.0, 1.6, 13.0, 0.0, 0x1a0c10, 0.9)
+    world.drawing.heading(ENEMIES[boss.kind].name, 484.0, 77.0, 14.5, ALIGN_CENTER, 300.0, 0xfff0e0, 1.0)
+}
+
+/// Fees, settled debtors and stamps as pictures with numbers.
+fn World.draw_counts(mut world: World) {
+    world.drawing.panel(844.0, 35.0, 216.0, 32.0, PANEL_GLASS, 0, 0.9)
+    world.drawing.icon(120, 754.0, 35.0, 23.0, 1.0)
+    world.drawing.heading(short_number(world.fees), 769.0, 36.0, 17.0, ALIGN_LEFT, 70.0, 0xffd870, 1.0)
+    world.drawing.icon(122, 854.0, 35.0, 23.0, 1.0)
+    world.drawing.heading(short_number(world.kills.to_f32()), 869.0, 36.0, 17.0, ALIGN_LEFT, 76.0, HUD_TEXT, 1.0)
+    for index in 0..4 {
+        let spot_x = 756.0 + index.to_f32() * 52.0
+        let some = world.stamps[index] > 0
+        world.drawing.icon(40 + index.to_u32(), spot_x, 66.0, 23.0, if some { 1.0 } else { 0.4 })
+        world.drawing.heading("${world.stamps[index]}", spot_x + 14.0, 67.0, 14.5, ALIGN_LEFT, 26.0, if some { HUD_TEXT } else { 0x8a7c8c }, 1.0)
+    }
+}
+
+/// A switch with its key. Lit when it is on.
+fn World.draw_switch(mut world: World, x: f32, icon: u32, key: str, on: bool) {
+    world.drawing.panel(x, 515.0, 34.0, 34.0, if on { PANEL_SLOT_CHOSEN } else { PANEL_SLOT }, if on { 0x7fe08e } else { 0 }, if on { 1.0 } else { 0.8 })
+    world.drawing.icon(icon, x, 514.0, 27.0, if on { 1.0 } else { 0.5 })
+    world.drawing.panel(x + 13.0, 501.0, 17.0, 17.0, PANEL_TOOLTIP, if on { 0x7fe08e } else { 0x8a7c8c }, 1.0)
+    world.drawing.text(world.key_name(key), x + 13.0, 501.5, 13.0, ALIGN_CENTER, HUD_TEXT, 1.0)
+}
+
+fn World.draw_switches(mut world: World) {
+    world.draw_switch(26.0, 134, "Q", world.auto_sign)
+    world.draw_switch(70.0, 135, "E", world.auto_walk)
+    let icons: [u32; 5] = [154, 0, 2, 9, 14]
+    if world.auto_sign { world.draw_switch(114.0, icons[world.progress.focus], "F", true) }
+}
+
+/// Announced crowds, notices, closed case files and hints.
+fn World.draw_messages(mut world: World) {
+    if world.event_warning > 0.0 && world.event_kind < EVENTS.len() {
+        let event = EVENTS[world.event_kind]
+        let grow = std.f32.min((EVENT_SECONDS - world.event_warning) * 5.0, 1.0)
+        world.drawing.panel(480.0, 124.0, 330.0 * grow, 48.0, PANEL_BANNER, 0, 1.0)
+        if grow >= 1.0 {
+            world.drawing.icon(event.icon.to_u32(), 346.0, 124.0, 36.0, 1.0)
+            world.drawing.heading(event.name, 488.0, 118.0, 22.0, ALIGN_CENTER, 240.0, 0xffead0, 1.0)
+            world.drawing.bar(488.0, 136.0, 220.0, 6.0, world.event_warning / EVENT_SECONDS, 0xffb040, 1.0)
+        }
+    } else if world.blink - world.stage.boss_called < BOSS_CARD_SECONDS && world.stage.boss < world.enemies.len() {
+        // The name of a new boss, pressed into wax.
+        let since = world.blink - world.stage.boss_called
+        let grow = std.f32.min(since * 6.0, 1.0)
+        let alpha = std.f32.min((BOSS_CARD_SECONDS - since) * 3.0, 1.0)
+        let boss = world.enemies[world.stage.boss]
+        world.drawing.glow(480.0, 130.0, 240.0 * grow, boss_color(boss.kind), 0.16 * alpha)
+        world.drawing.panel(480.0, 130.0, 400.0 * grow, 58.0, PANEL_BANNER, 0, alpha)
+        if grow >= 1.0 {
+            world.drawing.icon(145, 324.0, 130.0, 50.0 + 16.0 * std.f32.max(1.0 - since * 2.0, 0.0), alpha)
+            world.drawing.heading(ENEMIES[boss.kind].name, 500.0, 131.0, 32.0, ALIGN_CENTER, 280.0, 0xffead0, alpha)
+        }
+    } else if world.notice_left > 0.0 && world.case_news_left <= 0.5 {
+        let alpha = std.f32.min(world.notice_left, 1.0)
+        world.drawing.panel(480.0, 114.0, 380.0, 30.0, PANEL_GLASS, 0xb08a48, 0.95 * alpha)
+        world.drawing.text_within(world.notice, 480.0, 114.5, 15.0, ALIGN_CENTER, 356.0, HUD_TEXT, alpha)
+    }
+    if world.case_news_left > 0.0 && world.case_news < CASES.len() {
+        let alpha = std.f32.min(world.case_news_left, 1.0)
+        world.drawing.panel(826.0, 112.0, 252.0, 42.0, PANEL_TOOLTIP, 0xffd75e, alpha)
+        world.drawing.icon(144, 722.0, 112.0, 32.0, alpha)
+        world.drawing.heading(CASES[world.case_news].name, 742.0, 112.5, 16.0, ALIGN_LEFT, 200.0, 0xffe2a0, alpha)
+    }
+    if world.hint_left > 0.0 && world.hint_open < HINTS.len() {
+        let alpha = std.f32.min(world.hint_left, 1.0)
+        world.drawing.panel(480.0, 498.0, 380.0, 36.0, PANEL_TOOLTIP, 0, alpha)
+        world.drawing.icon(HINTS[world.hint_open].icon.to_u32(), 308.0, 498.0, 27.0, alpha)
+        world.drawing.text_within(HINTS[world.hint_open].text, 328.0, 498.5, 15.0, ALIGN_LEFT, 330.0, 0xffe2a0, alpha)
+    }
+}
+
+/// Signs at the edge for places outside the view, and larger ones for bosses.
+fn World.draw_arrows(mut world: World) {
+    for index in 0..world.sites.len() {
+        let site = world.sites[index]
+        world.draw_arrow(site.x - world.hero_x, site.y - world.hero_y, site_icon(site.kind).to_u32(), world.site_color(site.kind), 17.0)
+    }
+    for index in world.stage.bosses {
+        let boss = world.enemies[index]
+        world.draw_arrow(boss.x - world.hero_x, boss.y - world.hero_y, 145, boss_color(boss.kind), 22.0)
+    }
+}
+
+fn World.draw_arrow(mut world: World, away_x: f32, away_y: f32, icon: u32, color: u32, radius: f32) {
+    // A boss behind the bars at the top counts as out of view.
+    if std.f32.abs(away_x) < 460.0 && away_y < 250.0 && away_y > (if radius > 20.0 { -200.0 } else { -250.0 }) { return }
+    let scale = std.f32.min(430.0 / std.f32.max(std.f32.abs(away_x), 1.0), 156.0 / std.f32.max(std.f32.abs(away_y), 1.0))
+    let spot_x = 480.0 + away_x * scale
+    let spot_y = 300.0 + away_y * scale
+    let angle = std.f32.atan2(away_y, away_x)
+    let push = radius + 8.0 + std.f32.sin(world.blink * 5.0) * 2.5
+    world.drawing.glow(spot_x, spot_y, radius * 2.5, color, 0.4)
+    // Tip of the arrow from two bars.
+    for side in 0..2 {
+        let lean = angle + std.f32.PI + (side.to_f32() * 2.0 - 1.0) * 0.72
+        let tip_x = spot_x + std.f32.cos(angle) * push
+        let tip_y = spot_y + std.f32.sin(angle) * push
+        world.drawing.rect(tip_x + std.f32.cos(lean) * 5.0, tip_y + std.f32.sin(lean) * 5.0, radius * 0.7, 3.2, lean, color, 1.0)
+    }
+    world.drawing.circle(spot_x, spot_y, radius, 0x140e1c, 0.88)
+    world.drawing.ring(spot_x, spot_y, radius, 2.0, color, 1.0)
+    world.drawing.icon(icon, spot_x, spot_y, radius * 1.45, 1.0)
+}

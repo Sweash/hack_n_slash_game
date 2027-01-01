@@ -1,0 +1,444 @@
+/// Forms, tiers, shelf, stamps and writs: everything that changes the build.
+namespace game
+
+pub fn World.stat(world: World, owner: u64, stat: u64) -> f32 {
+    let own = world.bonus[owner * STAT_WIDTH + stat]
+    if owner == OWNER_HERO { own + world.gear_sum[stat] } else { own }
+}
+
+/// Effect of the seals in the sockets of a tool.
+pub fn World.seal_stat(world: World, tool: u64, stat: u64) -> f32 {
+    let sum: f32 = 0.0
+    for place in 0..SOCKETS {
+        let socket = world.sockets[tool * SOCKETS + place]
+        if socket.level > 0 && SEALS[socket.seal].stat == stat { sum += SEALS[socket.seal].value * socket.level.to_f32() }
+    }
+    sum
+}
+
+/// Value of a tool including its seals, equipment and the global forms.
+pub fn World.tool_stat(world: World, tool: u64, stat: u64) -> f32 {
+    world.stat(tool, stat) + world.stat(OWNER_HERO, stat) + world.seal_stat(tool, stat)
+}
+
+/// (base + flat) x (1 + increases) x more, then critical overflow.
+pub fn World.refresh_sheets(mut world: World) {
+    let before = world.health_full
+    world.health_full = std.f32.max(HERO_HEALTH + world.stat(OWNER_HERO, STAT_HEALTH), 20.0)
+    if world.pawned { world.health_full = world.health_full * PAWN_HEALTH }
+    if world.health_full > before { world.health += world.health_full - before }
+    world.health = std.f32.min(world.health, world.health_full)
+    world.armor = world.stat(OWNER_HERO, STAT_ARMOR)
+    world.regen = if world.dark { 0.0 } else { 0.3 + world.stat(OWNER_HERO, STAT_REGEN) }
+    world.move_speed = HERO_SPEED * std.f32.min(1.0 + world.stat(OWNER_HERO, STAT_MOVE), 2.2)
+    world.pickup = HERO_PICKUP * (1.0 + world.stat(OWNER_HERO, STAT_PICKUP))
+    world.xp_gain = 1.0 + world.stat(OWNER_HERO, STAT_XP)
+    let more = std.f32.pow(1.25, world.writs[WRIT_NIGHT].to_f32())
+    if world.pawned { more = more * PAWN_DAMAGE }
+    if world.tool_limit < TOOL_LIMIT { more = more * 1.4 }
+    more = more * (1.0 + 0.015 * world.armor * world.writs[WRIT_COLLAR].to_f32())
+    world.sheets.clear()
+    for tool in 0..TOOL_COUNT {
+        let kind = TOOLS[tool]
+        let raw_crit = kind.crit + world.tool_stat(tool, STAT_CRIT)
+        let increase = std.f32.max(1.0 + world.tool_stat(tool, STAT_DAMAGE), 0.1)
+        let clause = world.clause_of(tool)
+        let own_more = if clause < CLAUSES.len() { more * CLAUSE_MORE } else { more }
+        // The counterclaim turns armor into base damage.
+        let armor_damage: f32 = if tool == TOOL_CLAIM { 3.0 * world.armor } else { 0.0 }
+        let haste: f32 = if clause == CLAUSE_RUSH { 0.65 } else { 1.0 }
+        let size: f32 = if clause == CLAUSE_HOUSE { 1.6 } else { 1.0 }
+        let extra: u64 = if clause == CLAUSE_PRINT { 2 } else { 0 }
+        let carved = world.runes[tool]
+        let step = std.f32.max(carved.level.to_f32() - 1.0, 0.0)
+        let held = if carved.level > 0 { carved.rune } else { 99 }
+        let count = (kind.count + world.tool_stat(tool, STAT_COUNT)).to_u64() + world.writs[WRIT_STAFF] + extra
+        match held {
+            RUNE_GIANT => {
+                own_more = own_more * (1.7 + 0.25 * step)
+                size = size * (1.9 + 0.35 * step)
+                haste = haste * 1.35
+            }
+            RUNE_SWARM => {
+                own_more = own_more * 0.8
+                count += 1 + count / 2 + carved.level
+            }
+            RUNE_GLASS => own_more = own_more * (2.0 + 0.5 * step)
+            RUNE_THUNDER => raw_crit += 0.1
+            RUNE_MAGNET => own_more = own_more * (1.3 + 0.15 * step)
+            _ => {}
+        }
+        let overflow = std.f32.max(raw_crit - 1.0, 0.0)
+        let sheet = Sheet {
+            damage: (kind.damage + armor_damage + world.tool_stat(tool, STAT_FLAT)) * increase * own_more,
+            cooldown: std.f32.max(haste * kind.cooldown / std.f32.max(1.0 + world.tool_stat(tool, STAT_RATE), 0.2), 0.05),
+            area: std.f32.sqrt(size * std.f32.max(1.0 + world.tool_stat(tool, STAT_AREA), 0.2)),
+            crit: std.f32.min(raw_crit, 1.0),
+            crit_damage: std.f32.max(1.6 + world.tool_stat(tool, STAT_CRIT_DAMAGE) + overflow, 1.0),
+            multi: std.f32.max(world.tool_stat(tool, STAT_MULTI), 0.0),
+            count,
+            burn: kind.burn + world.tool_stat(tool, STAT_BURN) + 0.2 * world.writs[WRIT_ARSON].to_f32(),
+            slow: kind.slow + world.tool_stat(tool, STAT_SLOW) + (if held == RUNE_FROST { 0.3 } else { 0.0 }),
+            clause,
+            rune: carved.rune,
+            rune_level: carved.level,
+        }
+        world.sheets.push(sheet)
+    }
+}
+
+pub fn World.shelf_slots(world: World) -> u64 {
+    std.num.min(SHELF_SLOTS + world.writs[WRIT_SHELF], SHELF_LIMIT)
+}
+
+pub fn World.interest_rate(world: World) -> f32 {
+    INTEREST + 0.15 * world.writs[WRIT_COMPOUND].to_f32()
+}
+
+/// Factor on the good effects of a form: payday times interest.
+pub fn World.form_power(world: World, form: Form) -> f32 {
+    let payday: f32 = if is_payday(form.tier) { 2.0 } else { 1.0 }
+    payday * (1.0 + world.interest_rate() * form.waited.to_f32())
+}
+
+/// Effect of a form with payday and interest. Interest does not apply to drawbacks.
+pub fn World.form_value(world: World, form: Form, value: f32) -> f32 {
+    if value >= 0.0 { return value * world.form_power(form) }
+    if is_payday(form.tier) { value * 2.0 } else { value }
+}
+
+pub fn World.apply_form(mut world: World, form: Form, times: f32) {
+    if form.tool {
+        world.tools.push(form.line)
+        world.cooldowns[form.line] = 0.2
+        world.refresh_sheets()
+        return
+    }
+    let line = LINES[form.line]
+    let owner = line.owner
+    let first = world.form_value(form, line.value_a) * times
+    let second = world.form_value(form, line.value_b) * times
+    world.bonus[owner * STAT_WIDTH + line.stat_a] += first
+    world.bonus[owner * STAT_WIDTH + line.stat_b] += second
+    // Only a form of the current tier moves its owner on.
+    if form.tier == world.tiers[owner] { world.tiers[owner] += 1 }
+    world.refresh_sheets()
+}
+
+fn World.knows(world: World, owner: u64) -> bool { owner == OWNER_HERO || world.tools.contains(owner) }
+
+fn World.draw_offers(mut world: World) {
+    world.offers.clear()
+    world.selected = 0
+    if world.hiring() {
+        let candidates: Vec<u64> = []
+        for tool in 0..TOOL_COUNT {
+            if !world.tools.contains(tool) { candidates.push(tool) }
+        }
+        world.rng.shuffle(mut candidates)
+        for index in 0..std.num.min(candidates.len(), 3) {
+            world.offers.push(Form { line: candidates[index], tier: 1, tool: true })
+        }
+        return
+    }
+    let candidates: Vec<u64> = []
+    for line in 0..LINES.len() {
+        let owner = LINES[line].owner
+        if !world.knows(owner) || world.shredded.contains(line) { continue }
+        let tier = world.tiers[owner]
+        if !line_open(line, tier) { continue }
+        let shelved = false
+        for form in world.shelf {
+            if form.line == line && form.tier == tier { shelved = true }
+        }
+        if !shelved { candidates.push(line) }
+    }
+    world.rng.shuffle(mut candidates)
+    for index in 0..std.num.min(candidates.len(), OFFER_COUNT) {
+        let line = candidates[index]
+        world.offers.push(Form { line, tier: world.tiers[LINES[line].owner] })
+    }
+}
+
+fn World.hiring(world: World) -> bool {
+    if world.hired >= TOOL_LEVELS.len() || world.tools.len() >= world.tool_limit { return false }
+    world.level + 1 - world.levels_open >= TOOL_LEVELS[world.hired]
+}
+
+pub fn World.open_forms(mut world: World) {
+    world.phase = .Forms
+    world.open_seconds = 0.0
+    for form in mut world.shelf { form.waited += 1 }
+    world.draw_offers()
+    world.sounds.push(SOUND_LEVEL)
+    world.hint(HINT_FORMS)
+    for form in world.offers { if is_payday(form.tier) { world.hint(HINT_PAYDAY) } }
+    if world.level > 4 { world.hint(HINT_SHELF) }
+}
+
+fn World.close_forms(mut world: World) {
+    world.offers.clear()
+    if world.levels_open > 0 { world.levels_open -= 1 }
+    if world.levels_open > 0 { world.open_forms() } else { world.phase = .Playing }
+}
+
+fn World.form_at(world: World, index: u64) -> Option<Form> {
+    if index < world.offers.len() { return .Some(world.offers[index]) }
+    let place = index - world.offers.len()
+    if place < world.shelf.len() { .Some(world.shelf[place]) } else { .None }
+}
+
+/// Signs form `index`: first the offers, then the shelf.
+pub fn World.sign(mut world: World, index: u64, twice: bool) {
+    let .Some(form) = world.form_at(index) else { return }
+    let times: f32 = 1.0
+    if twice {
+        if form.tool || !world.spend(STAMP_TWICE) { return }
+        times = 2.0
+    }
+    if form.tool { world.hired += 1 }
+    if index >= world.offers.len() {
+        let place = index - world.offers.len()
+        for next in place + 1..world.shelf.len() { world.shelf[next - 1] = world.shelf[next] }
+        world.shelf.truncate(world.shelf.len() - 1)
+    }
+    world.apply_form(form, times)
+    world.count(COUNT_FORMS, 1)
+    world.sounds.push(SOUND_SIGN)
+    world.close_forms()
+}
+
+fn World.spend(mut world: World, stamp: u64) -> bool {
+    if world.stamps[stamp] == 0 {
+        world.sounds.push(SOUND_DENY)
+        return false
+    }
+    world.stamps[stamp] -= 1
+    true
+}
+
+fn World.remove_offer(mut world: World, index: u64) {
+    for next in index + 1..world.offers.len() { world.offers[next - 1] = world.offers[next] }
+    world.offers.truncate(world.offers.len() - 1)
+    world.selected = 0
+}
+
+/// Puts a fresh form on the shelf. The level stays open for another signature.
+pub fn World.shelve(mut world: World, index: u64) {
+    if index >= world.offers.len() { return }
+    let form = world.offers[index]
+    if form.tool || world.shelf.len() >= world.shelf_slots() {
+        world.sounds.push(SOUND_DENY)
+        return
+    }
+    if !world.spend(STAMP_SHELVE) { return }
+    world.shelf.push(form)
+    world.count(COUNT_SHELVED, 1)
+    world.remove_offer(index)
+    world.sounds.push(SOUND_SHELVE)
+}
+
+pub fn World.shred(mut world: World, index: u64) {
+    if index >= world.offers.len() { return }
+    let form = world.offers[index]
+    if form.tool {
+        world.sounds.push(SOUND_DENY)
+        return
+    }
+    if !world.spend(STAMP_SHRED) { return }
+    world.shredded.push(form.line)
+    world.remove_offer(index)
+    world.sounds.push(SOUND_SHRED)
+}
+
+pub fn World.redraw(mut world: World) {
+    if !world.spend(STAMP_REDRAW) { return }
+    world.draw_offers()
+    world.sounds.push(SOUND_SHRED)
+}
+
+/// No signature: a snack instead. Hiring is only postponed to the next level.
+pub fn World.skip_forms(mut world: World) {
+    world.heal(world.health_full * 0.25)
+    world.sounds.push(SOUND_SNACK)
+    world.close_forms()
+}
+
+fn World.step_forms(mut world: World, input: Input, pressed: u32) {
+    world.open_seconds += STEP_SECONDS
+    if world.auto_sign {
+        if world.open_seconds > 0.25 { world.sign_automatically() }
+        return
+    }
+    // Protects against clicks and keys that were meant for walking.
+    if world.open_seconds < 0.3 { return }
+    let click = pressed & KEY_POINTER != 0
+    let offers = world.offers.len()
+    let total = offers + world.shelf.len()
+    if total > 0 {
+        if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % total }
+        if pressed & KEY_LEFT != 0 { world.selected = (world.selected + total - 1) % total }
+        if pressed & KEY_DOWN != 0 && world.selected < offers && total > offers { world.selected = offers }
+        if pressed & KEY_UP != 0 && world.selected >= offers { world.selected = 0 }
+    }
+    for index in 0..total {
+        let area = if index < offers { offer_area(index, offers) } else { shelf_area(index - offers) }
+        if world.hovers(area) { world.selected = index }
+        if index < offers && !world.offers[index].tool { for action in 0..3 { if world.hovers(action_area(index, offers, action)) { world.selected = index } } }
+    }
+    if click {
+        let spot_x = input.pointer_x
+        let spot_y = input.pointer_y
+        for index in 0..offers {
+            if offer_area(index, offers).holds(spot_x, spot_y) {
+                world.sign(index, false)
+                return
+            }
+            if world.offers[index].tool { continue }
+            if action_area(index, offers, 0).holds(spot_x, spot_y) {
+                world.shelve(index)
+                return
+            }
+            if action_area(index, offers, 1).holds(spot_x, spot_y) {
+                world.sign(index, true)
+                return
+            }
+            if action_area(index, offers, 2).holds(spot_x, spot_y) {
+                world.shred(index)
+                return
+            }
+        }
+        for index in 0..world.shelf.len() {
+            let area = shelf_area(index)
+            if area.holds(spot_x, spot_y) {
+                world.sign(offers + index, shelf_twice_area(index).holds(spot_x, spot_y))
+                return
+            }
+        }
+        if REDRAW_AREA.holds(spot_x, spot_y) { world.redraw() } else if SKIP_AREA.holds(spot_x, spot_y) { world.skip_forms() }
+        return
+    }
+    for index in 0..std.num.min(total, 9) {
+        if pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
+            world.sign(index, false)
+            return
+        }
+    }
+    if pressed & (KEY_CONFIRM | KEY_ACTION) != 0 { world.sign(world.selected, false) }
+    else if pressed & KEY_SHELVE != 0 { world.shelve(world.selected) }
+    else if pressed & KEY_TWICE != 0 { world.sign(world.selected, true) }
+    else if pressed & KEY_SHRED != 0 { world.shred(world.selected) }
+    else if pressed & KEY_REDRAW != 0 { world.redraw() }
+    else if pressed & KEY_PAWN != 0 { world.skip_forms() }
+}
+
+/// Weight of a stat under the chosen preference of auto sign.
+pub fn World.stat_weight(world: World, stat: u64) -> f32 {
+    let focus = FOCUSES[world.progress.focus]
+    let factor = match stat {
+        0 | 1 | 3 | 4 | 5 | 6 => focus.damage,
+        2 | 7 | 8 | 16 => focus.reach,
+        9 | 10 | 11 | 12 => focus.survival,
+        _ => focus.growth,
+    }
+    STATS[stat].weight * factor
+}
+
+pub fn World.form_score(world: World, form: Form) -> f32 {
+    if form.tool { return 5.0 }
+    let line = LINES[form.line]
+    let score = world.form_value(form, line.value_a) * world.stat_weight(line.stat_a)
+    score += world.form_value(form, line.value_b) * world.stat_weight(line.stat_b)
+    // Global damage forms help every tool.
+    if line.owner == OWNER_HERO && line.stat_a < STAT_HEALTH { score = score * std.f32.sqrt(world.tools.len().to_f32()) }
+    score
+}
+
+/// Auto sign: takes the strongest form and shelves the second best on a payday.
+pub fn World.sign_automatically(mut world: World) {
+    let total = world.offers.len() + world.shelf.len()
+    if total == 0 {
+        world.skip_forms()
+        return
+    }
+    let best: u64 = 0
+    let best_score: f32 = -100.0
+    for index in 0..total {
+        let .Some(form) = world.form_at(index) else { continue }
+        let score = world.form_score(form)
+        // A shelved form earns more by waiting, so it is only taken when clearly better.
+        if index >= world.offers.len() { score = score * (if form.waited >= 6 { 1.0 } else { 0.55 }) }
+        if score > best_score {
+            best = index
+            best_score = score
+        }
+    }
+    if world.stamps[STAMP_SHELVE] > 0 && world.shelf.len() < world.shelf_slots() {
+        for index in 0..world.offers.len() {
+            let form = world.offers[index]
+            if index != best && !form.tool && is_payday(form.tier) {
+                world.shelve(index)
+                return
+            }
+        }
+    }
+    let .Some(chosen) = world.form_at(best) else { return }
+    let twice = !chosen.tool && world.stamps[STAMP_TWICE] > 0 && world.form_power(chosen) >= 2.0
+    let name = if chosen.tool { TOOLS[chosen.line].name } else { LINES[chosen.line].name }
+    world.tell("Signed: $name")
+    world.sign(best, twice)
+}
+
+pub fn World.open_writs(mut world: World) {
+    world.phase = .Writs
+    world.open_seconds = 0.0
+    world.selected = 0
+    let candidates: Vec<u64> = []
+    for writ in 0..WRIT_COUNT {
+        if writ == WRIT_SHELF && world.shelf_slots() >= SHELF_LIMIT { continue }
+        candidates.push(writ)
+    }
+    world.rng.shuffle(mut candidates)
+    candidates.truncate(3)
+    world.writ_offers = candidates
+    world.sounds.push(SOUND_LEVEL)
+}
+
+pub fn World.take_writ(mut world: World, index: u64) {
+    if index >= world.writ_offers.len() { return }
+    let writ = world.writ_offers[index]
+    world.writs[writ] += 1
+    if writ == WRIT_SHELF { world.stamps[STAMP_SHELVE] += 3 }
+    world.refresh_sheets()
+    world.tell("Writ served: ${WRITS[writ].name}")
+    world.sounds.push(SOUND_SIGN)
+    if world.writs_open > 0 { world.writs_open -= 1 }
+    world.phase = .Playing
+}
+
+fn World.step_writs(mut world: World, input: Input, pressed: u32) {
+    world.open_seconds += STEP_SECONDS
+    if world.auto_sign {
+        if world.open_seconds > 0.6 {
+            let best: u64 = 0
+            for index in 0..world.writ_offers.len() {
+                if world.writ_offers[index] == WRIT_NIGHT || world.writ_offers[index] == WRIT_STAFF { best = index }
+            }
+            world.take_writ(best)
+        }
+        return
+    }
+    if world.open_seconds < 0.3 { return }
+    let count = world.writ_offers.len()
+    if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % count }
+    if pressed & KEY_LEFT != 0 { world.selected = (world.selected + count - 1) % count }
+    for index in 0..count {
+        if world.hovers(writ_area(index)) { world.selected = index }
+        let clicked = pressed & KEY_POINTER != 0 && writ_area(index).holds(input.pointer_x, input.pointer_y)
+        if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
+            world.take_writ(index)
+            return
+        }
+    }
+    if pressed & (KEY_CONFIRM | KEY_ACTION) != 0 { world.take_writ(world.selected) }
+}

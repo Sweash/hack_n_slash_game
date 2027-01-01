@@ -1,0 +1,65 @@
+/// Icon and figure numbers from docs/figures.md for everything that can be shown.
+namespace game
+
+/// Directions on the screen: 0 south, then clockwise in eighths. 2 is west, 4 north, 6 east.
+pub fn direction_of(way_x: f32, way_y: f32) -> u64 {
+    let wide = std.f32.abs(way_x)
+    let high = std.f32.abs(way_y)
+    if wide < high * 0.4142 { return if way_y >= 0.0 { 0 } else { 4 } }
+    if high < wide * 0.4142 { return if way_x < 0.0 { 2 } else { 6 } }
+    if way_x < 0.0 { if way_y >= 0.0 { 1 } else { 3 } } else { if way_y >= 0.0 { 7 } else { 5 } }
+}
+
+pub fn stat_icon(stat: u64) -> u64 { stat }
+pub fn tool_icon(tool: u64) -> u64 { if tool < TOOL_COUNT { 20 + tool } else { 127 } }
+pub fn writ_icon(writ: u64) -> u64 { 30 + writ }
+pub fn stamp_icon(stamp: u64) -> u64 { 40 + stamp }
+pub fn seal_icon(seal: u64) -> u64 { 50 + seal }
+pub fn clause_icon(clause: u64) -> u64 { 58 + clause }
+pub fn slot_icon(slot: u64) -> u64 { 70 + slot }
+pub fn ritual_icon(ritual: u64) -> u64 { 80 + ritual }
+pub fn pylon_icon(pylon: u64) -> u64 { 90 + pylon }
+pub fn rune_icon(rune: u64) -> u64 { 100 + rune }
+
+/// A form shows its first value, a new tool shows itself.
+pub fn Form.icon(form: Form) -> u64 { if form.tool { tool_icon(form.line) } else { stat_icon(LINES[form.line].stat_a) } }
+/// Owner of a form, also for the hiring of a tool.
+pub fn Form.owner(form: Form) -> u64 { if form.tool { form.line } else { LINES[form.line].owner } }
+
+pub fn hero_figure(hero: u64, pawned: bool) -> u64 { if pawned { hero + 4 } else { hero } }
+
+pub fn building_icon(building: u64) -> u64 {
+    match building { 0 => 155, 1 => 149, 2 => 145, 3 => 146, 4 => 148, 5 => 147, 6 => 127, 7 => 139, _ => 128 }
+}
+
+pub fn action_icon(action: u64) -> u64 {
+    match action { ACTION_CONTINUE => 126, ACTION_CHARACTER => 127, ACTION_GUIDE => 128, ACTION_END => 129, ACTION_CASES => 144, ACTION_SETTINGS => ICON_COG, _ => 130 }
+}
+
+pub fn site_icon(kind: u64) -> u64 {
+    match kind { SITE_ALTAR => 146, SITE_PYLON => 148, SITE_RITUAL => 147, SITE_CHEST => 150, _ => 105 }
+}
+
+/// Prize numbers: 1 stamp, 2 seal, 3 equipment, 4 rune, 5 magnet, 6 bomb, 7 coin.
+pub fn Drop.figure(drop: Drop) -> u64 {
+    if drop.snack { return 43 }
+    match drop.prize {
+        1 => 44
+        2 => 45
+        3 => 46
+        4 => 49
+        5 => 47
+        6 => 48
+        7 => 33
+        _ => if drop.value >= 30.0 { 42 } else if drop.value >= 6.0 { 41 } else { 40 }
+    }
+}
+
+/// Figure of a rival. A mimic in disguise is a chest.
+pub fn Enemy.figure(enemy: Enemy) -> u64 { if enemy.hidden { 53 } else { ENEMIES[enemy.kind].figure } }
+
+/// Attack frame 0 to 3 of a boss, or 99 while it only walks.
+pub fn Enemy.attack_frame(enemy: Enemy) -> u64 {
+    if enemy.act == ACT_WALK || enemy.act_full <= 0.0 { return 99 }
+    std.num.min((enemy.act_time / enemy.act_full * 4.0).to_u64(), 3)
+}

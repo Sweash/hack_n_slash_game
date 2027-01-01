@@ -1,0 +1,785 @@
+/// Houses of the lobby where things are kept: tent, staff house, tailor and library.
+namespace art
+
+/// Dark tent with a burning opening, candles and signs that shine through the cloth.
+fn ritual_tent(mut scene: Scene, root: Joint, pose: Pose) {
+    let cloth = scene.paint(Paint { color: 0x5a2c78, other: 0x2c1244, pattern: .Folds, size: 12.0, relief: 0.35, gloss: 0.1 })
+    let dark_cloth = scene.paint(Paint { color: 0x3c1c58, other: 0x1e0c30, pattern: .Folds, size: 9.0, relief: 0.35 })
+    let stripe = scene.paint(Paint { color: 0xa83878, other: 0x68184c, pattern: .Folds, size: 6.0, relief: 0.3 })
+    let gold = scene.paint(gold_paint())
+    let wood = scene.paint(wood_paint(0x6c4a3c, 0x38221e))
+    let pink = scene.paint(glow_paint(0xff4aa0))
+    let inside = scene.paint(halo_paint(0xffb0dc, 0xa01c70))
+    let wax = scene.paint(Paint { color: 0xe8d8c4, other: 0xb09c94, gloss: 0.4 })
+    let violet = scene.paint(Paint { color: 0x7c3c9c, other: 0x4c1c68, gloss: 0.6 })
+    let flame = scene.paint(flame_paint(0xffc8ea, 0xe82c88))
+    let core = scene.paint(glow_paint(0xfff0fa))
+    let bone = scene.paint(Paint { color: 0xe4d8c0, other: 0x9c8474, pattern: .Bone, size: 7.0 })
+    let dark = scene.paint(Paint { color: 0x14081c })
+    let carpet = scene.paint(Paint { color: 0x8c2050, other: 0x64143c, relief: 0.1 })
+    let earth = scene.paint(stone_paint(0x4c4460, 0x2c2640, 12.0))
+    let paving = scene.paint(paving_paint(0x4c4460, 0x2c2640))
+    let moss = scene.paint(Paint { color: 0x5c5484, other: 0x343054, pattern: .Coins, size: 1.8, relief: 0.8 })
+    let iron = scene.paint(iron_paint(0x4c4a60))
+    scene.body(0.0)
+    scene.cone(root.go(0.0, 1.0, 0.0), 1.6, 80.0, 76.0, paving, .{ round: 1.0, squash: 0.8 })
+    // Main tent: wall, roof and pointed top, a little crooked.
+    let tent = root.go(0.0, 0.0, -8.0)
+    scene.body(1.5)
+    scene.cone(tent.go(0.0, 28.0, 0.0), 28.0, 62.0, 55.0, cloth, .{ round: 1.5, squash: 0.8, waves: 18.0, depth: 2.4 })
+    scene.carve(0.8)
+    scene.pointed(tent.go(0.0, -2.0, 46.0), 19.0, 36.0, 14.0, dark)
+    let top = tent.go(0.0, 55.0, 0.0)
+    scene.body(1.0)
+    scene.cone(top.go(0.0, 13.0, 0.0), 14.0, 66.0, 36.0, cloth, .{ round: 1.5, squash: 0.8, waves: 12.0, depth: 3.0 })
+    scene.cone(top.go(1.0, 38.0, 0.0).roll(0.05), 13.0, 36.0, 15.0, cloth, .{ round: 1.0, squash: 0.8, waves: 12.0, depth: 1.4 })
+    scene.cone(top.go(3.0, 62.0, 0.0).roll(0.14), 14.0, 15.4, 3.0, dark_cloth, .{ round: 1.0, squash: 0.85, waves: 8.0, depth: 1.0 })
+    let tip = top.go(6.0, 76.0, 0.0).roll(0.2)
+    scene.body(0.0)
+    scene.ring(top.go(1.4, 51.0, 0.0).roll(0.08), 16.6, 1.6, gold, .{ squash: 0.82 })
+    for step in 0..3u64 { scene.limb(tip, vec(0.0, -4.0, 0.0), vec(jitter(step, 161) * 9.0, 14.0 + step.to_f32() * 2.0, jitter(step, 162) * 6.0), 1.4, 1.0, wood) }
+    // Star at the tip.
+    scene.body(0.5)
+    let emblem = tip.go(0.0, 25.0, 0.0).roll(-0.2)
+    scene.ring(emblem.pitch(1.5708), 8.4, 1.3, pink, .{})
+    for step in 0..5u64 {
+        let first = step.to_f32() * 1.2566
+        let second = first + 2.5133
+        scene.limb(emblem, vec(first.sin() * 8.4, first.cos() * 8.4, 0.0), vec(second.sin() * 8.4, second.cos() * 8.4, 0.0), 0.9, 0.9, pink)
+    }
+    // Scalloped edge with tassels.
+    for step in 0..22u64 {
+        let turn = step.to_f32() * std.f32.TAU / 22.0
+        let place = top.go(turn.sin() * 67.0, -3.6, turn.cos() * 67.0 * 0.8).yaw(turn)
+        scene.body(0.0)
+        scene.prism(place.go(0.0, 3.0, 0.0).pitch(0.12).roll(std.f32.PI), 9.0, 12.0, 0.8, 0.5, if step % 2 == 0 { stripe } else { dark_cloth })
+        scene.ball(place.go(0.0, -9.6, 0.4), 1.6, gold)
+    }
+    scene.body(0.0)
+    scene.ring(top.go(0.0, 0.0, 0.0), 66.4, 1.5, gold, .{ squash: 0.8 })
+    // Opening: light inside, curtains and a floating book.
+    scene.body(0.0)
+    scene.pointed(tent.go(0.0, 0.0, 41.0), 20.0, 36.0, 1.0, inside)
+    for side in [-1.0f32, 1.0] {
+        scene.body(2.0)
+        scene.bent(tent, vec(side * 1.0, 62.0, 52.0), vec(side * 15.0, 52.0, 56.0), vec(side * 20.0, 27.0, 54.0), 3.6, 5.0, stripe)
+        scene.bent(tent, vec(side * 20.0, 27.0, 54.0), vec(side * 21.0, 12.0, 54.0), vec(side * 27.0, 0.0, 54.0), 4.0, 6.4, stripe)
+        scene.body(0.0)
+        scene.ring(tent.go(side * 20.0, 27.0, 54.0).roll(side * -0.2), 4.4, 1.3, gold, .{})
+        // Guy ropes with pegs.
+        for step in 0..2u64 {
+            let far = side * (50.0 + step.to_f32() * 14.0)
+            scene.limb(root, vec(far * 0.96, 52.0, 26.0 - step.to_f32() * 30.0), vec(far * 1.32, 1.0, 40.0 - step.to_f32() * 28.0), 0.8, 0.8, bone)
+            scene.limb(root, vec(far * 1.34, -1.0, 41.0 - step.to_f32() * 28.0), vec(far * 1.28, 6.0, 39.0 - step.to_f32() * 28.0), 1.8, 1.4, wood)
+        }
+    }
+    let book = tent.go(0.0, 25.0, 49.0).pitch(0.5)
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.crate(book.go(side * 5.4, 0.0, 0.0).roll(side * -0.3), 5.6, 0.8, 7.0, 0.3, violet)
+        scene.crate(book.go(side * 5.2, 1.4, 0.0).roll(side * -0.3), 5.0, 0.8, 6.4, 0.5, bone)
+    }
+    // Shining signs on the roof: paragraph, eye, star.
+    for step in 0..5u64 {
+        let turn = -1.12 + step.to_f32() * 0.56
+        let sign = top.go(turn.sin() * 52.5, 15.0, turn.cos() * 52.5 * 0.8).yaw(turn).pitch(-0.86)
+        scene.body(0.4)
+        if step % 2 == 0 {
+            scene.ring(sign.pitch(1.5708), 7.4, 0.9, pink, .{})
+            for ray in 0..5u64 {
+                let first = ray.to_f32() * 1.2566
+                let second = first + 2.5133
+                scene.limb(sign, vec(first.sin() * 7.2, first.cos() * 7.2, 0.0), vec(second.sin() * 7.2, second.cos() * 7.2, 0.0), 0.7, 0.7, pink)
+            }
+        } else {
+            scene.bent(sign, vec(4.0, 8.0, 0.0), vec(-8.4, 12.0, 0.0), vec(-3.6, 2.8, 0.0), 1.2, 1.3, pink)
+            scene.bent(sign, vec(-3.6, 2.8, 0.0), vec(1.0, 0.0, 0.0), vec(3.6, -2.8, 0.0), 1.3, 1.3, pink)
+            scene.bent(sign, vec(3.6, -2.8, 0.0), vec(8.4, -12.0, 0.0), vec(-4.0, -8.0, 0.0), 1.3, 1.2, pink)
+            scene.bent(sign, vec(-3.6, 2.8, 0.0), vec(-7.6, -2.0, 0.0), vec(0.0, -3.8, 0.0), 1.2, 1.0, pink)
+            scene.bent(sign, vec(3.6, -2.8, 0.0), vec(7.6, 2.0, 0.0), vec(0.0, 3.8, 0.0), 1.2, 1.0, pink)
+        }
+    }
+    // Carpet, small circle and candles.
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 2.6, 54.0), 13.0, 0.7, 17.0, 0.4, gold)
+    scene.crate(root.go(0.0, 3.0, 54.0), 11.4, 0.7, 15.4, 0.4, carpet)
+    scene.ring(root.go(0.0, 3.6, 58.0), 7.0, 0.7, pink, .{})
+    for step in 0..12u64 {
+        let side: f32 = if step % 2 == 0 { 1.0 } else { -1.0 }
+        let place = root.go(side * (21.0 + (step / 2).to_f32() * 8.4 + jitter(step, 164) * 2.0), 2.0, 58.0 - (step / 2).to_f32() * 3.0 + jitter(step, 165) * 5.0)
+        let high = 5.0 + chance(step, 166) * 11.0
+        scene.body(1.2)
+        scene.egg(place, 5.4, 1.6, 4.6, if step % 3 == 0 { violet } else { wax })
+        scene.limb(place, vec(0.0, 0.0, 0.0), vec(0.0, high, 0.0), 3.2, 2.5, if step % 3 == 0 { violet } else { wax })
+        flame_at(mut scene, place.go(0.0, high + 4.4, 0.0), 2.4, pose, step.to_f32(), flame, core)
+    }
+    // Skull on a pole.
+    for side in [-1.0f32, 1.0] {
+        let pole = root.go(side * 33.0, 0.0, 46.0).roll(side * 0.08)
+        scene.body(0.0)
+        scene.limb(pole, vec(0.0, 0.0, 0.0), vec(0.0, 40.0, 0.0), 1.5, 1.2, iron)
+        let skull = pole.go(0.0, 45.0, 0.0)
+        scene.body(1.5)
+        scene.egg(skull, 6.0, 5.6, 5.8, bone)
+        scene.egg(skull.go(0.0, -4.6, 1.4), 3.8, 3.2, 3.8, bone)
+        for horn in [-1.0f32, 1.0] { scene.bent(skull, vec(horn * 4.6, 3.0, 0.0), vec(horn * 12.0, 4.0, 0.0), vec(horn * 10.0, 13.0, 0.0), 2.0, 0.3, bone) }
+        scene.carve(0.4)
+        for horn in [-1.0f32, 1.0] { scene.ball(skull.go(horn * 2.5, -0.4, 5.0), 1.9, dark) }
+        scene.body(0.0)
+        for horn in [-1.0f32, 1.0] { scene.ball(skull.go(horn * 2.4, -0.4, 4.0), 1.2, pink) }
+    }
+    scene.rubble(root, 83.0, 66.0, 14, 167, earth, moss)
+}
+
+/// Crooked timber house of the staff with a hat on its sign.
+fn staff_house(mut scene: Scene, ground: Joint, pose: Pose) {
+    let stone = scene.paint(stone_paint(0x8a7c78, 0x564a50, 9.0))
+    let light = scene.paint(stone_paint(0xa89a90, 0x70625e, 9.0))
+    let root = ground.yaw(0.3)
+    let plaster = scene.paint(Paint { color: 0xe4c894, other: 0xb08c5c, size: 9.0, relief: 0.45 })
+    let beam = scene.paint(wood_paint(0x7a4826, 0x3e2012))
+    let tile = scene.paint(tile_paint(0x5c8048, 0x2c4828, 6.4))
+    let trim = scene.paint(wood_paint(0x8c5428, 0x4a2814))
+    let glass = scene.paint(halo_paint(0xffec9c, 0xf08a24))
+    let iron = scene.paint(iron_paint(0x4c4a58))
+    let gold = scene.paint(gold_paint())
+    let brick = scene.paint(brick_paint(0xa05840, 0x603028, 7.0))
+    let door = scene.paint(wood_paint(0x3c6c70, 0x1c3c44))
+    let blue = scene.paint(Paint { color: 0x3a4a8c, other: 0x20285c, relief: 0.2, gloss: 0.3 })
+    let red = scene.paint(Paint { color: 0xc83040, gloss: 0.4 })
+    let smoke = scene.paint(Paint { color: 0x9c94a8, other: 0x787088, opacity: 0.5 })
+    let leaf = scene.paint(Paint { color: 0x5c8a3c, other: 0x34582a, pattern: .Coins, size: 2.0, relief: 0.8 })
+    let bloom = scene.paint(Paint { color: 0xf06a80, glow: 0.1 })
+    let earth = scene.paint(stone_paint(0x6c5c58, 0x443840, 10.0))
+    let paving = scene.paint(paving_paint(0x6c5c58, 0x443840))
+    let dark = scene.paint(Paint { color: 0x1c1018 })
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 1.4, 2.0), 66.0, 2.0, 42.0, 1.4, paving)
+    // Ground floor of stone, upper floor sticks out.
+    let house = root.go(0.0, 2.0, -6.0).roll(-0.02)
+    scene.body(0.0)
+    scene.crate(house.go(0.0, 18.0, 0.0), 48.0, 18.0, 27.0, 1.6, stone)
+    for step in 0..12u64 { for side in [-1.0f32, 1.0] { if step < 5 { scene.crate(house.go(side * 47.0, 4.0 + step.to_f32() * 7.4, 26.0).yaw(jitter(step, 171) * 0.2), 5.0 - (step % 2).to_f32() * 1.4, 3.4, 3.4, 1.2, light) } } }
+    let upper = house.go(3.0, 36.0, 4.0).roll(0.06)
+    scene.body(0.0)
+    scene.crate(upper.go(0.0, 21.0, 0.0), 56.0, 21.0, 32.0, 0.8, plaster)
+    for high in [0.6f32, 41.0] { scene.crate(upper.go(0.0, high, 0.0), 58.0, 2.4, 34.0, 1.0, beam) }
+    for step in 0..7u64 { scene.crate(house.go(-46.0 + step.to_f32() * 15.6, 33.0, 30.0).pitch(0.5), 2.0, 5.0, 2.4, 0.8, beam) }
+    for side in [-55.0f32, -30.0, -8.0, 14.0, 34.0, 55.0] { scene.crate(upper.go(side, 21.0, 32.4).roll(jitter(side.abs().to_u64(), 172) * 0.05), 2.2, 20.0, 1.6, 0.7, beam) }
+    for pair in [vec(-53.0, 4.0, -33.0), vec(53.0, 4.0, 37.0)] { scene.limb(upper, vec(pair.x, 4.0, 32.6), vec(pair.z, 32.0, 32.6), 1.9, 1.9, beam) }
+    for spot in [-19.0f32, 24.0] { scene.window(upper.go(spot, 9.0, 32.6), 6.4, 11.0, beam, glass, iron) }
+    // Flower box and shutters.
+    for spot in [-19.0f32, 24.0] {
+        scene.body(0.0)
+        scene.crate(upper.go(spot, 5.6, 36.0), 9.0, 2.6, 2.8, 0.8, trim)
+        scene.body(1.0)
+        for step in 0..4u64 {
+            scene.egg(upper.go(spot - 6.6 + step.to_f32() * 4.4, 9.0, 36.6), 3.0, 2.6, 2.6, leaf)
+        }
+        scene.body(0.0)
+        for step in 0..4u64 { scene.ball(upper.go(spot - 6.8 + step.to_f32() * 4.5, 10.6 + chance(step, 173) * 1.4, 38.6), 1.4, bloom) }
+    }
+    // Steep roof with a dormer, ridge from left to right.
+    let roof = upper.go(0.0, 42.0, 0.0).yaw(1.5708)
+    scene.roof(roof.roll(0.03), 36.0, 50.0, 63.0, 7, tile, trim)
+    let gable = upper.yaw(1.5708).go(0.0, 42.0, 57.0)
+    scene.body(0.0)
+    scene.prism(gable, 31.0, 43.0, 1.6, 0.2, plaster)
+    scene.limb(gable, vec(0.0, 0.0, 2.0), vec(0.0, 42.0, 2.0), 1.8, 1.8, beam)
+    scene.limb(gable, vec(-16.0, 20.0, 2.0), vec(16.0, 20.0, 2.0), 1.8, 1.8, beam)
+    let dormer = upper.go(4.0, 47.0, 14.0)
+    scene.body(0.0)
+    scene.crate(dormer.go(0.0, 11.0, 4.0), 12.0, 12.0, 14.0, 0.8, plaster)
+    scene.window(dormer.go(0.0, 5.0, 18.4), 5.6, 9.0, beam, glass, iron)
+    scene.roof(dormer.go(0.0, 21.0, 4.0).roll(-0.05), 17.0, 17.0, 17.0, 3, tile, trim)
+    // Crooked chimney with smoke.
+    let chimney = upper.go(-38.0, 66.0, -10.0).roll(-0.12)
+    scene.body(0.0)
+    scene.crate(chimney.go(0.0, 14.0, 0.0), 7.6, 18.0, 7.6, 0.8, brick)
+    scene.crate(chimney.go(2.0, 38.0, 0.0).roll(0.2), 6.8, 9.0, 6.8, 0.8, brick)
+    scene.crate(chimney.go(3.6, 47.0, 0.0).roll(0.2), 9.0, 2.0, 9.0, 0.8, light)
+    for pot in [-1.0f32, 1.0] { scene.cone(chimney.go(4.0 + pot * 3.8, 52.0, 0.0).roll(0.2), 4.0, 2.8, 2.4, brick, .{ round: 0.6 }) }
+    scene.body(4.0)
+    for step in 0..4u64 { scene.ball(chimney.go(3.0 - step.to_f32() * step.to_f32() * 1.2, 60.0 + step.to_f32() * 8.0, 0.0), 3.4 + step.to_f32() * 1.5, smoke) }
+    // Door, step, lantern, lower windows.
+    scene.door(house.go(-18.0, 0.0, 27.4), 9.6, 17.0, light, door, iron, gold)
+    scene.window(house.go(14.0, 11.0, 27.4), 5.4, 9.0, light, glass, iron)
+    scene.window(house.go(33.0, 11.0, 27.4), 5.4, 9.0, light, glass, iron)
+    scene.body(0.0)
+    scene.crate(root.go(-18.0, 3.6, 28.0), 14.0, 1.6, 6.0, 0.8, light)
+    scene.limb(house, vec(-34.0, 30.0, 27.0), vec(-34.0, 30.0, 37.0), 1.0, 0.8, iron)
+    scene.lantern(house.go(-34.0, 30.0, 37.0), 4.8, iron, glass)
+    // Hanging sign with a bailiff hat.
+    let arm = upper.go(60.0, 17.0, 26.0)
+    scene.body(0.5)
+    scene.limb(arm, vec(-6.0, 6.0, 0.0), vec(17.0, 6.0, 4.0), 1.3, 1.0, iron)
+    scene.bent(arm, vec(-6.0, -6.0, 0.0), vec(2.0, 4.0, 2.0), vec(12.0, 6.0, 3.0), 1.0, 0.8, iron)
+    let board = arm.go(9.0, -11.0, 3.6).yaw(-0.35)
+    scene.body(0.0)
+    scene.limb(board, vec(-7.0, 12.0, 0.0), vec(-7.0, 17.0, 0.0), 0.5, 0.5, iron)
+    scene.limb(board, vec(7.0, 12.0, 0.0), vec(7.0, 17.0, 0.0), 0.5, 0.5, iron)
+    scene.crate(board, 12.4, 12.4, 1.4, 1.0, trim)
+    scene.crate(board.go(0.0, 0.0, 0.8), 10.4, 10.4, 1.2, 0.6, plaster)
+    scene.body(1.0)
+    scene.egg(board.go(0.0, -4.0, 2.2), 8.6, 1.9, 1.4, blue)
+    scene.crate(board.go(0.0, 1.0, 2.2), 5.6, 5.4, 1.2, 1.0, blue)
+    scene.body(0.0)
+    scene.crate(board.go(0.0, -1.6, 3.2), 5.8, 1.2, 0.7, 0.3, red)
+    scene.ball(board.go(0.0, 2.6, 3.4), 1.5, gold)
+    // Bench, barrel, boots in front of the door.
+    scene.body(0.0)
+    scene.crate(root.go(23.0, 9.0, 30.0), 15.0, 1.2, 4.0, 0.6, trim)
+    for side in [-1.0f32, 1.0] { scene.crate(root.go(23.0 + side * 11.0, 5.0, 30.0), 1.4, 4.0, 3.4, 0.5, beam) }
+    scene.body(0.8)
+    scene.cone(root.go(54.0, 10.0, 28.0), 8.0, 7.4, 7.4, beam, .{ round: 1.0 })
+    scene.body(0.0)
+    for high in [5.0f32, 15.0] { scene.cone(root.go(54.0, high, 28.0), 1.2, 7.8, 7.8, iron, .{ round: 0.4 }) }
+    for side in [-1.0f32, 1.0] {
+        scene.body(1.0)
+        scene.limb(root, vec(-1.0 + side * 2.6, 5.0, 31.0), vec(-1.0 + side * 2.6, 11.0, 30.0), 1.8, 1.9, dark)
+        scene.egg(root.go(-1.0 + side * 2.6, 4.4, 33.0), 1.9, 1.6, 3.6, dark)
+    }
+    scene.rubble(root.go(0.0, 0.0, 4.0), 72.0, 47.0, 15, 175, earth, leaf)
+}
+
+/// Shop of the tailor: awning, mannequin in the window, giant scissors on the roof.
+fn tailor_shop(mut scene: Scene, ground: Joint, pose: Pose) {
+    let teal = scene.paint(wood_paint(0x2f8084, 0x164850))
+    let root = ground.yaw(-0.28)
+    let trim = scene.paint(Paint { color: 0xf0d8a4, other: 0xb8945c, relief: 0.15, gloss: 0.2 })
+    let brick = scene.paint(brick_paint(0x7c6484, 0x4c3a58, 8.0))
+    let tile = scene.paint(tile_paint(0xb85070, 0x6c2444, 6.4))
+    let pink = scene.paint(Paint { color: 0xe86a8c, other: 0xb03c64, relief: 0.1 })
+    let cream = scene.paint(Paint { color: 0xfff0d0, other: 0xd8b894, relief: 0.1 })
+    let glass = scene.paint(halo_paint(0xffe8a8, 0xe08a3c))
+    let gold = scene.paint(gold_paint())
+    let iron = scene.paint(iron_paint(0x50506a))
+    let steel = scene.paint(Paint { color: 0xc8d4e4, other: 0x8898b4, gloss: 0.9, metal: 0.6 })
+    let dress = scene.paint(Paint { color: 0x6c3ca8, other: 0x3c1c6c, pattern: .Folds, size: 4.0, relief: 0.4, glow: 0.12 })
+    let torso = scene.paint(Paint { color: 0xd8a878, other: 0xa87850, glow: 0.12 })
+    let thread = scene.paint(Paint { color: 0xe83c58, other: 0xa01c38, pattern: .Bands, size: 2.6, relief: 0.6 })
+    let blue = scene.paint(Paint { color: 0x3c70c8, other: 0x20407c, pattern: .Bands, size: 2.6, relief: 0.6 })
+    let wood = scene.paint(wood_paint(0xb8804c, 0x6c4424))
+    let earth = scene.paint(stone_paint(0x605870, 0x3c364c, 10.0))
+    let paving = scene.paint(paving_paint(0x605870, 0x3c364c))
+    let moss = scene.paint(Paint { color: 0x5c8060, other: 0x34543c, pattern: .Coins, size: 1.8, relief: 0.8 })
+    let dark = scene.paint(Paint { color: 0x1c1428 })
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 1.4, 4.0), 66.0, 2.0, 42.0, 1.4, paving)
+    let shop = root.go(0.0, 2.0, -8.0)
+    scene.body(0.0)
+    scene.crate(shop.go(0.0, 31.0, 0.0), 56.0, 31.0, 28.0, 1.2, teal)
+    scene.crate(shop.go(0.0, 3.4, 0.0), 58.0, 3.4, 30.0, 1.0, brick)
+    // Large window with the mannequin.
+    let show = shop.go(-17.0, 8.0, 28.0)
+    scene.body(0.0)
+    scene.crate(show.go(0.0, 17.0, 0.4), 30.0, 16.0, 0.8, 0.3, glass)
+    for side in [-1.0f32, 1.0] { scene.crate(show.go(side * 31.0, 17.0, 3.0), 2.2, 18.0, 4.0, 0.7, trim) }
+    for high in [0.0f32, 34.6] { scene.crate(show.go(0.0, high, 3.0), 33.0, 1.8, 4.6, 0.7, trim) }
+    for side in [-10.4f32, 10.4] { scene.limb(show, vec(side, 0.0, 6.0), vec(side, 34.0, 6.0), 0.7, 0.7, trim) }
+    let doll = show.go(0.0, 2.0, 4.0)
+    scene.body(1.2)
+    scene.limb(doll, vec(0.0, 0.0, 0.0), vec(0.0, 9.0, 0.0), 1.2, 1.0, iron)
+    scene.cone(doll.go(0.0, 9.6, 0.0), 6.0, 8.6, 4.0, dress, .{ round: 0.8, squash: 0.6, waves: 7.0, depth: 0.8 })
+    scene.egg(doll.go(0.0, 18.6, 0.0), 5.6, 5.6, 3.6, dress)
+    scene.limb(doll, vec(0.0, 22.0, 0.0), vec(0.0, 26.4, 0.0), 2.2, 2.0, torso)
+    scene.body(0.0)
+    scene.cone(doll.go(0.0, 28.4, 0.0), 0.7, 6.0, 5.6, dark, .{ round: 0.4 })
+    scene.cone(doll.go(0.0, 31.0, 0.0), 2.6, 3.8, 3.8, dark, .{ round: 0.4 })
+    for step in 0..4u64 { scene.ball(doll.go(0.0, 13.0 + step.to_f32() * 2.4, 3.8), 0.7, gold) }
+    // Rolls of cloth and folded shirts left and right.
+    for step in 0..3u64 {
+        scene.body(0.0)
+        scene.cone(show.go(-25.0 + step.to_f32() * 5.6, 11.0 - step.to_f32(), 4.0).roll(-0.1), 9.0 - step.to_f32(), 2.6, 2.6, [thread, blue, pink][step], .{ round: 0.8 })
+        scene.crate(show.go(20.0, 3.8 + step.to_f32() * 3.8, 4.6).yaw(jitter(step, 181) * 0.3), 6.4, 1.7, 3.4, 1.0, [blue, cream, thread][step])
+    }
+    // Door with a round window.
+    let door = shop.go(35.0, 3.0, 28.4)
+    scene.body(0.0)
+    scene.crate(door.go(0.0, 17.0, 0.0), 11.0, 18.0, 1.2, 0.6, trim)
+    scene.crate(door.go(0.0, 16.4, 1.0), 8.6, 16.4, 1.2, 0.6, tile)
+    scene.cone(door.go(0.0, 22.0, 2.0).pitch(1.5708), 0.8, 5.4, 5.4, glass, .{ round: 0.2 })
+    scene.ring(door.go(0.0, 22.0, 2.6).pitch(1.5708), 5.6, 1.0, gold, .{})
+    scene.ball(door.go(-5.6, 11.0, 3.0), 1.5, gold)
+    scene.crate(root.go(35.0, 3.0, 28.0), 14.0, 1.6, 7.0, 0.8, earth)
+    // Striped awning with a scalloped edge.
+    for step in 0..13u64 {
+        let side = -55.0 + step.to_f32() * 9.16
+        let slab = shop.go(side, 53.0, 34.5).pitch(-0.72)
+        let ink = if step % 2 == 0 { pink } else { cream }
+        scene.body(0.0)
+        scene.crate(slab, 4.7, 9.6, 0.9, 0.5, ink)
+        scene.cone(shop.go(side, 45.4, 41.0).pitch(1.5708), 0.8, 4.6, 4.6, ink, .{ round: 0.4 })
+    }
+    scene.body(0.0)
+    scene.crate(shop.go(0.0, 61.0, 28.0), 62.0, 2.0, 3.4, 0.9, trim)
+    // Upper floor, smaller and twisted.
+    let upper = shop.go(-2.0, 62.0, -2.0).roll(-0.07)
+    scene.body(0.0)
+    scene.crate(upper.go(0.0, 14.0, 0.0), 49.0, 15.0, 25.0, 0.8, brick)
+    for spot in [-29.0f32, 27.0] { scene.window(upper.go(spot, 7.0, 25.4), 5.6, 10.0, trim, glass, iron) }
+    scene.crate(upper.go(0.0, 29.0, 0.0), 52.0, 1.8, 28.0, 0.8, trim)
+    scene.roof(upper.go(0.0, 30.0, 0.0).yaw(1.5708).roll(-0.03), 30.0, 40.0, 54.0, 6, tile, trim)
+    let gable = upper.yaw(-1.5708).go(0.0, 30.0, 49.0)
+    scene.body(0.0)
+    scene.prism(gable, 26.0, 35.0, 1.4, 0.2, brick)
+    scene.window(gable.go(0.0, 4.0, 1.6), 5.0, 9.0, trim, glass, iron)
+    // Sign in the middle: a button.
+    let sign = upper.go(-1.0, 15.0, 27.0)
+    scene.body(0.5)
+    scene.cone(sign.pitch(1.5708), 1.6, 11.6, 11.6, gold, .{ round: 1.0 })
+    scene.carve(0.6)
+    scene.cone(sign.go(0.0, 0.0, 2.4).pitch(1.5708), 1.6, 8.6, 8.6, gold, .{ round: 0.6 })
+    for step in 0..4u64 {
+        let turn = 0.785 + step.to_f32() * 1.5708
+        scene.ball(sign.go(turn.sin() * 3.0, turn.cos() * 3.0, 1.4), 1.6, dark)
+    }
+    scene.body(0.3)
+    scene.limb(sign, vec(-2.2, 2.2, 1.6), vec(2.2, -2.2, 1.6), 0.8, 0.8, thread)
+    scene.limb(sign, vec(2.2, 2.2, 1.6), vec(-2.2, -2.2, 1.6), 0.8, 0.8, thread)
+    // Giant scissors, open, standing on the ridge.
+    let cut = upper.go(10.0, 90.0, 2.0).roll(0.1)
+    for side in [-1.0f32, 1.0] {
+        let half = cut.go(0.0, 0.0, side * 1.2).roll(side * 0.3)
+        scene.body(0.3)
+        scene.crate(half.go(side * -1.6, 15.0, 0.0), 2.8, 16.0, 0.9, 0.7, steel)
+        scene.prism(half.go(side * -1.6, 30.0, 0.0), 2.8, 9.0, 0.6, 0.2, steel)
+        scene.body(0.6)
+        scene.limb(half, vec(side * -0.6, 0.0, 0.0), vec(side * -1.0, -9.0, 0.0), 2.4, 2.0, gold)
+        scene.ring(half.go(side * -3.0, -15.0, 0.0).pitch(1.5708), 6.0, 2.0, gold, .{ squash: 1.2 })
+    }
+    scene.body(0.0)
+    scene.ball(cut.go(0.0, 0.0, 2.4), 2.2, gold)
+    // Spool as a chimney with a loose thread and a needle.
+    let spool = upper.go(-30.0, 64.0, 0.0).roll(-0.16)
+    scene.body(0.0)
+    scene.cone(spool.go(0.0, -4.0, 0.0), 2.0, 11.0, 11.0, wood, .{ round: 0.8 })
+    scene.cone(spool.go(0.0, 7.0, 0.0), 10.0, 8.4, 8.4, thread, .{ round: 1.0 })
+    scene.cone(spool.go(0.0, 18.0, 0.0), 2.0, 11.0, 11.0, wood, .{ round: 0.8 })
+    scene.cone(spool.go(0.0, 20.0, 0.0), 1.0, 3.4, 3.4, dark, .{ round: 0.3 })
+    scene.limb(spool, vec(12.0, -10.0, 9.0), vec(-9.0, 34.0, 5.0), 0.5, 1.1, steel)
+    scene.bent(spool, vec(7.0, 5.0, 6.0), vec(24.0, -14.0, 20.0), vec(12.0, -26.0, 24.0), 0.8, 0.8, thread)
+    // Lanterns and a clothes rack in front.
+    for side in [-54.0f32, 54.0] {
+        scene.body(0.0)
+        scene.limb(shop, vec(side, 30.0, 28.0), vec(side * 1.1, 32.0, 42.0), 1.0, 0.8, iron)
+        scene.lantern(shop.go(side * 1.1, 32.0, 42.0), 4.6, iron, glass)
+    }
+    let rack = root.go(-54.0, 3.0, 40.0).yaw(0.3)
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] { scene.limb(rack, vec(side * 14.0, 0.0, 0.0), vec(side * 12.0, 25.0, 0.0), 1.0, 0.9, wood) }
+    scene.limb(rack, vec(-15.0, 25.0, 0.0), vec(15.0, 25.0, 0.0), 0.9, 0.9, wood)
+    for step in 0..3u64 { scene.cone(rack.go(-8.0 + step.to_f32() * 8.0, 15.0, 0.0), 8.0, 4.6, 2.0, [blue, dress, thread][step], .{ round: 1.0, squash: 0.6 }) }
+    scene.rubble(root.go(0.0, 0.0, 6.0), 75.0, 48.0, 14, 185, earth, moss)
+}
+
+/// Library: green dome, an open book as the roof of the entrance and columns of books.
+fn library_house(mut scene: Scene, root: Joint, pose: Pose) {
+    let wall = scene.paint(brick_paint(0x8c7468, 0x564448, 9.0))
+    let light = scene.paint(stone_paint(0xd0bca0, 0x94806c, 11.0))
+    let copper = scene.paint(Paint { color: 0x4c9c8c, other: 0x357870, pattern: .Bands, size: 7.0, relief: 0.12, gloss: 0.4, metal: 0.15 })
+    let rib = scene.paint(Paint { color: 0x7cc0a8, other: 0x448478, relief: 0.2, gloss: 0.4 })
+    let cover = scene.paint(Paint { color: 0x9c2c34, other: 0x5c1420, relief: 0.3, gloss: 0.35 })
+    let page = scene.paint(Paint { color: 0xf8e8c4, other: 0xbca078, pattern: .Bands, size: 2.4, relief: 0.5 })
+    let writing = scene.paint(Paint { color: 0xfff2d4, other: 0x6c5468, pattern: .Writing, size: 5.4, relief: 0.0 })
+    let glass = scene.paint(halo_paint(0xffec9c, 0xe88828))
+    let gold = scene.paint(gold_paint())
+    let iron = scene.paint(iron_paint(0x4c4a5c))
+    let door = scene.paint(wood_paint(0x70402c, 0x38201c))
+    let ribbon = scene.paint(Paint { color: 0xe8b030, other: 0xa06c14, pattern: .Folds, size: 5.0 })
+    let earth = scene.paint(stone_paint(0x746878, 0x484054, 10.0))
+    let paving = scene.paint(paving_paint(0x746878, 0x484054))
+    let moss = scene.paint(Paint { color: 0x607c4c, other: 0x385030, pattern: .Coins, size: 1.8, relief: 0.8 })
+    let covers = [scene.paint(leather_paint(0x9c2c34)), scene.paint(leather_paint(0x2c5c8c)), scene.paint(leather_paint(0x3c7c4c)), scene.paint(leather_paint(0x7c3c84)), scene.paint(leather_paint(0xb8742c))]
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 2.0, 0.0), 76.0, 2.4, 44.0, 1.4, paving)
+    // Hall with the dome.
+    let hall = root.go(0.0, 4.0, -14.0)
+    scene.body(0.0)
+    scene.cone(hall.go(0.0, 40.0, 0.0), 40.0, 37.0, 36.0, wall, .{ round: 1.0 })
+    scene.cone(hall.go(0.0, 80.0, 0.0), 3.4, 37.0, 41.0, light, .{ round: 1.2 })
+    scene.cone(hall.go(0.0, 60.0, 0.0), 1.8, 38.4, 38.4, light, .{ round: 0.8 })
+    let dome = hall.go(0.0, 83.0, 0.0).roll(0.07)
+    scene.body(0.6)
+    scene.dome(dome, 37.0, 38.0, 37.0, copper)
+    for step in 0..12u64 {
+        let place = dome.yaw(step.to_f32() * std.f32.TAU / 12.0)
+        for part in 0..5u64 {
+            let first = part.to_f32() * 0.29
+            let second = first + 0.29
+            scene.limb(place, vec(0.0, first.sin() * 38.6, first.cos() * 37.4), vec(0.0, second.sin() * 38.6, second.cos() * 37.4), 1.5, 1.4, rib)
+        }
+    }
+    // Lantern room on the dome.
+    let lamp = dome.go(0.0, 37.0, 0.0)
+    scene.body(0.0)
+    scene.cone(lamp.go(0.0, 1.0, 0.0), 2.0, 12.0, 10.0, light, .{ round: 0.8 })
+    scene.cone(lamp.go(0.0, 9.0, 0.0), 7.0, 6.6, 6.6, glass, .{ round: 0.4 })
+    for step in 0..6u64 { scene.limb(lamp.yaw(step.to_f32() * 1.047), vec(0.0, 2.0, 7.4), vec(0.0, 16.0, 7.4), 1.1, 1.0, light) }
+    scene.cone(lamp.go(0.0, 17.0, 0.0), 1.4, 9.6, 9.6, light, .{ round: 0.7 })
+    let tip = scene.spire(lamp.go(0.0, 18.0, 0.0), 9.0, 15.0, 3, 0.1, copper)
+    scene.finial(tip, 2.0, gold)
+    for step in 0..5u64 {
+        let turn = -1.0 + step.to_f32() * 0.5
+        scene.window(hall.yaw(turn).go(0.0, 64.0, 36.4), 3.8, 7.0, light, glass, iron)
+    }
+    // Wings with tall windows.
+    for side in [-1.0f32, 1.0] {
+        let wing = hall.go(side * 50.0, 0.0, 2.0).roll(side * 0.045 + 0.01).yaw(side * 0.12)
+        scene.body(0.0)
+        scene.crate(wing.go(0.0, 27.0, 0.0), 23.0, 27.0, 25.0, 1.0, wall)
+        scene.crate(wing.go(0.0, 3.0, 0.0), 25.0, 3.4, 27.0, 1.0, light)
+        scene.crate(wing.go(0.0, 54.0, 0.0), 25.4, 2.6, 27.4, 1.0, light)
+        for spot in [-1.0f32, 1.0] { scene.window(wing.go(spot * 9.6, 13.0, 25.4), 5.4, 23.0, light, glass, iron) }
+        // The roof is a closed book lying on the wing.
+        let book = wing.go(side * 1.0, 57.0, 0.0).roll(side * -0.04)
+        scene.body(0.0)
+        scene.crate(book.go(0.0, 7.0, 0.0), 24.0, 6.0, 25.6, 0.6, page)
+        for level in [0.0f32, 13.6] { scene.crate(book.go(0.0, level, 0.0), 27.0, 1.8, 28.6, 0.8, if side > 0.0 { covers[1] } else { covers[2] }) }
+        scene.crate(book.go(side * 26.0, 7.0, 0.0), 2.2, 8.4, 28.6, 1.4, if side > 0.0 { covers[1] } else { covers[2] })
+        scene.crate(book.go(0.0, 16.0, 0.0), 15.0, 0.8, 17.0, 0.4, gold)
+        scene.crate(book.go(0.0, 16.6, 0.0), 13.4, 0.8, 15.4, 0.4, if side > 0.0 { covers[1] } else { covers[2] })
+        scene.egg(book.go(0.0, 17.4, 0.0), 6.0, 1.0, 7.0, gold)
+        scene.sheet(book.go(side * -8.0, -3.0, 28.0), 2.6, 9.0, 0.5, ribbon, .{ round: 0.3, waves: 1.0 })
+    }
+    // Entrance: columns of books carry an open book.
+    let porch = root.go(0.0, 5.0, 30.0)
+    scene.body(0.0)
+    scene.crate(porch.go(0.0, 26.0, -10.0), 24.0, 26.0, 8.0, 0.8, light)
+    scene.door(porch.go(0.0, 1.0, -1.6), 11.0, 19.0, light, door, iron, gold)
+    for side in [-1.0f32, 1.0] {
+        let pile = scene.books(porch.go(side * 25.0, 0.0, 4.0), 8.6, 14, if side > 0.0 { 13 } else { 47 }, covers, page)
+        scene.body(0.0)
+        scene.crate(Joint.root().go(side * 25.0, 57.0, 34.0), 9.0, 2.0, 8.0, 0.8, light)
+        if pile.at.y > 58.0 { continue }
+    }
+    let open = porch.go(0.0, 71.0, 4.0).pitch(0.1).roll(-0.035)
+    for side in [-1.0f32, 1.0] {
+        let leaf = open.roll(side * 0.42)
+        scene.body(0.0)
+        scene.crate(leaf.go(side * 20.0, 0.0, 0.0), 21.4, 1.4, 20.0, 0.7, cover)
+        scene.crate(leaf.go(side * 19.0, 3.4, 0.0), 19.4, 2.6, 18.4, 0.8, page)
+        scene.crate(leaf.go(side * 19.0, 6.0, 0.0), 19.2, 0.6, 18.2, 0.4, writing)
+        scene.crate(leaf.go(side * 39.0, 0.0, 17.0), 3.6, 2.0, 4.0, 0.8, gold)
+    }
+    scene.body(0.0)
+    scene.sheet(open.go(0.0, -6.0, 21.4), 3.0, 11.0, 0.6, ribbon, .{ round: 0.3, waves: 1.0 })
+    // Round window with a page lamp between, stairs and lamps.
+    for step in 0..3u64 { scene.crate(root.go(0.0, 5.0 - step.to_f32() * 2.4, 44.0 + step.to_f32() * 5.0), 22.0 + step.to_f32() * 3.0, 1.6, 5.0, 0.8, light) }
+    for side in [-1.0f32, 1.0] {
+        let post = root.go(side * 42.0, 3.0, 42.0)
+        scene.body(0.6)
+        scene.cone(post.go(0.0, 2.0, 0.0), 2.4, 4.4, 2.8, iron, .{ round: 0.6 })
+        scene.limb(post, vec(0.0, 2.0, 0.0), vec(0.0, 30.0, 0.0), 1.4, 1.1, iron)
+        scene.bent(post, vec(0.0, 30.0, 0.0), vec(0.0, 38.0, 0.0), vec(side * 7.0, 36.0, 0.0), 1.1, 0.9, iron)
+        scene.lantern(post.go(side * 7.0, 36.0, 0.0), 4.8, iron, glass)
+        scene.books(root.go(side * 60.0, 4.0, 32.0 + side * 3.0), 8.0, 3 + (if side > 0.0 { 2 } else { 0 }), 19, covers, page)
+    }
+    scene.rubble(root, 78.0, 47.0, 13, 191, earth, moss)
+}
+
+fn fountain(mut scene: Scene, root: Joint, pose: Pose) {
+    let stone = scene.paint(stone_paint(0x7c7894, 0x4c4866, 11.0))
+    let light = scene.paint(stone_paint(0xa49eb8, 0x6c6684, 10.0))
+    let robe = scene.paint(Paint { color: 0x9c98b0, other: 0x605c7c, pattern: .Folds, size: 7.0, relief: 0.5 })
+    let water = scene.paint(Paint { color: 0x2a8494, other: 0x4cb4b8, pattern: .Marble, size: 24.0, relief: 0.0, gloss: 1.0, glow: 0.35 })
+    let stream = scene.paint(Paint { color: 0x78e0dc, other: 0xc8fff4, relief: 0.0, gloss: 1.0, glow: 0.5, opacity: 0.8 })
+    let gold = scene.paint(gold_paint())
+    let coin = scene.paint(Paint { color: 0xffc832, gloss: 0.8, metal: 0.5, glow: 0.3 })
+    let dark = scene.paint(Paint { color: 0x343048 })
+    let moss = scene.paint(Paint { color: 0x5a7860, other: 0x34503e, pattern: .Coins, size: 1.8, relief: 0.8 })
+    scene.body(0.0)
+    scene.cone(root.go(0.0, 2.0, 0.0), 2.4, 56.0, 54.0, stone, .{ round: 1.0 })
+    scene.body(0.6)
+    scene.cone(root.go(0.0, 10.0, 0.0), 8.0, 44.0, 47.0, light, .{ round: 1.4 })
+    scene.carve(0.6)
+    scene.cone(root.go(0.0, 18.0, 0.0), 8.0, 40.0, 41.0, stone, .{ round: 0.8 })
+    scene.body(0.0)
+    scene.ring(root.go(0.0, 17.6, 0.0), 44.4, 3.2, stone, .{})
+    scene.cone(root.go(0.0, 13.6, 0.0), 1.0, 41.0, 41.0, water, .{ round: 0.2 })
+    for step in 0..9u64 {
+        let turn = step.to_f32() * 0.9
+        scene.cone(root.go(turn.sin() * (25.0 + jitter(step, 201) * 9.0), 14.6, turn.cos() * (26.0 + jitter(step, 202) * 8.0)), 0.5, 2.4, 2.4, coin, .{ round: 0.3 })
+    }
+    // Statue: a blindfolded clerk with the scale.
+    scene.cone(root.go(0.0, 22.0, 0.0), 9.0, 15.0, 12.0, stone, .{ round: 1.2 })
+    scene.cone(root.go(0.0, 32.0, 0.0), 2.4, 15.0, 16.0, light, .{ round: 1.0 })
+    let body = root.go(0.0, 34.0, 0.0)
+    scene.body(2.0)
+    scene.cone(body.go(0.0, 18.0, 0.0), 18.0, 13.0, 6.0, robe, .{ round: 1.4, waves: 9.0, depth: 1.4 })
+    scene.egg(body.go(0.0, 36.0, 0.0), 9.0, 8.0, 7.0, robe)
+    scene.limb(body, vec(8.0, 38.0, 0.0), vec(20.0, 42.0, 3.0), 3.6, 3.0, robe)
+    scene.limb(body, vec(20.0, 42.0, 3.0), vec(29.0, 56.0, 5.0), 2.9, 2.0, light)
+    scene.limb(body, vec(-8.0, 38.0, 0.0), vec(-14.0, 26.0, 5.0), 3.6, 3.0, robe)
+    scene.limb(body, vec(-14.0, 26.0, 5.0), vec(-11.0, 14.0, 11.0), 2.8, 2.0, light)
+    scene.egg(body.go(0.0, 51.0, 1.0), 7.0, 8.4, 7.4, light)
+    scene.egg(body.go(0.0, 54.0, -2.0), 8.0, 7.4, 7.6, robe)
+    scene.egg(body.go(0.0, 49.0, 8.0), 1.6, 2.6, 2.0, light)
+    scene.body(0.0)
+    scene.ring(body.go(0.0, 52.0, 1.0), 7.3, 1.7, gold, .{})
+    scene.body(0.3)
+    let beam = body.go(30.0, 58.0, 5.0).roll(0.16)
+    scene.limb(beam, vec(-17.0, 0.0, 0.0), vec(17.0, 0.0, 0.0), 1.3, 1.3, gold)
+    scene.limb(beam, vec(0.0, -3.0, 0.0), vec(0.0, 6.0, 0.0), 1.6, 0.8, gold)
+    for side in [-1.0f32, 1.0] {
+        let hook = body.go(30.0 + side * 16.6, 58.0 - side * 2.7, 5.0)
+        for step in 0..3u64 { scene.limb(hook, vec(0.0, 0.0, 0.0), vec((step.to_f32() * 2.094).sin() * 7.0, -15.0, (step.to_f32() * 2.094).cos() * 7.0), 0.5, 0.5, gold) }
+        scene.dome(hook.go(0.0, -15.0, 0.0).roll(std.f32.PI), 8.6, 4.4, 8.6, gold)
+        if side > 0.0 { scene.egg(hook.go(0.0, -14.6, 0.0), 6.0, 2.4, 6.0, coin) }
+    }
+    // Sword as a long paper knife.
+    scene.limb(body, vec(-11.0, 14.0, 11.0), vec(-11.0, 0.0, 14.0), 1.6, 0.7, gold)
+    for step in 0..4u64 {
+        let turn = 0.6 + step.to_f32() * 1.5708
+        let place = root.yaw(turn)
+        scene.body(0.8)
+        scene.egg(place.go(0.0, 25.0, 14.0), 4.6, 4.6, 4.0, light)
+        scene.ball(place.go(0.0, 23.6, 18.0), 1.6, dark)
+        scene.body(0.0)
+        scene.bent(place, vec(0.0, 23.6, 18.0), vec(0.0, 24.0, 29.0), vec(0.0, 14.0, 30.0), 1.4, 2.2, stream)
+        scene.ring(place.go(0.0, 14.4, 30.0), 4.6, 0.6, stream, .{})
+    }
+    scene.rubble(root, 57.0, 57.0, 10, 205, stone, moss)
+}
+
+fn bare_tree(mut scene: Scene, root: Joint, pose: Pose) {
+    let bark = scene.paint(Paint { color: 0x6a5468, other: 0x362a40, pattern: .Wood, size: 6.0, relief: 0.7 })
+    let hole = scene.paint(Paint { color: 0x180e1c })
+    let eye = scene.paint(glow_paint(0xffc040))
+    let paper = scene.paint(Paint { color: 0xe4d8bc, other: 0x5c4c68, pattern: .Writing, size: 3.0, relief: 0.0 })
+    let earth = scene.paint(Paint { color: 0x4c4454, other: 0x2e2838, relief: 0.6 })
+    let red = scene.paint(Paint { color: 0xb03444, gloss: 0.3 })
+    scene.body(3.0)
+    scene.egg(root.go(0.0, -1.0, 0.0), 21.0, 5.0, 17.0, earth)
+    scene.body(4.0)
+    scene.bent(root, vec(0.0, 0.0, 0.0), vec(-9.0, 30.0, 0.0), vec(4.0, 56.0, 0.0), 10.0, 6.4, bark)
+    for step in 0..6u64 {
+        let turn = step.to_f32() * 1.047 + 0.3
+        scene.bent(root, vec(turn.sin() * 4.0, 9.0, turn.cos() * 4.0), vec(turn.sin() * 13.0, 5.0, turn.cos() * 11.0), vec(turn.sin() * 22.0, -1.0, turn.cos() * 18.0), 4.6, 1.2, bark)
+    }
+    scene.carve(1.0)
+    scene.egg(root.go(-3.6, 34.0, 8.4), 3.8, 6.0, 4.0, hole)
+    scene.fill(2.0)
+    let starts = [vec(3.0, 52.0, 0.0), vec(2.0, 50.0, 0.0), vec(-2.0, 40.0, 0.0), vec(4.0, 54.0, 0.0), vec(-1.0, 45.0, 0.0)]
+    let bends = [vec(26.0, 60.0, 4.0), vec(-14.0, 66.0, -3.0), vec(-26.0, 44.0, 6.0), vec(6.0, 76.0, -4.0), vec(20.0, 46.0, 10.0)]
+    let ends = [vec(34.0, 88.0, 2.0), vec(-20.0, 94.0, -2.0), vec(-43.0, 64.0, 6.0), vec(12.0, 104.0, -4.0), vec(38.0, 58.0, 14.0)]
+    for step in 0..5u64 {
+        let start = starts[step]
+        let pull = bends[step]
+        let finish = ends[step]
+        scene.bent(root, start, pull, finish, 4.4, 0.9, bark)
+        for twig in 0..3u64 {
+            let share = 0.45 + twig.to_f32() * 0.19
+            let from = start.mix(pull, share).mix(pull.mix(finish, share), share)
+            let side: f32 = if twig % 2 == 0 { 1.0 } else { -1.0 }
+            let far = from.add(vec(side * (9.0 + chance(twig, step + 210) * 7.0), 9.0 + chance(twig, step + 211) * 7.0, jitter(twig, step + 212) * 6.0))
+            scene.bent(root, from, vec(far.x, from.y + 2.0, far.z), far, 1.7, 0.4, bark)
+        }
+    }
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] { scene.ball(root.go(-3.6 + side * 1.6, 35.0, 8.0), 0.9, eye) }
+    // Bills instead of leaves.
+    for step in 0..5u64 {
+        let spot = ends[step]
+        scene.body(0.0)
+        scene.limb(root, spot, vec(spot.x, spot.y - 8.0, spot.z + 1.0), 0.3, 0.3, red)
+        scene.sheet(root.go(spot.x, spot.y - 13.0, spot.z + 1.0).yaw(jitter(step, 213) * 0.5).roll(jitter(step, 214) * 0.3), 4.0, 5.4, 0.4, paper, .{ round: 0.2, waves: 0.8 })
+    }
+    scene.crate(root.go(17.0, 2.4, 13.0).yaw(0.5), 5.0, 0.4, 6.4, 0.2, paper)
+}
+
+fn waiting_bench(mut scene: Scene, root: Joint, pose: Pose) {
+    let wood = scene.paint(wood_paint(0x8c5c3c, 0x4c2c20))
+    let iron = scene.paint(iron_paint(0x4a4a60))
+    let gold = scene.paint(gold_paint())
+    let paper = scene.paint(Paint { color: 0xe4d8bc, other: 0x5c4c68, pattern: .Writing, size: 3.0, relief: 0.0 })
+    let bench = root.yaw(0.12)
+    for side in [-1.0f32, 1.0] {
+        let place = bench.go(side * 25.0, 0.0, 0.0)
+        scene.body(0.6)
+        scene.bent(place, vec(0.0, 0.0, 11.0), vec(0.0, 10.0, 4.0), vec(0.0, 14.0, 11.0), 1.6, 1.6, iron)
+        scene.bent(place, vec(0.0, 0.0, -9.0), vec(0.0, 10.0, -4.0), vec(0.0, 34.0, -12.0), 1.7, 1.6, iron)
+        scene.limb(place, vec(0.0, 13.0, 11.0), vec(0.0, 13.0, -7.0), 1.5, 1.5, iron)
+        scene.bent(place, vec(0.0, 13.0, 11.0), vec(0.0, 27.0, 14.0), vec(0.0, 23.0, -8.0), 1.4, 1.4, iron)
+        scene.ball(place.go(0.0, 35.0, -12.4), 2.4, gold)
+    }
+    scene.body(0.0)
+    for step in 0..4u64 { scene.crate(bench.go(0.0, 15.0, -6.0 + step.to_f32() * 5.2).roll(jitter(step, 221) * 0.03), 29.0, 1.2, 2.2, 0.6, wood) }
+    for step in 0..3u64 { scene.crate(bench.go(0.0, 20.0 + step.to_f32() * 5.8, -8.4 - step.to_f32() * 1.4).pitch(-0.2).roll(jitter(step, 222) * 0.04), 29.0, 2.3, 1.0, 0.6, wood) }
+    // Newspaper of someone who is still waiting.
+    scene.crate(bench.go(12.0, 16.8, 3.0).yaw(0.4), 6.0, 0.6, 7.6, 0.3, paper)
+}
+
+fn notice_board(mut scene: Scene, root: Joint, pose: Pose) {
+    let wood = scene.paint(wood_paint(0x80543a, 0x442a20))
+    let cork = scene.paint(Paint { color: 0xb88454, other: 0x8c5c38, size: 3.0, relief: 0.6 })
+    let tile = scene.paint(tile_paint(0x8c3444, 0x4c1828, 5.0))
+    let trim = scene.paint(wood_paint(0x9c6c44, 0x5c3824))
+    let sheets = [scene.paint(Paint { color: 0xf4e8cc, other: 0x5c4c68, pattern: .Writing, size: 3.0, relief: 0.0 }), scene.paint(Paint { color: 0xe8c878, other: 0x6c4c3c, pattern: .Writing, size: 2.6, relief: 0.0 }), scene.paint(Paint { color: 0xe8a0a0, other: 0x6c2c44, pattern: .Writing, size: 2.6, relief: 0.0 })]
+    let red = scene.paint(Paint { color: 0xe03048, gloss: 0.7 })
+    let iron = scene.paint(iron_paint(0x4c4a5c))
+    let glass = scene.paint(halo_paint(0xffec9c, 0xf08a24))
+    let earth = scene.paint(stone_paint(0x605870, 0x3c364c, 8.0))
+    let moss = scene.paint(Paint { color: 0x5a7048, other: 0x34482e, pattern: .Coins, size: 1.8, relief: 0.8 })
+    let board = root.roll(-0.04).yaw(0.08)
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.crate(board.go(side * 26.0, 28.0, 0.0).roll(side * 0.03), 2.8, 29.0, 2.8, 0.9, wood)
+        scene.crate(root.go(side * 26.0, 2.0, 0.0), 6.0, 2.6, 6.0, 1.2, earth)
+    }
+    scene.body(0.0)
+    scene.crate(board.go(0.0, 34.0, 0.0), 25.0, 17.0, 1.2, 0.4, cork)
+    for high in [16.0f32, 52.0] { scene.crate(board.go(0.0, high, 0.6), 29.0, 2.2, 2.4, 0.8, trim) }
+    scene.roof(board.go(0.0, 55.0, 0.0).yaw(1.5708), 10.0, 9.0, 33.0, 2, tile, trim)
+    let spots = [vec(-17.0, 40.0, 7.0), vec(-3.0, 38.0, 6.0), vec(13.0, 41.0, 7.4), vec(-15.0, 25.0, 6.0), vec(1.0, 24.0, 5.4), vec(17.0, 26.0, 6.0)]
+    for step in 0..6u64 {
+        let spot = spots[step]
+        let sheet = board.go(spot.x, spot.y, 2.0).roll(jitter(step, 231) * 0.2)
+        scene.body(0.0)
+        scene.sheet(sheet, spot.z * 0.86, spot.z, 0.4, sheets[step % 3], .{ round: 0.2, waves: 0.7, depth: 0.6, phase: step.to_f32() })
+        scene.ball(sheet.go(0.0, spot.z - 1.4, 1.8), 1.2, red)
+    }
+    scene.body(0.0)
+    scene.limb(board, vec(29.0, 50.0, 2.0), vec(37.0, 50.0, 5.0), 1.0, 0.8, iron)
+    scene.lantern(board.go(37.0, 50.0, 5.0), 4.4, iron, glass)
+    scene.rubble(root, 30.0, 10.0, 6, 235, earth, moss)
+}
+
+fn iron_fence(mut scene: Scene, root: Joint, pose: Pose) {
+    let iron = scene.paint(iron_paint(0x4c4c62))
+    let light = scene.paint(iron_paint(0x6c6c84))
+    let stone = scene.paint(stone_paint(0x6c667c, 0x46425a, 9.0))
+    let gold = scene.paint(gold_paint())
+    for side in [-1.0f32, 1.0] {
+        let post = root.go(side * 31.0, 0.0, 0.0)
+        scene.body(0.0)
+        scene.crate(post.go(0.0, 3.0, 0.0), 4.6, 3.4, 4.6, 1.0, stone)
+        scene.crate(post.go(0.0, 20.0, 0.0), 2.4, 20.0, 2.4, 0.7, iron)
+        scene.crate(post.go(0.0, 40.0, 0.0), 3.6, 1.4, 3.6, 0.7, light)
+        scene.finial(post.go(0.0, 42.0, 0.0), 2.2, gold)
+    }
+    scene.body(0.0)
+    for high in [8.0f32, 30.0] { scene.crate(root.go(0.0, high, 0.0), 30.0, 1.2, 1.2, 0.5, light) }
+    for step in 0..7u64 {
+        let side = -22.5 + step.to_f32() * 7.5
+        let bar = root.go(side, 0.0, 0.0).roll(if step == 4 { 0.12 } else { jitter(step, 241) * 0.02 })
+        scene.body(0.3)
+        scene.limb(bar, vec(0.0, 3.0, 0.0), vec(0.0, 35.0, 0.0), 1.1, 1.1, iron)
+        scene.limb(bar, vec(0.0, 35.0, 0.0), vec(0.0, 43.0, 0.0), 2.4, 0.2, light)
+        if step < 6 { scene.ring(root.go(side + 3.75, 26.0, 0.0).pitch(1.5708), 2.8, 0.8, iron, .{}) }
+    }
+}
+
+fn brazier(mut scene: Scene, root: Joint, pose: Pose) {
+    let iron = scene.paint(iron_paint(0x54546c))
+    let stone = scene.paint(stone_paint(0x6c667c, 0x46425a, 9.0))
+    let flame = scene.paint(flame_paint(0xffc850, 0xf04814))
+    let core = scene.paint(glow_paint(0xfff0b0))
+    let gold = scene.paint(gold_paint())
+    scene.body(0.0)
+    scene.cone(root.go(0.0, 2.0, 0.0), 2.4, 14.0, 12.0, stone, .{ round: 1.0 })
+    for step in 0..3u64 {
+        let leg = root.yaw(step.to_f32() * 2.094 + 0.5)
+        scene.body(1.0)
+        scene.bent(leg, vec(0.0, 28.0, 10.0), vec(0.0, 14.0, 2.0), vec(0.0, 3.0, 11.0), 1.8, 2.2, iron)
+        scene.ball(leg.go(0.0, 30.0, 14.4), 2.0, gold)
+    }
+    scene.ring(root.go(0.0, 14.0, 0.0), 4.4, 1.3, gold, .{})
+    scene.fire_bowl(root.go(0.0, 24.0, 0.0), 13.0, iron, flame, core, pose)
+    for step in 0..6u64 { scene.limb(root.yaw(step.to_f32() * 1.047), vec(0.0, 36.0, 12.6), vec(0.0, 43.0, 15.0), 1.6, 0.3, iron) }
+}
+
+/// Merchant: a raven in a patched coat who carries a whole shop of seized goods on his back.
+fn merchant(mut scene: Scene, ground: Joint, pose: Pose) {
+    let coat = scene.paint(Paint { color: 0x2c6c64, other: 0x143c3c, pattern: .Folds, size: 10.0, relief: 0.5 })
+    let trim = scene.paint(Paint { color: 0xd89c38, other: 0x8c5418, pattern: .Bands, size: 5.0, relief: 0.2 })
+    let feather = scene.paint(Paint { color: 0x4c4468, other: 0x282240, pattern: .Fur, size: 4.0, relief: 0.6, gloss: 0.3 })
+    let beak = scene.paint(Paint { color: 0xe8b04c, other: 0xa86c24, relief: 0.2, gloss: 0.5 })
+    let white = scene.paint(Paint { color: 0xfff4d0, glow: 0.3 })
+    let dark = scene.paint(Paint { color: 0x140e1c, gloss: 0.9 })
+    let hat = scene.paint(Paint { color: 0x8c2c44, other: 0x541428, relief: 0.3 })
+    let gold = scene.paint(gold_paint())
+    let sack = scene.paint(Paint { color: 0xb88c58, other: 0x745030, pattern: .Folds, size: 12.0, relief: 0.5 })
+    let wood = scene.paint(wood_paint(0x8c5c38, 0x4c2c1c))
+    let iron = scene.paint(iron_paint(0x5c5c74))
+    let glass = scene.paint(halo_paint(0xffec9c, 0xf08a24))
+    let paper = scene.paint(Paint { color: 0xf4e8cc, other: 0x5c4c68, pattern: .Writing, size: 3.0, relief: 0.0 })
+    let page = scene.paint(Paint { color: 0xf0e0bc, other: 0xb09870, pattern: .Bands, size: 1.6 })
+    let covers = [scene.paint(leather_paint(0x9c2c34)), scene.paint(leather_paint(0x2c5c8c)), scene.paint(leather_paint(0x7c3c84))]
+    let red = scene.paint(Paint { color: 0xd82c44, gloss: 0.6 })
+    let root = ground.yaw(-0.25)
+    // Pack on the back, wider than the raven.
+    let pack = root.go(0.0, 34.0, -20.0).pitch(-0.08)
+    scene.body(3.0)
+    scene.egg(pack.go(0.0, 10.0, 0.0), 28.0, 27.0, 15.0, sack)
+    scene.egg(pack.go(0.0, -10.0, 0.0), 25.0, 17.0, 14.0, sack)
+    scene.body(0.0)
+    scene.crate(pack.go(0.0, 36.0, 0.0), 30.0, 1.8, 13.0, 0.8, wood)
+    for side in [-1.0f32, 1.0] { scene.limb(pack, vec(side * 26.0, -20.0, 2.0), vec(side * 28.0, 46.0, 2.0), 1.8, 1.5, wood) }
+    let pile = scene.books(pack.go(-15.0, 38.0, 0.0), 9.0, 4, 32, covers, page)
+    scene.body(0.0)
+    scene.crate(pile.go(0.0, 4.0, 0.0).yaw(0.3), 6.0, 4.0, 5.0, 0.6, wood)
+    scene.ball(pile.go(0.0, 9.0, 0.0), 1.6, gold)
+    // Candle holder, rolls of paper and a clock on the shelf.
+    for step in 0..4u64 { scene.limb(pack.go(5.0 + step.to_f32() * 4.6, 38.0, -3.0 + (step % 2).to_f32() * 4.0), vec(0.0, 0.0, 0.0), vec(jitter(step, 251) * 4.0 + 2.0, 15.0 + chance(step, 252) * 9.0, 0.0), 2.2, 2.2, if step == 2 { covers[0] } else { paper }) }
+    let clock = pack.go(17.0, 47.0, 9.0)
+    scene.cone(clock.pitch(1.5708), 2.0, 8.4, 8.4, gold, .{ round: 0.8 })
+    scene.cone(clock.go(0.0, 0.0, 1.6).pitch(1.5708), 0.8, 6.8, 6.8, white, .{ round: 0.2 })
+    scene.limb(clock, vec(0.0, 0.0, 2.8), vec(0.0, 5.0, 2.8), 0.7, 0.6, dark)
+    scene.limb(clock, vec(0.0, 0.0, 2.8), vec(-3.4, 2.0, 2.8), 0.7, 0.6, dark)
+    // Things that hang on the frame.
+    scene.lantern(pack.go(30.0, 34.0, 8.0), 5.4, iron, glass)
+    scene.limb(pack, vec(-28.0, 24.0, 8.0), vec(-30.0, 10.0, 9.0), 0.8, 0.8, iron)
+    scene.cone(pack.go(-31.0, 4.0, 10.0).pitch(1.3), 1.4, 8.0, 8.0, iron, .{ round: 0.8 })
+    scene.limb(pack, vec(-31.0, 12.0, 11.0), vec(-30.0, 22.0, 9.0), 1.2, 1.2, iron)
+    // Body with a long coat.
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.6)
+        for toe in 0..3u64 { scene.limb(root, vec(side * 8.0, 3.0, 4.0), vec(side * 8.0 + (toe.to_f32() - 1.0) * 5.0, 1.0, 13.0), 2.2, 1.0, beak) }
+    }
+    scene.body(2.0)
+    scene.cone(root.go(0.0, 23.0, 0.0), 20.0, 20.0, 12.0, coat, .{ round: 1.6, squash: 0.85, waves: 9.0, depth: 1.8 })
+    scene.egg(root.go(0.0, 42.0, 0.0), 16.0, 11.0, 12.0, coat)
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 24.0, 14.0).pitch(-0.24), 1.6, 19.0, 1.2, 0.6, trim)
+    for step in 0..3u64 { scene.ball(root.go(4.0, 18.0 + step.to_f32() * 8.0, 16.4 - step.to_f32() * 1.6), 1.6, gold) }
+    scene.crate(root.go(-10.0, 17.0, 13.6).yaw(-0.5).roll(0.1), 4.4, 4.4, 1.0, 0.6, covers[2])
+    scene.ring(root.go(0.0, 49.0, 1.0), 11.0, 4.0, trim, .{ squash: 0.9 })
+    // One hand offers a coin, the other holds a price list.
+    scene.body(1.5)
+    scene.limb(root, vec(14.0, 42.0, 2.0), vec(23.0, 32.0, 11.0), 5.4, 5.0, coat)
+    scene.limb(root, vec(23.0, 32.0, 11.0), vec(20.0, 33.0, 22.0), 4.8, 6.0, coat)
+    scene.limb(root, vec(-14.0, 42.0, 2.0), vec(-22.0, 30.0, 10.0), 5.4, 5.0, coat)
+    scene.limb(root, vec(-22.0, 30.0, 10.0), vec(-15.0, 32.0, 21.0), 4.8, 6.0, coat)
+    scene.body(1.0)
+    scene.egg(root.go(20.0, 34.0, 27.0), 4.4, 3.4, 4.6, feather)
+    scene.egg(root.go(-14.0, 32.0, 25.0), 4.4, 4.0, 4.4, feather)
+    scene.body(0.0)
+    scene.cone(root.go(20.0, 41.0, 28.0).pitch(1.2).yaw(0.3), 1.2, 4.8, 4.8, gold, .{ round: 0.7 })
+    scene.sheet(root.go(-15.0, 26.0, 29.4).pitch(-0.2), 6.4, 11.0, 0.5, paper, .{ round: 0.3, waves: 1.2 })
+    scene.ball(root.go(-12.0, 17.6, 32.0), 2.0, red)
+    // Head: long beak, one monocle and a crooked hat.
+    let head = root.go(0.0, 62.0, 5.0).pitch(-0.12).roll(0.07)
+    scene.body(2.5)
+    scene.egg(head, 12.4, 12.6, 12.0, feather)
+    for step in 0..3u64 { scene.limb(head, vec(jitter(step, 253) * 6.0, 2.0, -9.0), vec(jitter(step, 254) * 12.0, 6.0, -18.0), 3.0, 0.6, feather) }
+    scene.body(1.0)
+    scene.bent(head, vec(0.0, 0.0, 9.0), vec(0.0, 2.0, 25.0), vec(0.0, -9.0, 29.0), 5.4, 1.0, beak)
+    scene.limb(head, vec(0.0, -4.6, 9.0), vec(0.0, -7.6, 21.0), 3.6, 1.0, beak)
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.egg(head.go(side * 6.4, 3.6, 9.4), 4.2, 4.6, 3.0, white)
+        scene.ball(head.go(side * 5.8, 3.2, 11.6), 2.1, dark)
+        scene.limb(head, vec(side * 2.0, 7.6, 11.4), vec(side * 11.0, 9.0 + side * 1.6, 8.6), 1.8, 1.2, feather)
+    }
+    scene.ring(head.go(6.4, 3.6, 11.6).pitch(1.45), 5.2, 0.8, gold, .{})
+    scene.bent(head, vec(11.4, 2.0, 11.0), vec(15.0, -8.0, 11.0), vec(12.0, -14.0, 9.0), 0.5, 0.5, gold)
+    let brim = head.go(0.0, 10.0, -2.0).pitch(-0.14).roll(-0.1)
+    scene.body(0.6)
+    scene.cone(brim, 1.4, 18.0, 17.0, hat, .{ round: 0.9 })
+    scene.cone(brim.go(0.0, 9.0, 0.0), 9.0, 10.4, 9.0, hat, .{ round: 1.4 })
+    scene.cone(brim.go(2.0, 21.0, 0.0).roll(0.35), 6.0, 9.2, 6.0, hat, .{ round: 1.6 })
+    scene.body(0.0)
+    scene.cone(brim.go(0.0, 4.0, 0.0), 2.2, 11.0, 10.8, trim, .{ round: 0.6 })
+    scene.crate(brim.go(8.0, 9.0, 8.6).yaw(0.7).roll(0.25), 3.4, 5.0, 0.4, 0.2, paper)
+}

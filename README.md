@@ -1,12 +1,12 @@
 # hack_n_slash_game
 
-An original hack and slash game. The game itself is still in the design phase.
+OVERDUE, an original bullet heaven about collecting debts from the damned. See [how to play and build](game/README.md) and the [design brief](docs/design.md).
 
 ## Layout
 
 | Path | Content |
 | --- | --- |
-| `game/` | Game source, assets and game tests (added with the first prototype) |
+| `game/` | Game source, assets and game tests  |
 | `docs/` | Documentation, see the [Game from Chat guide](docs/game-from-chat.md) |
 | `.agents/skills/game-from-chat/` | The skill that drives the development workflow (single source) |
 | `.claude/skills/game-from-chat/` | Entry point that refers to the skill above |

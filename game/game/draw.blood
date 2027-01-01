@@ -1,0 +1,246 @@
+/// Drawing list: the game only describes shapes per frame, the host draws them.
+namespace game
+
+/// Numbers per entry. Must match `STRIDE` in `web/bridge.js`.
+pub const DRAW_STRIDE: u64 = 8
+
+pub const SHAPE_RECT: f32 = 0.0
+pub const SHAPE_CIRCLE: f32 = 1.0
+pub const SHAPE_TEXT: f32 = 2.0
+pub const SHAPE_RING: f32 = 3.0
+pub const SHAPE_GLOW: f32 = 5.0
+pub const SHAPE_MODEL: f32 = 7.0
+pub const SHAPE_ICON: f32 = 8.0
+pub const SHAPE_LIGHT: f32 = 9.0
+pub const SHAPE_LAYER: f32 = 10.0
+pub const SHAPE_PANEL: f32 = 11.0
+pub const SHAPE_DECAL: f32 = 12.0
+pub const SHAPE_PARTICLE: f32 = 13.0
+pub const SHAPE_GROUND: f32 = 14.0
+pub const SHAPE_PARAGRAPH: f32 = 15.0
+pub const SHAPE_BEAM: f32 = 16.0
+pub const SHAPE_ARC: f32 = 17.0
+pub const SHAPE_SHOCKWAVE: f32 = 18.0
+pub const SHAPE_BAR: f32 = 19.0
+pub const SHAPE_DANGER: f32 = 20.0
+pub const SHAPE_PATCH: f32 = 21.0
+pub const SHAPE_FLAME: f32 = 22.0
+pub const SHAPE_BOLT: f32 = 23.0
+pub const SHAPE_RIBBON: f32 = 24.0
+
+pub const DANGER_CIRCLE: u32 = 0
+pub const DANGER_LINE: u32 = 1
+pub const DANGER_SECTOR: u32 = 2
+/// Added to the form: only the outline, for a second look above the crowd.
+pub const DANGER_BARE: u32 = 4
+
+pub const PATCH_FIRE: f32 = 0.0
+pub const PATCH_WEB: f32 = 1.0
+pub const PATCH_FROST: f32 = 2.0
+pub const PATCH_RING: f32 = 3.0
+pub const PATCH_SPIKES: f32 = 4.0
+
+pub const ALIGN_LEFT: f32 = 0.0
+pub const ALIGN_CENTER: f32 = 1.0
+pub const ALIGN_RIGHT: f32 = 2.0
+/// Added to the align value, selects the heading font.
+pub const FONT_HEADING: f32 = 10.0
+
+/// Layers from bottom to top. Entries keep their order inside a layer.
+pub const LAYER_GROUND: f32 = 0.0
+pub const LAYER_WORLD: f32 = 1.0
+pub const LAYER_EFFECTS: f32 = 2.0
+pub const LAYER_INTERFACE: f32 = 3.0
+
+/// Flags of a model, added up.
+pub const MODEL_FLASH: u32 = 1
+pub const MODEL_BURN: u32 = 2
+pub const MODEL_SLOW: u32 = 4
+pub const MODEL_ELITE: u32 = 8
+pub const MODEL_UNLIT: u32 = 16
+/// Alpha is then the share that is left.
+pub const MODEL_DISSOLVE: u32 = 32
+
+pub const PANEL_GLASS: f32 = 0.0
+pub const PANEL_PAPER: f32 = 1.0
+pub const PANEL_PAPER_CHOSEN: f32 = 2.0
+pub const PANEL_WINDOW: f32 = 3.0
+pub const PANEL_BUTTON: f32 = 4.0
+pub const PANEL_BUTTON_CHOSEN: f32 = 5.0
+pub const PANEL_BUTTON_OFF: f32 = 6.0
+pub const PANEL_SLOT: f32 = 7.0
+pub const PANEL_SLOT_CHOSEN: f32 = 8.0
+pub const PANEL_TOOLTIP: f32 = 9.0
+pub const PANEL_BANNER: f32 = 10.0
+pub const PANEL_TAB: f32 = 11.0
+pub const PANEL_TAB_CHOSEN: f32 = 12.0
+
+/// `shapes` holds per entry [shape, x, y, size A, size B, extra, color 0xRRGGBB, alpha].
+/// `texts` holds the lines of the text entries, separated by `\n`, in the same order.
+pub struct DrawList {
+    pub shapes: Vec<f32> = []
+    pub texts: str = ""
+}
+
+pub fn DrawList.clear(mut list: DrawList) {
+    list.shapes.clear()
+    list.texts = ""
+}
+
+fn DrawList.entry(mut list: DrawList, values: [f32; 8]) {
+    for value in values { list.shapes.push(value) }
+}
+
+/// Rectangle around its center, `angle` in radians.
+pub fn DrawList.rect(mut list: DrawList, x: f32, y: f32, width: f32, height: f32, angle: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_RECT, x, y, width, height, angle, color.to_f32(), alpha])
+}
+
+pub fn DrawList.circle(mut list: DrawList, x: f32, y: f32, radius: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_CIRCLE, x, y, radius, 0.0, 0.0, color.to_f32(), alpha])
+}
+
+pub fn DrawList.ring(mut list: DrawList, x: f32, y: f32, radius: f32, thickness: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_RING, x, y, radius, thickness, 0.0, color.to_f32(), alpha])
+}
+
+/// Soft light that fades towards the edge.
+pub fn DrawList.glow(mut list: DrawList, x: f32, y: f32, radius: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_GLOW, x, y, radius, 0.0, 0.0, color.to_f32(), alpha])
+}
+
+/// One line of text. `label` must not contain `\n`.
+pub fn DrawList.text(mut list: DrawList, label: str, x: f32, y: f32, size: f32, align: f32, color: u32, alpha: f32) {
+    list.text_within(label, x, y, size, align, 0.0, color, alpha)
+}
+
+/// Like `text`, but the host shrinks the font until the line fits into `max_width`. Blood
+/// knows no text widths, so cards, buttons and lists always use this.
+pub fn DrawList.text_within(mut list: DrawList, label: str, x: f32, y: f32, size: f32, align: f32, max_width: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_TEXT, x, y, size, align, max_width, color.to_f32(), alpha])
+    list.texts.push(label)
+    list.texts.push("\n")
+}
+
+/// One line in the heading font. `max_width` 0 means no limit.
+pub fn DrawList.heading(mut list: DrawList, label: str, x: f32, y: f32, size: f32, align: f32, max_width: f32, color: u32, alpha: f32) {
+    list.text_within(label, x, y, size, align + FONT_HEADING, max_width, color, alpha)
+}
+
+/// Text that the host wraps to `width`. `y` is the middle of the first line, the distance
+/// between lines is 1.3 times `size`. `label` must not contain `\n`.
+pub fn DrawList.paragraph(mut list: DrawList, label: str, x: f32, y: f32, size: f32, align: f32, width: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_PARAGRAPH, x, y, size, align, width, color.to_f32(), alpha])
+    list.texts.push(label)
+    list.texts.push("\n")
+}
+
+/// All following entries belong to `layer`.
+pub fn DrawList.layer(mut list: DrawList, layer: f32) {
+    list.entry([SHAPE_LAYER, 0.0, 0.0, layer, 0.0, 0.0, 0.0, 1.0])
+}
+
+/// Floor of a place, 6 is the lobby. The camera is the world point in the middle of the screen,
+/// `ambient` the light without lamps from 0 to 1, `tint` its color.
+pub fn DrawList.ground(mut list: DrawList, place: u32, camera_x: f32, camera_y: f32, ambient: f32, seconds: f32, tint: u32) {
+    list.entry([SHAPE_GROUND, camera_x, camera_y, place.to_f32(), ambient, seconds, tint.to_f32(), 1.0])
+}
+
+/// Figure `number` from the atlas. x and y are the point on the ground, `direction` 0 to 7
+/// starts at south and turns clockwise, `flags` is the sum of `MODEL_*`.
+pub fn DrawList.model(mut list: DrawList, number: u32, x: f32, y: f32, scale: f32, direction: u32, frame: u32, flags: u32, alpha: f32) {
+    list.entry([SHAPE_MODEL, x, y, scale, number.to_f32(), (direction + frame * 8 + flags * 1024).to_f32(), 0.0, alpha])
+}
+
+/// Like `model` with a color that is multiplied, 0 for none.
+pub fn DrawList.model_tinted(mut list: DrawList, number: u32, x: f32, y: f32, scale: f32, direction: u32, frame: u32, flags: u32, color: u32, alpha: f32) {
+    list.entry([SHAPE_MODEL, x, y, scale, number.to_f32(), (direction + frame * 8 + flags * 1024).to_f32(), color.to_f32(), alpha])
+}
+
+/// Like `model_tinted`, but squashed or stretched around the foot: `shape` is the height compared
+/// with the usual one, the width answers.
+pub fn DrawList.model_shaped(mut list: DrawList, number: u32, x: f32, y: f32, scale: f32, shape: f32, direction: u32, frame: u32, flags: u32, color: u32, alpha: f32) {
+    let step = (std.f32.clamp(shape, 0.2, 1.9) * 64.0).to_u32()
+    list.entry([SHAPE_MODEL, x, y, scale, number.to_f32(), (direction + frame * 8 + flags * 1024 + step * 65536).to_f32(), color.to_f32(), alpha])
+}
+
+/// Icon `number` around its center.
+pub fn DrawList.icon(mut list: DrawList, number: u32, x: f32, y: f32, size: f32, alpha: f32) {
+    list.entry([SHAPE_ICON, x, y, size, number.to_f32(), 0.0, 0.0, alpha])
+}
+
+/// Like `icon`, turned by `angle` and multiplied with `color`, 0 for none.
+pub fn DrawList.icon_tinted(mut list: DrawList, number: u32, x: f32, y: f32, size: f32, angle: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_ICON, x, y, size, number.to_f32(), angle, color.to_f32(), alpha])
+}
+
+/// Lamp that shines on ground and models. It draws nothing itself.
+pub fn DrawList.light(mut list: DrawList, x: f32, y: f32, radius: f32, strength: f32, flicker: bool, color: u32) {
+    list.entry([SHAPE_LIGHT, x, y, radius, strength, if flicker { 1.0 } else { 0.0 }, color.to_f32(), 1.0])
+}
+
+/// Surface of the interface around its center, `style` is one of `PANEL_*`, `color` 0 keeps the
+/// color of the style.
+pub fn DrawList.panel(mut list: DrawList, x: f32, y: f32, width: f32, height: f32, style: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_PANEL, x, y, width, height, style, color.to_f32(), alpha])
+}
+
+/// Figure `number` from the atlas, flat on the ground.
+pub fn DrawList.decal(mut list: DrawList, number: u32, x: f32, y: f32, scale: f32, angle: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_DECAL, x, y, scale, number.to_f32(), angle, color.to_f32(), alpha])
+}
+
+/// `kind` is one of `PARTICLE_*`, `size` the diameter. A constant angle per particle is also its
+/// seed, so smoke and paper keep their look. `color` 0 keeps the color of the kind.
+pub fn DrawList.particle(mut list: DrawList, kind: u64, x: f32, y: f32, size: f32, angle: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_PARTICLE, x, y, size, kind.to_f32(), angle, color.to_f32(), alpha])
+}
+
+/// Bright ray that starts at x and y.
+pub fn DrawList.beam(mut list: DrawList, x: f32, y: f32, length: f32, width: f32, angle: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_BEAM, x, y, length, width, angle, color.to_f32(), alpha])
+}
+
+/// Slash with a bright front edge at `radius`, `spread` around the direction `angle`.
+pub fn DrawList.arc(mut list: DrawList, x: f32, y: f32, radius: f32, spread: f32, angle: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_ARC, x, y, radius, spread, angle, color.to_f32(), alpha])
+}
+
+/// Ring that bends the picture. A `strength` of 1 is strong, at most 8 rings bend at once.
+pub fn DrawList.shockwave(mut list: DrawList, x: f32, y: f32, radius: f32, thickness: f32, strength: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_SHOCKWAVE, x, y, radius, thickness, strength, color.to_f32(), alpha])
+}
+
+/// Bar around its center, filled from the left to `share` from 0 to 1.
+pub fn DrawList.bar(mut list: DrawList, x: f32, y: f32, width: f32, height: f32, share: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_BAR, x, y, width, height, share, color.to_f32(), alpha])
+}
+
+/// Warning of an attack that fills up with `share`. A line starts at the place and has half the
+/// thickness `width`, a sector opens by `width` to both sides of `angle`.
+pub fn DrawList.danger(mut list: DrawList, form: u32, x: f32, y: f32, size: f32, width: f32, angle: f32, share: f32, alpha: f32) {
+    let filled = (std.f32.clamp(share, 0.0, 1.0) * 1000.0).to_u32()
+    list.entry([SHAPE_DANGER, x, y, size, width, angle, (form * 1024 + filled).to_f32(), alpha])
+}
+
+/// Flat effect on the ground in one of the `PATCH_*` styles. `share` is the progress of the ring
+/// or of the spikes, `seed` keeps the look of one fire.
+pub fn DrawList.patch(mut list: DrawList, style: f32, x: f32, y: f32, radius: f32, share: f32, seed: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_PATCH, x, y, radius, style + std.f32.clamp(share, 0.0, 1.0) * 0.99, seed, color.to_f32(), alpha])
+}
+
+/// Standing flame, x and y are its foot.
+pub fn DrawList.flame(mut list: DrawList, x: f32, y: f32, height: f32, width: f32, seed: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_FLAME, x, y, height, width, seed, color.to_f32(), alpha])
+}
+
+/// Lightning with branches that starts at x and y.
+pub fn DrawList.bolt(mut list: DrawList, x: f32, y: f32, length: f32, width: f32, angle: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_BOLT, x, y, length, width, angle, color.to_f32(), alpha])
+}
+
+/// Printed tape that starts at x and y, rolled out to `share` of its length. `width` is half its
+/// thickness in whole pixels.
+pub fn DrawList.ribbon(mut list: DrawList, x: f32, y: f32, length: f32, width: f32, angle: f32, share: f32, color: u32, alpha: f32) {
+    list.entry([SHAPE_RIBBON, x, y, length, std.f32.floor(width) + std.f32.clamp(share, 0.0, 1.0) * 0.99, angle, color.to_f32(), alpha])
+}

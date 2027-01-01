@@ -1,0 +1,169 @@
+/// Parts of houses: windows, doors, roofs, lanterns, banners and rubble.
+namespace art
+
+pub fn stone_paint(color: u32, other: u32, size: f32) -> Paint { Paint { color: color, other: other, pattern: .Bone, size: size, relief: 0.5, gloss: 0.1 } }
+pub fn brick_paint(color: u32, other: u32, size: f32) -> Paint { Paint { color: color, other: other, pattern: .Bricks, size: size, relief: 0.55, gloss: 0.1 } }
+pub fn wood_paint(color: u32, other: u32) -> Paint { Paint { color: color, other: other, pattern: .Wood, size: 5.0, relief: 0.35, gloss: 0.15 } }
+pub fn tile_paint(color: u32, other: u32, size: f32) -> Paint { Paint { color: color, other: other, pattern: .Scales, size: size, relief: 0.5, gloss: 0.25 } }
+
+/// Cobbles for flat ground.
+pub fn paving_paint(color: u32, other: u32) -> Paint { Paint { color: color, other: other, pattern: .Coins, size: 9.0, relief: 0.7, gloss: 0.15 } }
+
+/// Random number from -1 to 1.
+pub fn jitter(step: u64, salt: u64) -> f32 { chance(step, salt) * 2.0 - 1.0 }
+
+/// Field with a pointed top, the joint is in the middle of its lower edge.
+pub fn Scene.pointed(mut scene: Scene, place: Joint, wide: f32, high: f32, thick: f32, ink: u32) {
+    scene.crate(place.go(0.0, high * 0.5, 0.0), wide, high * 0.5, thick, 0.1, ink)
+    scene.prism(place.go(0.0, high - 0.4, 0.0), wide, wide * 1.35, thick, 0.0, ink)
+}
+/// Bars around a pointed field.
+pub fn Scene.pointed_frame(mut scene: Scene, place: Joint, wide: f32, high: f32, thick: f32, ink: u32) {
+    scene.body(0.6)
+    for side in [-1.0f32, 1.0] {
+        scene.limb(place, vec(side * wide, 0.0, 0.0), vec(side * wide, high, 0.0), thick, thick, ink)
+        scene.bent(place, vec(side * wide, high, 0.0), vec(side * wide * 0.8, high + wide * 0.9, 0.0), vec(0.0, high + wide * 1.45, 0.0), thick, thick * 0.9, ink)
+    }
+}
+
+/// Shining window with a pointed top, a sill and thin bars.
+pub fn Scene.window(mut scene: Scene, place: Joint, wide: f32, high: f32, frame: u32, glass: u32, bar: u32) {
+    scene.body(0.0)
+    scene.pointed(place, wide, high, 0.8, glass)
+    scene.pointed_frame(place, wide, high, 1.0 + wide * 0.12, frame)
+    scene.body(0.0)
+    scene.crate(place.go(0.0, -1.2, 1.4), wide + 2.6, 1.3, 2.6, 0.6, frame)
+    scene.body(0.0)
+    scene.limb(place, vec(0.0, 0.0, 1.0), vec(0.0, high + wide * 1.2, 1.0), 0.55, 0.55, bar)
+    scene.limb(place, vec(0.0 - wide, high * 0.5, 1.0), vec(wide, high * 0.5, 1.0), 0.5, 0.5, bar)
+    scene.limb(place, vec(0.0 - wide, high, 1.0), vec(wide, high, 1.0), 0.5, 0.5, bar)
+}
+
+/// Wooden door with a pointed top, iron bands and a ring.
+pub fn Scene.door(mut scene: Scene, place: Joint, wide: f32, high: f32, frame: u32, wood: u32, iron: u32, gold: u32) {
+    scene.body(0.0)
+    scene.pointed(place, wide, high, 1.0, wood)
+    scene.pointed_frame(place, wide, high, 1.6 + wide * 0.1, frame)
+    scene.body(0.0)
+    for level in [0.25f32, 0.85] {
+        scene.limb(place, vec(0.0 - wide * 0.9, high * level, 1.2), vec(wide * 0.5, high * level, 1.4), 0.9, 0.5, iron)
+    }
+    scene.ball(place.go(wide * 0.55, high * 0.52, 1.8), 1.5, gold)
+    scene.body(0.0)
+    scene.crate(place.go(0.0, 0.6, 3.0), wide + 4.0, 1.2, 4.0, 0.6, frame)
+}
+
+/// Hanging lantern, the joint is the hook.
+pub fn Scene.lantern(mut scene: Scene, hook: Joint, size: f32, iron: u32, glass: u32) {
+    scene.body(0.0)
+    scene.limb(hook, vec(0.0, 0.0, 0.0), vec(0.0, 0.0 - size * 1.2, 0.0), size * 0.13, size * 0.13, iron)
+    scene.cone(hook.go(0.0, 0.0 - size * 1.5, 0.0), size * 0.4, size * 0.95, size * 0.2, iron, .{ round: 0.3 })
+    scene.cone(hook.go(0.0, 0.0 - size * 2.5, 0.0), size * 0.7, size * 0.5, size * 0.68, glass, .{ round: 0.3 })
+    scene.cone(hook.go(0.0, 0.0 - size * 3.3, 0.0), size * 0.18, size * 0.45, size * 0.7, iron, .{ round: 0.2 })
+    for step in 0..4u64 {
+        let corner = hook.yaw(0.785 + step.to_f32() * std.f32.HALF_PI)
+        scene.limb(corner, vec(0.0, 0.0 - size * 1.7, size * 0.78), vec(0.0, 0.0 - size * 3.2, size * 0.55), size * 0.11, size * 0.11, iron)
+    }
+}
+
+/// Roof with two slopes made of layered courses, the ridge runs along the front axis.
+pub fn Scene.roof(mut scene: Scene, foot: Joint, wide: f32, high: f32, deep: f32, courses: u64, tile: u32, trim: u32) {
+    let length = pair_length(wide, high)
+    let lean = wide.atan2(high)
+    let part = length / courses.to_f32()
+    scene.body(0.0)
+    scene.prism(foot, wide * 0.94, high * 0.94, deep * 0.94, 0.2, trim)
+    for side in [-1.0f32, 1.0] {
+        for step in 0..courses {
+            let share = (step.to_f32() + 0.5) / courses.to_f32()
+            let salt: u64 = if side > 0.0 { 91 } else { 92 }
+            let slab = foot.go(side * wide * (1.0 - share), high * share, jitter(step, salt) * 0.8).roll(0.0 - side * (lean - 0.1)).pitch(jitter(step, salt + 2) * 0.02)
+            scene.body(0.0)
+            scene.crate(slab, 1.5, part * 0.62, deep + jitter(step, salt + 4) * 0.8, 0.7, tile)
+        }
+    }
+    // Ridge and bargeboards.
+    scene.body(0.4)
+    scene.limb(foot, vec(0.0, high + 0.8, 0.0 - deep - 1.0), vec(0.0, high + 2.6, deep + 1.5), 1.8, 2.0, trim)
+    for side in [-1.0f32, 1.0] { scene.limb(foot, vec(side * (wide + 1.5), -1.0, deep), vec(0.0, high + 1.0, deep + 0.4), 1.5, 1.7, trim) }
+}
+
+/// Crooked pointed roof of a tower made of skirts, returns the tip.
+pub fn Scene.spire(mut scene: Scene, foot: Joint, radius: f32, high: f32, steps: u64, lean: f32, tile: u32) -> Joint {
+    let part = high / steps.to_f32()
+    let place = foot
+    for step in 0..steps {
+        let low_share = 1.0 - step.to_f32() / steps.to_f32()
+        let top_share = 1.0 - (step.to_f32() + 1.0) / steps.to_f32()
+        scene.body(0.0)
+        scene.cone(place.go(0.0, part * 0.5, 0.0), part * 0.62, radius * (low_share * 1.04 + 0.06), radius * top_share * 0.9 + 0.6, tile, .{ round: 0.6 })
+        place = place.go(0.0, part, 0.0).roll(lean).pitch(jitter(step, 77) * 0.05)
+    }
+    place
+}
+
+/// Golden ball and needle on a tip.
+pub fn Scene.finial(mut scene: Scene, tip: Joint, size: f32, gold: u32) {
+    scene.body(0.5)
+    scene.limb(tip, vec(0.0, 0.0 - size, 0.0), vec(0.0, size * 4.0, 0.0), size * 0.4, 0.2, gold)
+    scene.ball(tip.go(0.0, size * 0.6, 0.0), size, gold)
+}
+
+/// Hanging banner with a forked end, the joint is the middle of its upper edge.
+pub fn Scene.banner(mut scene: Scene, place: Joint, wide: f32, high: f32, cloth: u32, trim: u32) {
+    scene.body(0.0)
+    scene.sheet(place.go(0.0, 0.0 - high * 0.5, 0.0), wide, high * 0.5, 0.7, cloth, .{ round: 0.4, waves: 1.4, depth: 0.8 })
+    scene.prism(place.go(0.0 - wide * 0.5, 0.0 - high, 0.6).roll(std.f32.PI), wide * 0.5, wide * 0.8, 0.6, 0.0, cloth)
+    scene.prism(place.go(wide * 0.5, 0.0 - high, 0.6).roll(std.f32.PI), wide * 0.5, wide * 0.8, 0.6, 0.0, cloth)
+    scene.body(0.0)
+    scene.limb(place, vec(0.0 - wide - 1.6, 0.4, 0.4), vec(wide + 1.6, 0.4, 0.4), 0.9, 0.9, trim)
+}
+
+/// Bowl of iron with a fire, the joint is the ground or the top of a pillar.
+pub fn Scene.fire_bowl(mut scene: Scene, place: Joint, size: f32, iron: u32, flame: u32, core: u32, pose: Pose) {
+    scene.body(0.6)
+    scene.cone(place.go(0.0, size * 0.45, 0.0), size * 0.5, size * 0.35, size, iron, .{ round: 0.5 })
+    scene.ring(place.go(0.0, size * 0.95, 0.0), size, size * 0.14, iron, .{})
+    scene.body(0.0)
+    scene.egg(place.go(0.0, size * 0.95, 0.0), size * 0.85, size * 0.25, size * 0.85, flame)
+    for step in 0..6u64 {
+        scene.body(0.0)
+        let turn = step.to_f32() * 1.047 + 0.3
+        let high = size * (0.8 + chance(step, 17) * 1.0)
+        scene.bent(place.go(0.0, size * 0.9, 0.0), vec(turn.sin() * size * 0.55, 0.0, turn.cos() * size * 0.5), vec(turn.sin() * size * 0.85, high * 0.5, turn.cos() * size * 0.6), vec(turn.sin() * size * 0.35 + size * 0.12, high, turn.cos() * size * 0.25), size * 0.3, 0.1, flame)
+    }
+    scene.body(0.0)
+    scene.bent(place.go(0.0, size * 0.9, 0.0), vec(0.0, 0.0, 0.0), vec(size * 0.45, size * 1.1, 0.0), vec(0.0 - size * 0.1, size * 2.3, 0.0), size * 0.5, 0.1, flame)
+    scene.body(0.4)
+    scene.bent(place.go(0.0, size, size * 0.62), vec(0.0, 0.0, 0.0), vec(size * 0.2, size * 0.6, 0.0), vec(0.0, size * 1.1, 0.0), size * 0.28, 0.2, core)
+}
+
+/// Stones and moss around the foot of a building.
+pub fn Scene.rubble(mut scene: Scene, root: Joint, wide: f32, deep: f32, amount: u64, salt: u64, stone: u32, moss: u32) {
+    for step in 0..amount {
+        let turn = (step.to_f32() + chance(step, salt)) / amount.to_f32() * std.f32.TAU
+        let size = 2.4 + chance(step, salt + 1) * 3.4
+        let spot = root.go(turn.sin() * wide, size * 0.3, turn.cos() * deep).yaw(turn * 3.0).roll(jitter(step, salt + 2) * 0.4)
+        scene.body(1.5)
+        scene.crate(spot, size * 1.2, size * 0.7, size, size * 0.4, stone)
+        if step % 3 == 0 { scene.egg(spot.go(size, 0.0, size * 0.6), size * 1.5, size * 0.6, size, moss) }
+    }
+}
+
+/// Small stack of closed books.
+pub fn Scene.books(mut scene: Scene, place: Joint, size: f32, amount: u64, salt: u64, covers: [u32], page: u32) -> Joint {
+    let level = place
+    for step in 0..amount {
+        let half = size * (0.17 + chance(step, salt) * 0.09)
+        let book = level.go(jitter(step, salt + 1) * size * 0.12, half, jitter(step, salt + 2) * size * 0.1).yaw(jitter(step, salt + 3) * 0.35)
+        let cover = covers[(step + salt) % covers.len()]
+        let wide = size * (0.85 + chance(step, salt + 4) * 0.25)
+        scene.body(0.0)
+        scene.crate(book.go(size * 0.03, 0.0, size * 0.04), wide * 0.96, half * 0.76, size * 0.7, 0.2, page)
+        scene.crate(book.go(0.0, half * 0.86, 0.0), wide, half * 0.15, size * 0.72, 0.15, cover)
+        scene.crate(book.go(0.0, 0.0 - half * 0.86, 0.0), wide, half * 0.15, size * 0.72, 0.15, cover)
+        scene.crate(book.go(0.0 - wide, 0.0, 0.0), half * 0.3, half, size * 0.72, 0.2, cover)
+        level = level.go(0.0, half * 2.0, 0.0)
+    }
+    level
+}

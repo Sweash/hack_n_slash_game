@@ -1,0 +1,591 @@
+/// Buildings and props of the lobby: a crooked office town in the underworld.
+namespace art
+
+/// Way down: a wall between two towers, a skull above the gate and stairs into the red light.
+fn dungeon_gate(mut scene: Scene, root: Joint, pose: Pose) {
+    let brick = scene.paint(brick_paint(0x5a5478, 0x332f4c, 11.0))
+    let stone = scene.paint(stone_paint(0x77709a, 0x4a4568, 12.0))
+    let light = scene.paint(stone_paint(0x968eb4, 0x645d84, 10.0))
+    let tile = scene.paint(tile_paint(0x7a2438, 0x3e1024, 7.0))
+    let iron = scene.paint(iron_paint(0x4a4a60))
+    let gold = scene.paint(gold_paint())
+    let bone = scene.paint(Paint { color: 0xe8dcc0, other: 0xa08a70, pattern: .Bone, size: 10.0, relief: 0.4 })
+    let dark = scene.paint(Paint { color: 0x140a16 })
+    let hell = scene.paint(halo_paint(0xffb048, 0x9c1210))
+    let flame = scene.paint(flame_paint(0xffc850, 0xf04a14))
+    let bright = scene.paint(glow_paint(0xffe49a))
+    let glass = scene.paint(halo_paint(0xffd878, 0xf0701c))
+    let cloth = scene.paint(Paint { color: 0xa81c34, other: 0x5c0c20, pattern: .Folds, size: 8.0, relief: 0.4 })
+    let rope = scene.paint(Paint { color: 0xc02840, gloss: 0.3 })
+    let moss = scene.paint(Paint { color: 0x5a7048, other: 0x34482e, pattern: .Coins, size: 1.8, relief: 0.8 })
+    // Wall with the opening.
+    let wall = root.go(0.0, 0.0, -14.0)
+    scene.body(0.0)
+    scene.crate(wall.go(0.0, 54.0, 0.0), 47.0, 54.0, 15.0, 1.5, brick)
+    scene.carve(0.6)
+    scene.pointed(wall.go(0.0, -20.0, 0.0), 24.0, 66.0, 30.0, stone)
+    scene.body(0.0)
+    scene.crate(wall.go(0.0, 111.0, 0.0), 51.0, 4.0, 18.0, 1.6, stone)
+    for step in 0..7u64 { scene.crate(wall.go(-45.0 + step.to_f32() * 15.0, 120.0 + jitter(step, 5) * 1.5, 11.0).roll(jitter(step, 6) * 0.07), 5.0, 7.0, 5.0, 1.2, stone) }
+    // Gable with a clock that always shows five to twelve.
+    let gable = wall.go(0.0, 114.0, -2.0).roll(0.03)
+    scene.body(0.0)
+    scene.crate(gable.go(0.0, 8.0, 0.0), 24.0, 9.0, 9.0, 1.0, brick)
+    scene.prism(gable.go(0.0, 17.0, 0.0), 25.0, 30.0, 9.0, 0.4, brick)
+    for side in [-1.0f32, 1.0] {
+        scene.limb(gable, vec(side * 27.0, 15.0, 9.0), vec(0.0, 49.0, 9.0), 2.4, 2.4, light)
+        for step in 0..3u64 {
+            let share = 0.2 + step.to_f32() * 0.27
+            scene.limb(gable, vec(side * 27.0 * (1.0 - share), 15.0 + share * 34.0, 9.0), vec(side * (31.0 * (1.0 - share) + 3.0), 23.0 + share * 34.0, 9.0), 2.0, 0.4, light)
+        }
+    }
+    scene.finial(gable.go(0.0, 51.0, 9.0), 2.4, gold)
+    let clock = gable.go(0.0, 21.0, 10.4)
+    scene.body(0.0)
+    scene.cone(clock.pitch(1.5708), 1.4, 9.4, 9.4, glass, .{ round: 0.4 })
+    scene.ring(clock.go(0.0, 0.0, 1.4).pitch(1.5708), 9.8, 1.6, gold, .{})
+    scene.limb(clock, vec(0.0, 0.0, 2.2), vec(0.0, 5.0, 2.2), 0.9, 0.6, dark)
+    scene.limb(clock, vec(0.0, 0.0, 2.2), vec(-3.6, 6.4, 2.2), 0.8, 0.5, dark)
+    // Frame of single stones around the gate.
+    for side in [-1.0f32, 1.0] {
+        for step in 0..6u64 {
+            scene.body(0.0)
+            scene.crate(wall.go(side * (27.0 + (step % 2).to_f32() * 1.6), 4.5 + step.to_f32() * 8.4, 16.0), 5.4 + (step % 2).to_f32() * 1.6, 3.9, 4.0, 1.4, light)
+        }
+        for step in 0..5u64 {
+            let share = (step.to_f32() + 0.5) / 5.0
+            let tilt = side * -0.62
+            scene.crate(wall.go(side * 28.0 * (1.0 - share), 51.0 + share * 34.0, 16.0).roll(tilt), 5.6 + (step % 2).to_f32() * 1.4, 4.1, 4.4, 1.4, light)
+        }
+    }
+    // The glow below and the stairs into it.
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 14.0, -62.0), 34.0, 70.0, 1.0, 0.2, hell)
+    let tones = [0x6c5470u32, 0x7c4c60, 0x98484c, 0xbc4a38, 0xe05c2c, 0xff8434, 0xffb450]
+    for step in 0..7u64 {
+        let share = step.to_f32() / 6.0
+        let tread = scene.paint(Paint { color: tones[step], other: tones[step], relief: 0.1, glow: share * 0.85 })
+        let lip = scene.paint(Paint { color: 0x2c1024 })
+        let half = 24.0 - share * 8.0
+        let place = root.go(0.0, -3.0 - step.to_f32() * 3.0, -1.0 - step.to_f32() * 8.8)
+        scene.body(0.0)
+        scene.crate(place, half, 3.0, 4.3, 0.4, tread)
+        scene.crate(place.go(0.0, -1.2, -4.4), half, 3.0, 0.9, 0.2, lip)
+        for side in [-1.0f32, 1.0] { scene.crate(place.go(side * (half + 6.0), 14.0, 0.0), 6.0, 24.0, 4.5, 0.2, if step % 2 == 0 { tread } else { lip }) }
+    }
+    // Raised portcullis.
+    for step in 0..5u64 {
+        let side = -16.0 + step.to_f32() * 8.0
+        let low: f32 = if step == 2 { 48.0 } else if step % 2 == 1 { 47.0 } else { 45.0 }
+        scene.body(0.0)
+        scene.limb(wall, vec(side, low + 3.0, 6.0), vec(side, 84.0, 6.0), 1.5, 1.5, iron)
+        scene.limb(wall, vec(side, low - 5.0, 6.0), vec(side, low + 3.0, 6.0), 0.2, 2.2, iron)
+    }
+    for high in [54.0f32, 64.0] { scene.limb(wall, vec(-22.0, high, 7.0), vec(22.0, high, 7.0), 1.4, 1.4, iron) }
+    // Horned skull as keystone.
+    let skull = wall.go(0.0, 96.0, 20.0).pitch(0.2)
+    scene.body(3.0)
+    scene.egg(skull, 13.0, 12.0, 11.0, bone)
+    scene.crate(skull.go(0.0, -11.0, 3.0), 7.4, 5.0, 5.4, 2.4, bone)
+    for side in [-1.0f32, 1.0] {
+        scene.limb(skull, vec(side * 9.0, -3.0, 5.0), vec(side * 5.0, -8.0, 7.0), 3.0, 2.4, bone)
+        scene.bent(skull, vec(side * 10.0, 6.0, 0.0), vec(side * 32.0, 6.0, 2.0), vec(side * 29.0, 29.0, 6.0), 5.0, 0.6, bone)
+    }
+    scene.carve(1.0)
+    for side in [-1.0f32, 1.0] { scene.egg(skull.go(side * 5.2, -1.0, 9.6).roll(side * 0.35), 3.8, 3.4, 5.0, dark) }
+    scene.egg(skull.go(0.0, -6.6, 10.4), 1.6, 2.4, 3.0, dark)
+    for step in 0..4u64 { scene.crate(skull.go(-4.2 + step.to_f32() * 2.8, -14.0, 8.0), 0.4, 3.0, 2.0, 0.1, dark) }
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] { scene.ball(skull.go(side * 5.0, -1.2, 7.6), 2.2, flame) }
+    // Towers.
+    for side in [-1.0f32, 1.0] {
+        let high: f32 = if side > 0.0 { 104.0 } else { 90.0 }
+        let tower = root.go(side * 62.0, 0.0, -8.0).roll(side * 0.045)
+        scene.body(0.0)
+        scene.cone(tower.go(0.0, 5.0, 0.0), 6.0, 25.0, 22.0, stone, .{ round: 1.4 })
+        scene.cone(tower.go(0.0, high * 0.5 + 4.0, 0.0), high * 0.5, 20.0, 17.0, brick, .{ round: 0.8 })
+        scene.ring(tower.go(0.0, high * 0.55, 0.0), 18.6, 2.0, stone, .{})
+        scene.cone(tower.go(0.0, high + 4.0, 0.0), 4.4, 17.0, 23.0, stone, .{ round: 1.2 })
+        let tip = scene.spire(tower.go(0.0, high + 7.0, 0.0), 25.0, 58.0 + side * 6.0, 6, side * 0.05, tile)
+        scene.finial(tip, 2.4, gold)
+        for step in 0..8u64 { scene.crate(tower.yaw(step.to_f32() * 0.785 + 0.2).go(0.0, high + 0.6, 19.4), 1.8, 3.0, 2.4, 0.7, light) }
+        scene.window(tower.yaw(0.0 - side * 0.12).go(0.0, high * 0.68, 17.6), 4.6, 12.0, light, glass, iron)
+        scene.banner(tower.yaw(0.0 - side * 0.1).go(0.0, high * 0.5, 20.4), 7.6, 26.0, cloth, gold)
+        let sign = tower.yaw(0.0 - side * 0.1).go(0.0, high * 0.5 - 13.0, 22.0)
+        scene.body(0.6)
+        scene.egg(sign, 4.0, 3.6, 0.8, gold)
+        scene.egg(sign.go(0.0, -3.6, 0.0), 2.2, 2.0, 0.7, gold)
+        scene.carve(0.2)
+        for eye in [-1.0f32, 1.0] { scene.ball(sign.go(eye * 1.6, 0.2, 0.8), 1.0, dark) }
+        // Torch between gate and tower.
+        let torch = root.go(side * 40.0, 0.0, 14.0)
+        scene.body(0.0)
+        scene.crate(torch.go(0.0, 12.0, 0.0), 6.4, 12.0, 6.4, 1.0, brick)
+        scene.crate(torch.go(0.0, 25.0, 0.0), 8.0, 2.0, 8.0, 1.0, light)
+        scene.crate(torch.go(0.0, 2.0, 0.0), 8.4, 2.6, 8.4, 1.0, stone)
+        scene.fire_bowl(torch.go(0.0, 27.0, 0.0), 7.0, iron, flame, bright, pose)
+        // Hanging chain from the horns to the wall.
+        for link in 0..8u64 {
+            let share = (link.to_f32() + 0.5) / 8.0
+            let sag = (share * std.f32.PI).sin() * 11.0
+            let place = wall.go(side * (16.0 + share * 26.0), 88.0 + share * 14.0 - sag, 19.0).roll(side * (0.7 - share * 1.3))
+            scene.body(0.0)
+            scene.ring(if link % 2 == 0 { place.pitch(1.5708) } else { place.pitch(1.5708).roll(1.5708) }, 2.6, 0.95, iron, .{ squash: 0.7 })
+        }
+    }
+    // Threshold, plaza and the queue barrier in front of the end.
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 0.8, 9.0), 33.0, 2.2, 5.0, 1.0, light)
+    scene.crate(root.go(0.0, -0.4, 19.0), 40.0, 1.6, 7.0, 0.8, stone)
+    let posts = [vec(-31.0, 0.0, 41.0), vec(-14.0, 0.0, 34.0), vec(14.0, 0.0, 34.0), vec(31.0, 0.0, 41.0)]
+    for step in 0..4u64 {
+        let spot = posts[step]
+        scene.body(0.5)
+        scene.cone(root.go(spot.x, 1.0, spot.z), 1.0, 3.8, 3.0, gold, .{ round: 0.5 })
+        scene.limb(root, vec(spot.x, 1.0, spot.z), vec(spot.x, 14.0, spot.z), 1.1, 1.0, gold)
+        scene.ball(root.go(spot.x, 15.4, spot.z), 2.1, gold)
+        if step % 2 == 1 {
+            let before = posts[step - 1]
+            scene.body(0.4)
+            scene.bent(root, vec(before.x, 13.0, before.z), vec((before.x + spot.x) * 0.5, 3.0, (before.z + spot.z) * 0.5), vec(spot.x, 13.0, spot.z), 1.3, 1.3, rope)
+        }
+    }
+    scene.rubble(root.go(0.0, 0.0, -4.0), 84.0, 30.0, 16, 101, stone, moss)
+}
+
+/// Small arena with banners, a torn upper rim and a sanded floor.
+fn arena(mut scene: Scene, root: Joint, pose: Pose) {
+    let stone = scene.paint(brick_paint(0xc89858, 0x7a5230, 10.0))
+    let light = scene.paint(stone_paint(0xe2bc80, 0xa87c4c, 11.0))
+    let deep = scene.paint(stone_paint(0x9c7044, 0x64432c, 10.0))
+    let sand = scene.paint(Paint { color: 0xe8c078, other: 0xb88848, relief: 0.5, glow: 0.12 })
+    let dark = scene.paint(Paint { color: 0x2a1420, other: 0x140a14 })
+    let warm = scene.paint(halo_paint(0xffc458, 0xd8541c))
+    let red = scene.paint(Paint { color: 0xc02838, other: 0x6c1020, pattern: .Folds, size: 8.0, relief: 0.35 })
+    let blue = scene.paint(Paint { color: 0x2f5c9c, other: 0x18305c, pattern: .Folds, size: 8.0, relief: 0.35 })
+    let gold = scene.paint(gold_paint())
+    let iron = scene.paint(iron_paint(0x565668))
+    let wood = scene.paint(wood_paint(0x7a4a2c, 0x422418))
+    let bone = scene.paint(Paint { color: 0xe8dcc0, other: 0xa89478, pattern: .Bone, size: 8.0 })
+    let flame = scene.paint(flame_paint(0xffc850, 0xf05a14))
+    let core = scene.paint(glow_paint(0xfff0b0))
+    let blot = scene.paint(Paint { color: 0x9c3828, gloss: 0.4 })
+    let moss = scene.paint(Paint { color: 0x7a7a40, other: 0x4a4c28, pattern: .Coins, size: 1.8, relief: 0.8 })
+    let oval: f32 = 0.74
+    // Wall in two floors, hollow inside.
+    scene.body(0.0)
+    scene.cone(root.go(0.0, 25.0, 0.0), 25.0, 80.0, 77.0, stone, .{ round: 1.0, squash: oval })
+    scene.carve(0.5)
+    scene.cone(root.go(0.0, 34.0, 0.0), 30.0, 58.0, 70.0, light, .{ round: 0.5, squash: oval })
+    // Low arches, all around the front.
+    for step in 0..11u64 {
+        let turn = -1.25 + step.to_f32() * 0.25
+        if step == 5 { continue }
+        let place = Joint.root().go(turn.sin() * 78.6, 0.0, turn.cos() * 78.6 * oval).yaw((turn.sin() * oval).atan2(turn.cos()))
+        scene.pointed(place.go(0.0, 5.0, 0.0), 5.6, 9.0, 6.0, dark)
+        if step % 3 != 1 { scene.pointed(place.go(0.0, 30.0, 0.0), 4.4, 7.0, 6.0, dark) }
+    }
+    scene.body(0.0)
+    scene.cone(root.go(0.0, 2.6, 0.0), 2.6, 84.0, 82.0, deep, .{ round: 1.0, squash: oval })
+    scene.ring(root.go(0.0, 25.6, 0.0), 78.6, 1.9, light, .{ squash: oval })
+    scene.ring(root.go(0.0, 49.0, 0.0), 75.6, 2.6, light, .{ squash: oval })
+    // Steps for the audience and the floor.
+    for step in 0..4u64 {
+        let level = step.to_f32()
+        scene.body(0.0)
+        scene.ring(root.go(0.0, 14.0 + level * 8.0, 0.0), 53.0 + level * 5.6, 4.6, if step % 2 == 0 { deep } else { light }, .{ squash: oval })
+    }
+    scene.cone(root.go(0.0, 11.0, 0.0), 1.4, 52.0, 52.0, sand, .{ round: 0.3, squash: oval })
+    scene.egg(root.go(14.0, 12.0, 8.0), 9.0, 1.0, 5.0, blot)
+    // Glow behind the arches.
+    for step in 0..11u64 {
+        let turn = -1.25 + step.to_f32() * 0.25
+        if step == 5 { continue }
+        let place = root.go(turn.sin() * 75.0, 0.0, turn.cos() * 75.0 * oval).yaw((turn.sin() * oval).atan2(turn.cos()))
+        scene.body(0.0)
+        scene.pointed(place.go(0.0, 5.0, 0.0), 6.0, 9.0, 1.0, if step % 2 == 0 { warm } else { dark })
+        for side in [-1.0f32, 1.0] { scene.limb(place.go(side * 9.0, 0.0, 4.4), vec(0.0, 3.0, 0.0), vec(0.0, 24.0, -0.6), 1.9, 1.5, light) }
+    }
+    // Torn merlons on the rim.
+    for step in 0..30u64 {
+        let turn = step.to_f32() * std.f32.TAU / 30.0
+        if chance(step, 88) < 0.24 { continue }
+        let place = root.go(turn.sin() * 74.0, 53.0, turn.cos() * 74.0 * oval).yaw(turn)
+        scene.body(0.0)
+        scene.crate(place.roll(jitter(step, 89) * 0.1), 4.4, 4.4 + jitter(step, 87) * 1.6, 3.4, 1.0, light)
+    }
+    // Broken upper wall in the back.
+    for step in 0..7u64 {
+        let turn = std.f32.PI - 0.84 + step.to_f32() * 0.28
+        let high = [13.0f32, 19.0, 23.0, 21.0, 24.0, 15.0, 8.0][step]
+        let place = root.go(turn.sin() * 73.0, 50.0 + high, turn.cos() * 73.0 * oval).yaw(turn)
+        scene.body(0.0)
+        scene.crate(place, 11.6, high, 4.6, 1.0, stone)
+        scene.carve(0.4)
+        if high > 14.0 { scene.pointed(place.go(0.0, 0.0 - high + 7.0, 0.0), 5.0, 9.0, 12.0, light) }
+        scene.body(0.0)
+        scene.crate(place.go(0.0, high + 0.6, 0.0), 12.4, 1.8, 5.8, 0.8, light)
+    }
+    // Gate house in front.
+    let gate = root.go(0.0, 0.0, 58.0)
+    scene.body(0.0)
+    scene.crate(gate.go(0.0, 28.0, 0.0), 21.0, 28.0, 9.0, 1.4, stone)
+    scene.carve(0.5)
+    scene.pointed(gate.go(0.0, 0.0, 8.0), 11.0, 22.0, 9.0, dark)
+    scene.body(0.0)
+    scene.pointed(gate.go(0.0, 0.0, 0.0), 11.0, 22.0, 1.0, dark)
+    scene.pointed_frame(gate.go(0.0, 0.0, 9.4), 11.6, 22.0, 2.4, light)
+    for step in 0..4u64 { scene.limb(gate, vec(-7.5 + step.to_f32() * 5.0, 0.0, 4.0), vec(-7.5 + step.to_f32() * 5.0, 32.0, 4.0), 1.0, 1.0, iron) }
+    for high in [8.0f32, 18.0] { scene.limb(gate, vec(-11.0, high, 4.4), vec(11.0, high, 4.4), 0.9, 0.9, iron) }
+    scene.crate(gate.go(0.0, 57.0, 0.0), 24.0, 2.6, 11.4, 1.2, light)
+    scene.prism(gate.go(0.0, 59.0, 0.0), 23.0, 15.0, 9.0, 0.6, stone)
+    scene.limb(gate, vec(-24.0, 60.0, 9.6), vec(0.0, 76.0, 9.6), 2.0, 2.0, light)
+    scene.limb(gate, vec(24.0, 60.0, 9.6), vec(0.0, 76.0, 9.6), 2.0, 2.0, light)
+    // Crossed gavels and a skull.
+    for side in [-1.0f32, 1.0] {
+        let gavel = gate.go(0.0, 46.0, 11.0).roll(side * 0.85)
+        scene.body(0.3)
+        scene.limb(gavel, vec(0.0, -15.0, 0.0), vec(0.0, 13.0, 0.0), 1.4, 1.2, wood)
+        scene.limb(gavel, vec(-5.4, 14.0, 0.4), vec(5.4, 14.0, 0.4), 3.4, 3.4, wood)
+        scene.body(0.0)
+        for end in [-1.0f32, 1.0] { scene.cone(gavel.go(end * 5.4, 14.0, 0.4).roll(1.5708), 1.0, 3.9, 3.9, gold, .{ round: 0.4 }) }
+    }
+    let skull = gate.go(0.0, 66.0, 11.0)
+    scene.body(1.5)
+    scene.egg(skull, 5.6, 5.2, 4.4, bone)
+    scene.egg(skull.go(0.0, -4.4, 0.6), 3.4, 3.0, 3.4, bone)
+    scene.carve(0.4)
+    for side in [-1.0f32, 1.0] { scene.ball(skull.go(side * 2.3, -0.4, 4.0), 1.6, dark) }
+    for side in [-1.0f32, 1.0] {
+        scene.fire_bowl(gate.go(side * 21.0, 59.0, 2.0), 5.4, iron, flame, core, pose)
+        // Banners on poles left and right, one color for each party.
+        let cloth = if side > 0.0 { blue } else { red }
+        for step in 0..3u64 {
+            let turn = side * (0.52 + step.to_f32() * 0.5)
+            let place = root.go(turn.sin() * 81.0, 0.0, turn.cos() * 81.0 * oval).yaw((turn.sin() * oval).atan2(turn.cos()))
+            if step < 2 {
+                scene.banner(place.go(0.0, 45.0, 1.0), 6.4, 25.0, cloth, gold)
+                scene.body(0.0)
+                scene.crate(place.go(0.0, 34.0, 2.6).roll(0.785), 3.0, 3.0, 0.6, 0.4, gold)
+            }
+        }
+        for step in 0..3u64 {
+            let turn = side * (0.9 + step.to_f32() * 0.72)
+            let spot = vec(turn.sin() * 75.0, 50.0, turn.cos() * 75.0 * oval)
+            let lean = side * 3.0 + jitter(step, 14) * 3.0
+            let high = 40.0 + chance(step, 15) * 10.0
+            scene.body(0.0)
+            scene.limb(root, spot, vec(spot.x + lean, spot.y + high, spot.z), 1.4, 1.0, wood)
+            scene.ball(root.go(spot.x + lean, spot.y + high + 1.0, spot.z), 2.2, gold)
+            scene.sheet(root.go(spot.x + lean * 0.8 + 11.0, spot.y + high - 9.0, spot.z).roll(-0.12), 10.0, 7.4, 0.6, if (step + (if side > 0.0 { 1 } else { 0 })) % 2 == 0 { red } else { blue }, .{ round: 0.3, waves: 3.0, phase: turn })
+        }
+    }
+    // Lost weapons in the sand.
+    scene.body(0.3)
+    scene.limb(root, vec(-14.0, 10.0, 4.0), vec(-20.0, 32.0, 2.0), 1.4, 0.8, iron)
+    scene.limb(root, vec(-21.5, 27.0, 2.0), vec(-16.0, 28.6, 2.0), 1.0, 1.0, gold)
+    scene.rubble(root, 87.0, 66.0, 18, 111, deep, moss)
+}
+
+/// Crooked tower that looks back: one large eye, horns and teeth around the door.
+fn boss_tower(mut scene: Scene, root: Joint, pose: Pose) {
+    let brick = scene.paint(brick_paint(0x4c4458, 0x282432, 10.0))
+    let stone = scene.paint(stone_paint(0x6c6278, 0x403a50, 11.0))
+    let light = scene.paint(stone_paint(0x8c8094, 0x5a5068, 10.0))
+    let tile = scene.paint(tile_paint(0x3c5a4c, 0x1c3028, 7.0))
+    let horn = scene.paint(Paint { color: 0xd8c49c, other: 0x7c5c44, pattern: .Bands, size: 7.0, relief: 0.5, gloss: 0.4 })
+    let lid = scene.paint(Paint { color: 0x5c7a50, other: 0x34502f, pattern: .Scales, size: 5.0, relief: 0.4, gloss: 0.3 })
+    let white = scene.paint(Paint { color: 0xfff8d0, other: 0xc87848, pattern: .Halo, relief: 0.0, gloss: 0.9, glow: 0.6 })
+    let iris = scene.paint(halo_paint(0xe0ff50, 0x3cac18))
+    let rim = scene.paint(glow_paint(0x2c7a1c))
+    let black = scene.paint(Paint { color: 0x08060c, gloss: 1.0 })
+    let shine = scene.paint(glow_paint(0xffffff))
+    let glass = scene.paint(halo_paint(0xe8ff90, 0x78c420))
+    let bone = scene.paint(Paint { color: 0xe8dcc0, other: 0xa08a70, pattern: .Bone, size: 8.0 })
+    let iron = scene.paint(iron_paint(0x4a4858))
+    let gold = scene.paint(gold_paint())
+    let mouth = scene.paint(halo_paint(0xff7a30, 0x8c1c14))
+    let paper = scene.paint(Paint { color: 0xf0e4c4, other: 0x504060, pattern: .Writing, size: 3.4, relief: 0.0 })
+    let moss = scene.paint(Paint { color: 0x5a7048, other: 0x34482e, pattern: .Coins, size: 1.8, relief: 0.8 })
+    // Rock foot.
+    scene.body(5.0)
+    scene.egg(root.go(0.0, 0.0, 0.0), 50.0, 11.0, 33.0, stone)
+    for step in 0..8u64 {
+        let turn = 0.8 + step.to_f32() * 0.67
+        scene.crate(root.go(turn.sin() * 44.0, 3.0, turn.cos() * 32.0).yaw(turn).roll(jitter(step, 4) * 0.4), 11.0, 8.0 + chance(step, 3) * 6.0, 9.0, 2.0, stone)
+    }
+    // Three crooked floors.
+    let low = root.go(2.0, 6.0, 0.0).roll(-0.11)
+    let middle = low.go(0.0, 54.0, 0.0).roll(0.23)
+    let high = middle.go(0.0, 58.0, 0.0).roll(-0.21)
+    scene.body(0.0)
+    scene.cone(low.go(0.0, 27.0, 0.0), 29.0, 35.0, 27.0, brick, .{ round: 1.0 })
+    scene.cone(low.go(0.0, 54.0, 0.0), 3.4, 29.0, 32.0, light, .{ round: 1.2 })
+    scene.cone(middle.go(0.0, 28.0, 0.0), 28.0, 27.0, 29.0, brick, .{ round: 1.0 })
+    scene.cone(middle.go(0.0, 57.0, 0.0), 4.4, 29.0, 37.0, light, .{ round: 1.2 })
+    scene.cone(high.go(0.0, 10.0, 0.0), 9.0, 33.0, 32.0, brick, .{ round: 1.0 })
+    for step in 0..12u64 {
+        let turn = step.to_f32() * std.f32.TAU / 12.0
+        scene.body(0.0)
+        scene.crate(middle.yaw(turn).go(0.0, 51.0, 30.0), 2.2, 4.0, 3.4, 0.8, stone)
+        scene.crate(high.yaw(turn + 0.26).go(0.0, 22.0, 31.0).roll(jitter(step, 31) * 0.12), 4.6, 6.4, 3.4, 1.2, light)
+    }
+    // Roof inside the battlements and the two horns.
+    let tip = scene.spire(high.go(0.0, 17.0, 0.0), 27.0, 52.0, 5, 0.1, tile)
+    scene.finial(tip, 2.4, gold)
+    for side in [-1.0f32, 1.0] {
+        scene.body(1.0)
+        scene.bent(high, vec(side * 28.0, 12.0, 4.0), vec(side * 62.0, 12.0, 8.0), vec(side * 54.0, 58.0, 10.0), 9.0, 0.8, horn)
+        scene.body(0.0)
+        scene.ring(high.go(side * 31.0, 12.2, 4.2).roll(side * 1.45), 9.4, 2.0, iron, .{})
+    }
+    // The eye.
+    let eye = middle.go(0.0, 30.0, 23.0).pitch(-0.24)
+    scene.body(0.0)
+    scene.egg(eye, 23.0, 17.0, 11.0, white)
+    scene.egg(eye.go(0.0, 0.0, 6.8), 11.6, 11.8, 5.6, rim)
+    scene.egg(eye.go(0.0, 0.0, 7.6), 10.0, 10.4, 5.6, iris)
+    scene.egg(eye.go(0.0, 0.0, 9.0), 2.7, 9.2, 5.0, black)
+    scene.ball(eye.go(-4.6, 5.0, 11.6), 2.2, shine)
+    scene.body(2.5)
+    for side in [-1.0f32, 1.0] {
+        scene.bent(eye, vec(-26.0, -1.0, 2.0), vec(0.0, side * 31.0 + 3.0, 14.0), vec(26.0, -1.0, 2.0), 4.6, 4.6, if side > 0.0 { lid } else { stone })
+    }
+    for step in 0..6u64 {
+        let share = (step.to_f32() + 0.5) / 6.0 * 2.0 - 1.0
+        scene.body(0.0)
+        scene.limb(eye, vec(share * 19.0, 17.0 - share * share * 9.0, 9.0), vec(share * 29.0, 28.0 - share * share * 10.0, 12.0), 2.6, 0.3, horn)
+    }
+    // Small windows and a letter nailed to the wall.
+    scene.window(low.yaw(-0.62).go(0.0, 30.0, 30.0), 4.0, 9.0, light, glass, iron)
+    scene.window(low.yaw(0.7).go(0.0, 34.0, 29.6), 3.6, 8.0, light, glass, iron)
+    // Mouth of a door with teeth.
+    let door = low.go(0.0, 1.0, 35.0).pitch(-0.1)
+    scene.body(0.0)
+    scene.pointed(door, 13.0, 15.0, 3.0, mouth)
+    scene.pointed_frame(door.go(0.0, 0.0, 3.0), 14.4, 15.0, 3.2, light)
+    for step in 0..5u64 {
+        let side = -9.6 + step.to_f32() * 4.8
+        let top = 32.0 - side.abs() * 1.4
+        scene.body(0.0)
+        scene.limb(door, vec(side, top, 4.4), vec(side * 0.96, top - 9.0 - (step % 2).to_f32() * 2.0, 5.0), 2.5, 0.3, bone)
+        if step % 2 == 0 { scene.limb(door, vec(side, 0.0, 5.0), vec(side, 8.0, 4.6), 2.5, 0.3, bone) }
+    }
+    for step in 0..4u64 { scene.crate(root.go(-0.6 * step.to_f32(), 6.0 - step.to_f32() * 2.0, 43.0 + step.to_f32() * 5.0).yaw(jitter(step, 8) * 0.1), 17.0 + step.to_f32() * 2.6, 1.8, 5.0, 0.9, light) }
+    scene.crate(low.yaw(0.36).go(0.0, 17.0, 34.0).roll(0.2), 5.0, 6.6, 0.6, 0.3, paper)
+    // Lamps at the door.
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.bent(low, vec(side * 19.0, 34.0, 24.0), vec(side * 23.0, 42.0, 34.0), vec(side * 24.0, 34.0, 38.0), 1.3, 1.0, iron)
+        scene.lantern(low.go(side * 24.0, 34.0, 38.0), 4.6, iron, glass)
+    }
+    // Balcony with a rail on the side.
+    for step in 0..5u64 {
+        let turn = 1.05 + step.to_f32() * 0.17
+        scene.body(0.0)
+        scene.limb(middle.yaw(turn), vec(0.0, 4.0, 34.0), vec(0.0, 13.0, 34.0), 1.0, 1.0, iron)
+    }
+    scene.rubble(root, 60.0, 47.0, 15, 121, stone, moss)
+}
+
+/// Round temple with columns, golden ribs and a large offering flame.
+fn altar_shrine(mut scene: Scene, root: Joint, pose: Pose) {
+    let marble = scene.paint(Paint { color: 0xe4dcd4, other: 0xa89ab0, pattern: .Marble, size: 22.0, relief: 0.1, gloss: 0.5 })
+    let light = scene.paint(Paint { color: 0xf4ece0, other: 0xc4b8c0, relief: 0.15, gloss: 0.4 })
+    let deep = scene.paint(brick_paint(0xb0a4b4, 0x786c88, 12.0))
+    let plaza = scene.paint(Paint { color: 0xdcd2d0, other: 0xa498ac, pattern: .Coins, size: 11.0, relief: 0.4, gloss: 0.4 })
+    let gold = scene.paint(gold_paint())
+    let cloth = scene.paint(Paint { color: 0xb81c34, other: 0x640c20, pattern: .Folds, size: 7.0, relief: 0.4 })
+    let blood = scene.paint(Paint { color: 0xff2c40, other: 0xff7a50, gloss: 0.9, glow: 0.85 })
+    let flame = scene.paint(flame_paint(0xffc850, 0xf0401c))
+    let core = scene.paint(glow_paint(0xffeaa0))
+    let wax = scene.paint(Paint { color: 0xf4e0b8, gloss: 0.4 })
+    let bone = scene.paint(Paint { color: 0xe8dcc0, other: 0xa08a70, pattern: .Bone, size: 7.0 })
+    let dark = scene.paint(Paint { color: 0x1c0c18 })
+    let moss = scene.paint(Paint { color: 0x6a8058, other: 0x465a3c, pattern: .Coins, size: 1.8, relief: 0.8 })
+    scene.body(0.0)
+    scene.cone(root.go(0.0, 3.0, 0.0), 3.0, 82.0, 80.0, deep, .{ round: 1.2, squash: 0.86 })
+    scene.cone(root.go(0.0, 9.0, 0.0), 3.4, 73.0, 71.0, light, .{ round: 1.2, squash: 0.86 })
+    scene.cone(root.go(0.0, 15.0, 0.0), 3.2, 64.0, 62.0, plaza, .{ round: 1.2, squash: 0.86 })
+    scene.ring(root.go(0.0, 18.0, 0.0), 40.0, 1.2, gold, .{ squash: 0.86 })
+    scene.ring(root.go(0.0, 18.0, 0.0), 45.0, 0.8, gold, .{ squash: 0.86 })
+    // Front stairs with a red carpet.
+    for step in 0..4u64 {
+        let far = 56.0 + step.to_f32() * 7.0
+        scene.body(0.0)
+        scene.crate(root.go(0.0, 14.0 - step.to_f32() * 4.0, far), 20.0, 3.4, 5.0, 0.8, light)
+        scene.crate(root.go(0.0, 14.6 - step.to_f32() * 4.0, far + 0.6), 10.0, 3.5, 5.2, 0.6, cloth)
+    }
+    scene.crate(root.go(0.0, 18.4, 36.0), 10.0, 0.7, 20.0, 0.4, cloth)
+    // Eight columns, the ones in front are shorter ruins.
+    for step in 0..8u64 {
+        let turn = 0.3927 + step.to_f32() * 0.7854
+        let spot = root.go(turn.sin() * 54.0, 18.0, turn.cos() * 54.0 * 0.86)
+        let front = turn.cos() > 0.85
+        let high: f32 = if front { if step == 0 { 25.0 } else { 38.0 } } else { 74.0 }
+        scene.body(0.0)
+        scene.crate(spot.go(0.0, 2.0, 0.0), 8.4, 2.4, 8.4, 1.0, light)
+        scene.body(0.5)
+        scene.cone(spot.go(0.0, high * 0.5 + 3.0, 0.0), high * 0.5, 5.8, 5.0, marble, .{ round: 0.6 })
+        scene.carve(0.4)
+        for groove in 0..8u64 {
+            let way = groove.to_f32() * 0.785 + 0.2
+            scene.limb(spot, vec(way.sin() * 6.4, 6.0, way.cos() * 6.4), vec(way.sin() * 5.6, high + 2.0, way.cos() * 5.6), 1.1, 1.1, light)
+        }
+        if front { scene.crate(spot.go(3.0, high + 4.0, 0.0).roll(0.5), 8.0, 4.0, 9.0, 0.4, light) }
+        if front {
+            scene.body(1.0)
+            scene.limb(spot, vec(0.0, high - 1.0, 0.0), vec(0.0, high + 6.0, 0.0), 3.4, 2.8, wax)
+            flame_at(mut scene, spot.go(0.0, high + 10.6, 0.0), 2.8, pose, turn, flame, core)
+        } else {
+            scene.body(0.0)
+            scene.ring(spot.go(0.0, 6.4, 0.0), 6.0, 1.5, gold, .{})
+            scene.ring(spot.go(0.0, high, 0.0), 5.4, 1.4, gold, .{})
+            scene.cone(spot.go(0.0, high + 5.0, 0.0), 3.0, 5.4, 9.0, light, .{ round: 1.0 })
+            // Ribs to a crown.
+            scene.body(0.6)
+            let inward = vec(0.0 - turn.sin() * 40.0, 118.0, 0.0 - turn.cos() * 34.0)
+            scene.bent(spot, vec(0.0, high + 14.0, 0.0), vec(0.0 - turn.sin() * 6.0, 118.0, 0.0 - turn.cos() * 5.0), inward, 2.6, 1.8, gold)
+        }
+    }
+    // Entablature: three quarters of a ring.
+    scene.body(0.0)
+    scene.cone(root.go(0.0, 104.0, 0.0), 4.6, 61.0, 62.0, marble, .{ round: 0.8, squash: 0.86 })
+    scene.carve(0.4)
+    scene.cone(root.go(0.0, 104.0, 0.0), 9.0, 48.0, 48.0, light, .{ round: 0.4, squash: 0.86 })
+    scene.crate(root.go(0.0, 104.0, 46.0), 38.0, 12.0, 26.0, 0.4, light)
+    scene.crate(root.go(40.0, 104.0, 46.0).yaw(0.4).roll(0.4), 8.0, 12.0, 26.0, 0.4, light)
+    scene.body(0.6)
+    scene.ring(root.go(0.0, 136.0, 0.0), 14.0, 2.6, gold, .{ squash: 0.86 })
+    for step in 0..6u64 {
+        let turn = step.to_f32() * 1.047
+        scene.limb(root, vec(turn.sin() * 14.0, 136.0, turn.cos() * 12.0), vec(turn.sin() * 18.0, 150.0, turn.cos() * 15.5), 2.0, 0.4, gold)
+    }
+    for side in [-1.0f32, 1.0] {
+        // Red cloth between the columns in the back.
+        scene.body(0.0)
+        scene.sheet(root.go(side * 36.0, 70.0, -36.0).yaw(side * -0.7), 15.0, 30.0, 0.9, cloth, .{ round: 0.5, waves: 2.6, depth: 3.0 })
+    }
+    // Altar block with the bowl.
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 21.0, 0.0), 24.0, 3.0, 18.0, 1.0, deep)
+    scene.crate(root.go(0.0, 32.0, 0.0), 17.0, 9.0, 12.0, 0.8, marble)
+    scene.crate(root.go(0.0, 42.0, 0.0), 22.0, 2.4, 16.0, 1.0, light)
+    let skull = root.go(0.0, 32.0, 14.0)
+    scene.body(1.5)
+    scene.egg(skull, 6.6, 6.0, 3.6, bone)
+    scene.egg(skull.go(0.0, -5.4, 0.6), 4.0, 3.6, 3.0, bone)
+    scene.carve(0.5)
+    for side in [-1.0f32, 1.0] { scene.ball(skull.go(side * 2.8, -0.6, 3.6), 2.1, dark) }
+    let bowl = root.go(0.0, 44.0, 0.0)
+    scene.body(1.5)
+    scene.cone(bowl.go(0.0, 2.0, 0.0), 2.0, 9.0, 4.0, gold, .{ round: 1.0 })
+    scene.cone(bowl.go(0.0, 10.0, 0.0), 7.0, 5.0, 20.0, gold, .{ round: 1.0 })
+    scene.body(0.0)
+    scene.ring(bowl.go(0.0, 17.0, 0.0), 19.4, 2.2, gold, .{})
+    scene.cone(bowl.go(0.0, 16.4, 0.0), 1.0, 17.6, 17.6, blood, .{ round: 0.6 })
+    for step in 0..7u64 {
+        let turn = step.to_f32() * 0.9
+        let high = 20.0 + chance(step, 71) * 16.0
+        scene.body(0.0)
+        scene.bent(bowl.go(0.0, 16.0, 0.0), vec(turn.sin() * 9.0, 0.0, turn.cos() * 8.0), vec(turn.sin() * 14.0, high * 0.6, turn.cos() * 9.0), vec(turn.sin() * 2.0 + 2.0, high, turn.cos() * 2.0), 6.4, 0.3, flame)
+    }
+    scene.body(0.0)
+    scene.bent(bowl.go(0.0, 17.0, 6.0), vec(0.0, 0.0, 6.0), vec(8.0, 18.0, 6.0), vec(-2.0, 38.0, 2.0), 7.0, 0.4, flame)
+    scene.body(0.0)
+    scene.bent(bowl.go(0.0, 17.0, 14.0), vec(0.0, 0.0, 2.0), vec(5.0, 9.0, 2.0), vec(-1.0, 20.0, 0.0), 4.6, 0.3, core)
+    scene.bent(bowl.go(-6.0, 17.0, 11.0), vec(0.0, 0.0, 2.0), vec(-3.0, 6.0, 2.0), vec(0.0, 12.0, 0.0), 2.6, 0.3, core)
+    // Candles on the stairs, a fallen piece of the ring.
+    for step in 0..8u64 {
+        let side: f32 = if step % 2 == 0 { 1.0 } else { -1.0 }
+        let place = root.go(side * (25.0 + chance(step, 72) * 14.0), 6.0 + (step % 4).to_f32() * 1.6, 60.0 - step.to_f32() * 1.7)
+        let high = 5.0 + chance(step, 73) * 6.0
+        scene.body(1.0)
+        scene.limb(place, vec(0.0, 0.0, 0.0), vec(0.0, high, 0.0), 2.6, 2.1, wax)
+        flame_at(mut scene, place.go(0.0, high + 3.8, 0.0), 2.0, pose, step.to_f32(), flame, core)
+    }
+    scene.body(0.0)
+    scene.crate(root.go(50.0, 4.0, 62.0).yaw(0.6).roll(0.3), 13.0, 4.6, 6.0, 0.8, marble)
+    scene.rubble(root, 85.0, 73.0, 14, 131, deep, moss)
+}
+
+/// Court with three needles whose crystals float in golden claws.
+fn pylon_court(mut scene: Scene, root: Joint, pose: Pose) {
+    let slate = scene.paint(stone_paint(0x44567c, 0x263250, 12.0))
+    let light = scene.paint(stone_paint(0x6c80a4, 0x445474, 10.0))
+    let floor = scene.paint(paving_paint(0x566a8a, 0x2c3854))
+    let gold = scene.paint(gold_paint())
+    let line = scene.paint(glow_paint(0x46dcff))
+    let halo = scene.paint(glow_paint(0xc8f8ff))
+    let colors = [scene.paint(Paint { color: 0x18b8ff, other: 0xb8f4ff, pattern: .Cut, relief: 0.0, gloss: 1.0, glow: 0.75 }), scene.paint(Paint { color: 0x7a5cff, other: 0xd8c8ff, pattern: .Cut, relief: 0.0, gloss: 1.0, glow: 0.75 }), scene.paint(Paint { color: 0x20e0a0, other: 0xc8ffe8, pattern: .Cut, relief: 0.0, gloss: 1.0, glow: 0.75 })]
+    let moss = scene.paint(Paint { color: 0x4c7a70, other: 0x2c4c4a, pattern: .Coins, size: 1.8, relief: 0.8 })
+    scene.body(0.0)
+    scene.cone(root.go(0.0, 3.0, 0.0), 3.0, 82.0, 80.0, light, .{ round: 1.2, squash: 0.76 })
+    scene.cone(root.go(0.0, 8.0, 0.0), 3.0, 74.0, 72.0, floor, .{ round: 1.0, squash: 0.76 })
+    for radius in [66.0f32, 30.0] { scene.ring(root.go(0.0, 11.0, 0.0), radius, 1.3, line, .{ squash: 0.76 }) }
+    // Low wall in the back.
+    for step in 0..9u64 {
+        let turn = std.f32.PI - 1.3 + step.to_f32() * 0.325
+        let high = 11.0 + chance(step, 141) * 9.0
+        let place = root.go(turn.sin() * 74.0, 6.0 + high, turn.cos() * 74.0 * 0.76).yaw(turn)
+        scene.body(0.0)
+        scene.crate(place.roll(jitter(step, 142) * 0.06), 11.0, high, 5.0, 1.4, slate)
+        scene.crate(place.go(0.0, high + 1.0, 0.0), 12.0, 2.0, 6.4, 1.0, light)
+    }
+    let spots = [vec(0.0, 11.0, -26.0), vec(-47.0, 11.0, 10.0), vec(47.0, 11.0, 12.0)]
+    let talls = [1.32f32, 0.96, 1.06]
+    for step in 0..3u64 {
+        let spot = spots[step]
+        let size = talls[step]
+        let base = root.go(spot.x, spot.y, spot.z).roll([0.03f32, -0.07, 0.06][step])
+        let shaft = base.yaw(0.785 + jitter(step, 143) * 0.2)
+        // Runes on the ground to the middle.
+        scene.body(0.0)
+        scene.limb(root, vec(spot.x * 0.4, 11.0, spot.z * 0.4 + 6.0), vec(spot.x * 0.75, 11.0, spot.z * 0.75 + 3.0), 1.1, 1.1, line)
+        scene.crate(base.go(0.0, 3.0, 0.0).yaw(0.3), 17.0, 3.0, 17.0, 1.2, light)
+        scene.crate(base.go(0.0, 8.0, 0.0).yaw(0.5), 13.4, 3.0, 13.4, 1.0, slate)
+        for part in 0..4u64 {
+            let share = part.to_f32() / 4.0
+            let wide = 10.4 - share * 5.0
+            let half = 10.0 * size
+            let block = shaft.go(jitter(part, step + 144) * 0.8, 10.0 + half + part.to_f32() * half * 2.0, 0.0).yaw(jitter(part, step + 145) * 0.12)
+            scene.body(0.0)
+            scene.crate(block, wide, half * 0.98, wide, 1.4, slate)
+            for face in 0..4u64 {
+                let front = block.yaw(face.to_f32() * std.f32.HALF_PI)
+                scene.limb(front, vec(0.0, 0.0 - half * 0.7, wide), vec(0.0, half * 0.7, wide), 1.1, 1.1, line)
+                if part % 2 == 0 {
+                    scene.limb(front, vec(-3.4, half * 0.3, wide), vec(3.4, 0.0 - half * 0.2, wide), 0.9, 0.9, line)
+                } else {
+                    scene.limb(front, vec(-3.0, 0.0, wide), vec(0.0, half * 0.5, wide), 0.9, 0.9, line)
+                    scene.limb(front, vec(3.0, 0.0, wide), vec(0.0, half * 0.5, wide), 0.9, 0.9, line)
+                }
+            }
+            if part == 1 { scene.crate(block.go(0.0, half, 0.0), wide + 1.8, 1.8, wide + 1.8, 0.8, gold) }
+        }
+        let top = shaft.go(0.0, 11.0 + 80.0 * size, 0.0)
+        scene.body(0.0)
+        scene.crate(top, 8.4, 2.4, 8.4, 1.0, gold)
+        for claw in 0..4u64 {
+            scene.body(1.0)
+            scene.bent(top.yaw(claw.to_f32() * std.f32.HALF_PI + 0.785), vec(0.0, 0.0, 7.0), vec(0.0, 14.0, 24.0), vec(0.0, 31.0, 11.0), 3.2, 0.7, gold)
+        }
+        scene.body(0.0)
+        scene.crystal(top.go(0.0, 24.0, 0.0).yaw(0.4), 10.4, 26.0, 18.0, 6.0, colors[step])
+        scene.crystal(top.go(-3.0, 26.0, 7.4), 2.4, 9.0, 8.0, 4.0, halo)
+        for shard in 0..4u64 {
+            let turn = shard.to_f32() * 1.57 + step.to_f32()
+            scene.crystal(top.go(turn.sin() * 23.0, 10.0 + shard.to_f32() * 9.0, turn.cos() * 23.0).roll(jitter(shard, 9)), 2.8, 6.0, 5.0, 4.0, colors[step])
+        }
+    }
+    // Well of light in the middle.
+    scene.body(0.6)
+    scene.cone(root.go(0.0, 14.0, 16.0), 4.0, 15.0, 13.0, light, .{ round: 1.2, squash: 0.86 })
+    scene.ring(root.go(0.0, 18.0, 16.0), 12.4, 2.2, gold, .{ squash: 0.86 })
+    scene.body(0.0)
+    scene.cone(root.go(0.0, 17.6, 16.0), 0.8, 11.0, 11.0, line, .{ round: 0.4, squash: 0.86 })
+    scene.egg(root.go(0.0, 18.0, 16.0), 6.0, 1.4, 5.0, halo)
+    for step in 0..5u64 { scene.crystal(root.go(jitter(step, 146) * 9.0, 26.0 + step.to_f32() * 8.0, 16.0 + jitter(step, 147) * 5.0).roll(jitter(step, 148)), 2.6 - step.to_f32() * 0.3, 5.0, 4.0, 4.0, halo) }
+    for step in 0..3u64 { scene.crate(root.go(0.0, 8.0 - step.to_f32() * 3.0, 54.0 + step.to_f32() * 6.0), 19.0 + step.to_f32() * 2.0, 2.4, 5.0, 0.8, light) }
+    scene.rubble(root, 85.0, 65.0, 15, 151, slate, moss)
+}

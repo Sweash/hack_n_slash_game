@@ -1,0 +1,126 @@
+/// Seals in the sockets of the tools, and the clauses they form in the right order.
+namespace game
+
+/// The clause of a tool, or 99.
+pub fn World.clause_of(world: World, tool: u64) -> u64 {
+    for clause in 0..CLAUSES.len() {
+        let complete = true
+        for place in 0..SOCKETS {
+            let socket = world.sockets[tool * SOCKETS + place]
+            if socket.level == 0 || socket.seal != CLAUSES[clause].seals[place] { complete = false }
+        }
+        if complete { return clause }
+    }
+    99
+}
+
+pub fn World.open_seals(mut world: World) {
+    world.phase = .Seals
+    world.open_seconds = 0.0
+    world.selected = 0
+    world.seal_chosen = 0
+    let order: Vec<u64> = []
+    for seal in 0..SEALS.len() { order.push(seal) }
+    world.rng.shuffle(mut order)
+    order.truncate(3)
+    world.seal_offers = order
+    world.sounds.push(SOUND_LEVEL)
+}
+
+/// Presses the chosen seal into socket `place` of the tool in row `row`.
+pub fn World.press_seal(mut world: World, row: u64, place: u64) {
+    if row >= world.tools.len() || place >= SOCKETS { return }
+    let tool = world.tools[row]
+    let seal = world.seal_offers[world.seal_chosen]
+    let index = tool * SOCKETS + place
+    if world.sockets[index].level > 0 && world.sockets[index].seal == seal { world.sockets[index].level += 1 } else { world.sockets[index] = Socket { seal, level: 1 } }
+    world.refresh_sheets()
+    world.count(COUNT_SEALS, 1)
+    let clause = world.clause_of(tool)
+    if clause < CLAUSES.len() {
+        world.tell("${CLAUSES[clause].name}: ${CLAUSES[clause].about}")
+        if !world.progress.clauses.contains(clause) {
+            world.progress.clauses.push(clause)
+            world.save_pending = true
+        }
+    }
+    world.sounds.push(SOUND_SEAL)
+    world.close_seals()
+}
+
+fn World.close_seals(mut world: World) {
+    if world.seals_open > 0 { world.seals_open -= 1 }
+    world.phase = .Playing
+}
+
+fn World.step_seals(mut world: World, input: Input, pressed: u32) {
+    world.open_seconds += STEP_SECONDS
+    if world.auto_sign {
+        if world.open_seconds > 0.3 { world.press_automatically() }
+        return
+    }
+    if world.open_seconds < 0.3 { return }
+    let total = world.tools.len() * SOCKETS
+    for index in 0..3 {
+        let clicked = pressed & KEY_POINTER != 0 && seal_area(index).holds(input.pointer_x, input.pointer_y)
+        if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 { world.seal_chosen = index }
+    }
+    // A gamepad has no numbers.
+    if pressed & KEY_REDRAW != 0 { world.seal_chosen = (world.seal_chosen + 1) % 3 }
+    if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % total }
+    if pressed & KEY_LEFT != 0 { world.selected = (world.selected + total - 1) % total }
+    if pressed & KEY_DOWN != 0 { world.selected = (world.selected + SOCKETS) % total }
+    if pressed & KEY_UP != 0 { world.selected = (world.selected + total - SOCKETS) % total }
+    for index in 0..total { if world.hovers(socket_area(index / SOCKETS, index % SOCKETS)) { world.selected = index } }
+    if pressed & KEY_POINTER != 0 {
+        for index in 0..total {
+            if socket_area(index / SOCKETS, index % SOCKETS).holds(input.pointer_x, input.pointer_y) {
+                world.press_seal(index / SOCKETS, index % SOCKETS)
+                return
+            }
+        }
+        if SEAL_SKIP_AREA.holds(input.pointer_x, input.pointer_y) { world.close_seals() }
+        return
+    }
+    if pressed & (KEY_CONFIRM | KEY_ACTION) != 0 { world.press_seal(world.selected / SOCKETS, world.selected % SOCKETS) }
+    else if pressed & KEY_PAWN != 0 { world.close_seals() }
+}
+
+/// Auto sign: works towards known clauses first, then raises levels, then fills sockets.
+fn World.press_automatically(mut world: World) {
+    let best_score: f32 = -1.0
+    let best_offer: u64 = 0
+    let best_index: u64 = 0
+    for offer in 0..world.seal_offers.len() {
+        let seal = world.seal_offers[offer]
+        for index in 0..world.tools.len() * SOCKETS {
+            let tool = world.tools[index / SOCKETS]
+            let place = index % SOCKETS
+            let socket = world.sockets[tool * SOCKETS + place]
+            let score = SEALS[seal].value * world.stat_weight(SEALS[seal].stat)
+            if socket.level > 0 && socket.seal == seal { score += 0.05 * world.tiers[tool].to_f32() }
+            else if socket.level > 0 { score = 0.0 }
+            for clause in world.progress.clauses {
+                if CLAUSES[clause].seals[place] != seal || socket.level > 0 { continue }
+                let fits = true
+                for other in 0..SOCKETS {
+                    let neighbor = world.sockets[tool * SOCKETS + other]
+                    if neighbor.level > 0 && neighbor.seal != CLAUSES[clause].seals[other] { fits = false }
+                }
+                if fits { score += 0.8 }
+            }
+            if score > best_score {
+                best_score = score
+                best_offer = offer
+                best_index = index
+            }
+        }
+    }
+    // Every socket is full and no seal fits: a level or a clause would be lost.
+    if best_score <= 0.0 {
+        world.close_seals()
+        return
+    }
+    world.seal_chosen = best_offer
+    world.press_seal(best_index / SOCKETS, best_index % SOCKETS)
+}

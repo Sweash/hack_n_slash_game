@@ -1,0 +1,65 @@
+/// Builds the drawing list from the state. Changes no game values.
+namespace game
+
+const INK: u32 = 0x2a2030
+
+const STAMP_RED: u32 = 0xc4303b
+
+const LIGHT: u32 = 0xf4ecdd
+
+const GOLD: u32 = 0xffd75e
+
+pub fn short_number(value: f32) -> str {
+    if value < 10000.0 { return "${std.f32.round(value).to_u64()}" }
+    if value < 1000000.0 { return "${one_digit(value / 1000.0)}k" }
+    if value < 1000000000.0 { return "${one_digit(value / 1000000.0)}m" }
+    "${one_digit(std.f32.min(value / 1000000000.0, 1000000000.0))}b"
+}
+
+pub fn one_digit(value: f32) -> str {
+    let tenths = std.f32.round(std.f32.abs(value) * 10.0).to_u64()
+    let sign = if value < 0.0 && tenths > 0 { "-" } else { "" }
+    if tenths % 10 == 0 { "$sign${tenths / 10}" } else { "$sign${tenths / 10}.${tenths % 10}" }
+}
+
+pub fn clock(seconds: f32) -> str {
+    let whole = seconds.to_u64()
+    let rest = whole % 60
+    if rest < 10 { "${whole / 60}:0$rest" } else { "${whole / 60}:$rest" }
+}
+
+pub fn effect_text(stat: u64, value: f32) -> str {
+    let kind = STATS[stat]
+    let sign = if value >= 0.0 { "+" } else { "" }
+    if kind.percent { "$sign${one_digit(value * 100.0)}% ${kind.name}" } else { "$sign${one_digit(value)} ${kind.name}" }
+}
+
+pub fn World.draw(mut world: World) {
+    world.drawing.clear()
+    if world.phase == .Building || world.phase == .Wardrobe || world.phase == .Guide || world.phase == .Character || world.phase == .Cases || world.phase == .Settings || world.phase == .Quit { world.draw_plaza_backdrop() }
+    let outside = match world.phase {
+        .Title => { world.draw_title(); true }
+        .Quit => { world.draw_goodbye(); true }
+        .Lobby => { world.draw_lobby(); true }
+        .Building => { world.draw_building(); true }
+        .Wardrobe => { world.draw_wardrobe(); true }
+        .Guide => { world.draw_guide(); true }
+        .Character => { world.draw_character(); true }
+        .Paused => { world.draw_menu(); true }
+        .Cases => { world.draw_cases(); true }
+        .Settings => { world.draw_settings(); true }
+        _ => false
+    }
+    if outside { return }
+    world.draw_field()
+    if world.phase == .Playing { world.draw_bars() }
+    match world.phase {
+        .Forms => world.draw_forms()
+        .Writs => world.draw_writs()
+        .Gear => world.draw_gear()
+        .Seals => world.draw_seals()
+        .Runes => world.draw_runes()
+        .Over | .Won => world.draw_result()
+        _ => {}
+    }
+}

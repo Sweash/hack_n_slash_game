@@ -1,0 +1,303 @@
+/// Everything behind a door of the lobby, except wardrobe and library.
+namespace game
+
+/// Building as a picture, its name, and the purse.
+fn World.draw_building_head(mut world: World, building: u64) {
+    let kind = BUILDINGS[building]
+    world.draw_backdrop(kind.color, 0.9)
+    world.draw_frame(kind.color)
+    world.drawing.glow(92.0, 62.0, 90.0, kind.color, 0.3)
+    world.drawing.model((90 + building).to_u32(), 92.0, 84.0, 0.42, 0, 0, MODEL_UNLIT, 1.0)
+    world.drawing.icon(building_icon(building).to_u32(), 180.0, 52.0, 44.0, 1.0)
+    world.drawing.heading(kind.name, 210.0, 44.0, 30.0, ALIGN_LEFT, 380.0, 0xffe2b8, 1.0)
+    world.drawing.text(kind.about, 211.0, 71.0, 15.0, ALIGN_LEFT, QUIET, 1.0)
+    world.draw_fees(926.0, 46.0)
+}
+
+/// Lock with its condition across a dark card.
+fn World.draw_lock(mut world: World, x: f32, y: f32, icon: u64, label: str) {
+    world.drawing.icon(124, x, y - 26.0, 58.0, 1.0)
+    world.drawing.panel(x, y + 28.0, 116.0, 34.0, PANEL_TOOLTIP, 0, 1.0)
+    world.drawing.icon(icon.to_u32(), x - 36.0, y + 28.0, 27.0, 1.0)
+    world.drawing.heading(label, x + 13.0, y + 28.0, 18.0, ALIGN_CENTER, 74.0, 0xffe2b8, 1.0)
+}
+
+/// Mark on the card that is in use.
+fn World.draw_check(mut world: World, area: Area) {
+    world.drawing.circle(area.right() - 22.0, area.top() + 22.0, 15.0, 0x14240f, 0.9)
+    world.drawing.icon(125, area.right() - 22.0, area.top() + 22.0, 24.0, 1.0)
+}
+
+/// Difficulty as skulls: up to five, dark ones for what is still to come.
+fn World.draw_skulls(mut world: World, level: u64, x: f32, y: f32, size: f32) {
+    for skull in 0..5 {
+        let lit = skull < level
+        world.drawing.icon_tinted(if skull + 5 < level { 145 } else { 122 }, x + skull.to_f32() * size * 1.05, y, size, 0.0, if lit { 0 } else { 0x4a3d56 }, if lit { 1.0 } else { 0.6 })
+    }
+}
+
+fn World.draw_place_card(mut world: World, index: u64) {
+    let place = PLACES[index]
+    let area = card_area(BUILDING_DUNGEONS, index)
+    let open = world.progress.place_open(index)
+    let chosen = world.selected == index
+    let color = PLACE_COLORS[index]
+    world.draw_plate(area, chosen || world.points(area), if chosen { 0 } else { shaded(color, 0.7) })
+    // Scene: floor in the colors of the place, its things and its people.
+    let middle = area.top() + 70.0
+    let light: f32 = if open { 2.1 } else { 0.9 }
+    world.drawing.rect(area.x, middle, area.width - 14.0, 124.0, 0.0, shaded(place.floor[0], light * 0.55), 1.0)
+    world.drawing.rect(area.x, middle + 22.0, area.width - 14.0, 80.0, 0.0, shaded(place.floor[0], light), 1.0)
+    for stone in 0..15 {
+        let row = stone / 5
+        world.drawing.rect(area.left() + 30.0 + (stone % 5).to_f32() * 39.0 + (row % 2).to_f32() * 8.0 - 4.0, middle - 6.0 + row.to_f32() * 27.0, 36.0, 24.0, 0.0, shaded(place.floor[stone % 3], light * 1.18), 0.75)
+    }
+    world.drawing.glow(area.x, middle + 14.0, 96.0, color, if open { 0.42 } else { 0.12 })
+    let dark: u32 = if open { 0 } else { 0x241a30 }
+    world.drawing.model_tinted(place.props[0].to_u32(), area.x - 66.0, middle + 6.0, 0.95, 0, 0, MODEL_UNLIT, dark, 1.0)
+    world.drawing.model_tinted(place.props[1].to_u32(), area.x + 64.0, middle + 4.0, 0.95, 0, 0, MODEL_UNLIT, dark, 1.0)
+    let crowd: [u64; 3] = match index { 0 => [KIND_CLERK, KIND_DEBTOR, KIND_RUNNER], 1 => [KIND_GHOST, KIND_SAFE, KIND_DEBTOR], 2 => [KIND_RUNNER, KIND_MONK, KIND_RUNNER], _ => [KIND_DEBTOR, KIND_CLERK, KIND_MIMIC] }
+    for spot in 0..3 {
+        let frame = if open && chosen { (world.blink * 7.0 + spot.to_f32() * 2.0).to_u32() % 8 } else { 0 }
+        let front = spot == 1
+        world.drawing.model_tinted(ENEMIES[crowd[spot]].figure.to_u32(), area.x + (spot.to_f32() - 1.0) * 54.0, middle + (if front { 50.0 } else { 34.0 }), if front { 1.15 } else { 0.95 }, 0, frame, MODEL_UNLIT, dark, 1.0)
+    }
+    world.drawing.rect(area.x, area.top() + 134.0, area.width - 14.0, 2.0, 0.0, color, 0.8)
+    world.drawing.heading(place.name, area.x, area.top() + 153.0, 20.0, ALIGN_CENTER, area.width - 20.0, if open { 0xffe2b8 } else { 0xa99bb0 }, 1.0)
+    if !open {
+        world.draw_lock(area.x, middle + 4.0, if place.need_wins > 0 { 144 } else { 121 }, if place.need_wins > 0 { "1 win" } else { "${place.need_minutes} min" })
+    }
+    if world.progress.place == index { world.draw_check(area) }
+    // What is different here. Good for you is green.
+    let rules: Vec<(u64, str, bool)> = []
+    if place.health != 1.0 { rules.push((9, "x${two_digits(place.health)}", place.health < 1.0)) }
+    if place.crowd != 1.0 { rules.push((122, "x${two_digits(place.crowd)}", place.crowd < 1.0)) }
+    if place.speed != 1.0 { rules.push((12, "x${two_digits(place.speed)}", place.speed < 1.0)) }
+    if place.xp != 1.0 { rules.push((14, "x${two_digits(place.xp)}", place.xp > 1.0)) }
+    if place.prize > 0 && rules.len() < 4 { rules.push((match place.prize { 1 => 40, 2 => 50, _ => 136 }, "more", true)) }
+    if rules.len() == 0 { world.drawing.text("No surprises", area.x, area.top() + 198.0, 15.0, ALIGN_CENTER, QUIET, 1.0) }
+    for spot in 0..rules.len() {
+        let (icon, label, good) = rules[spot]
+        let spot_x = area.left() + 32.0 + (spot % 2).to_f32() * 98.0
+        let spot_y = area.top() + 184.0 + (spot / 2).to_f32() * 36.0
+        world.drawing.icon(icon.to_u32(), spot_x, spot_y, 28.0, if open { 1.0 } else { 0.5 })
+        world.drawing.heading(label, spot_x + 18.0, spot_y, 18.0, ALIGN_LEFT, 62.0, dark_color(good), if open { 1.0 } else { 0.55 })
+    }
+}
+
+fn World.draw_dungeons(mut world: World) {
+    for index in 0..PLACE_COUNT { world.draw_place_card(index) }
+    let level = world.progress.case_level
+    let best = world.progress.case_best
+    world.draw_stepper(EASIER_AREA, HARDER_AREA, level, (0, best))
+    world.drawing.heading("Case $level", 243.0, 385.0, 23.0, ALIGN_CENTER, 200.0, 0xffe2b8, 1.0)
+    world.draw_skulls(level, 194.0, 410.0, 23.0)
+    if level == 0 && best == 0 { world.drawing.text("Win once to open harder cases", 420.0, 396.0, 15.0, ALIGN_LEFT, QUIET, 1.0) }
+    else {
+        let effects: [(u64, str, bool); 3] = [(9, "x${short_number_plain(std.f32.pow(1.4, level.to_f32()))}", false), (120, "+${40 * level}%", true), (70, "+${15 * level}%", true)]
+        for index in 0..3 {
+            let (icon, label, good) = effects[index]
+            world.draw_chip(icon, label, 482.0 + index.to_f32() * 126.0, 396.0, 116.0, dark_color(good || level == 0))
+        }
+        if level == best { world.drawing.text("win for the next", 804.0, 396.0, 14.0, ALIGN_LEFT, QUIET, 1.0) } else { world.drawing.text("open up to $best", 804.0, 396.0, 14.0, ALIGN_LEFT, GOLD, 1.0) }
+    }
+}
+
+/// Small factors with one digit, large ones short.
+fn short_number_plain(value: f32) -> str { if value < 100.0 { one_digit(value) } else { short_number(value) } }
+
+/// Minus and plus.
+fn World.draw_stepper(mut world: World, lower: Area, higher: Area, level: u64, range: (u64, u64)) {
+    let (lowest, highest) = range
+    let sides: [(Area, u32, bool); 2] = [(lower, 133, level > lowest), (higher, 132, level < highest)]
+    for (area, icon, open) in sides {
+        world.drawing.panel(area.x, area.y, area.width, area.height, if !open { PANEL_BUTTON_OFF } else if world.points(area) { PANEL_BUTTON_CHOSEN } else { PANEL_BUTTON }, 0, 1.0)
+        world.drawing.icon(icon, area.x, area.y, 28.0, if open { 1.0 } else { 0.3 })
+    }
+}
+
+fn World.draw_arena(mut world: World) {
+    world.drawing.glow(272.0, 250.0, 170.0, 0xff7a33, 0.4 + 0.1 * world.pulse(2.0))
+    // Contenders walk around the ring, half of them behind it.
+    for half in 0..2 {
+        if half == 1 { world.drawing.model(91, 272.0, 318.0, 1.2, 0, 0, MODEL_UNLIT, 1.0) }
+        for spot in 0..5 {
+            let angle = world.blink * 0.35 + spot.to_f32() * std.f32.TAU / 5.0
+            if std.f32.sin(angle) > 0.0 != (half == 1) { continue }
+            let way = direction_of(-std.f32.sin(angle), std.f32.cos(angle) * 0.45)
+            let spot_x = 272.0 + std.f32.cos(angle) * 176.0
+            let spot_y = 326.0 + std.f32.sin(angle) * 88.0
+            world.draw_shadow(spot_x, spot_y, 18.0, 6.0, 0x000000, 0.4)
+            world.drawing.model(ENEMIES[[KIND_DEBTOR, KIND_RUNNER, KIND_BRUTE, KIND_CLERK, KIND_GHOST][spot]].figure.to_u32(), spot_x, spot_y, 1.1, way.to_u32(), (world.blink * 7.0).to_u32() % 8, MODEL_UNLIT, 1.0)
+        }
+    }
+    world.drawing.panel(690.0, 176.0, 380.0, 104.0, PANEL_GLASS, 0xff7a33, 1.0)
+    world.drawing.icon(144, 562.0, 176.0, 84.0, 1.0)
+    world.drawing.heading("${world.progress.wave_best}", 622.0, 168.0, 54.0, ALIGN_LEFT, 160.0, GOLD, 1.0)
+    world.drawing.text("best wave", 624.0, 208.0, 16.0, ALIGN_LEFT, QUIET, 1.0)
+    let facts: [(u64, str, str); 4] = [(134, "$ARENA_LEVELS", "forms first"), (121, "0:30", "per wave"), (14, "x2.4", "experience"), (145, "2:30", "per boss")]
+    for index in 0..4 {
+        let (icon, value, label) = facts[index]
+        world.draw_tile(icon, value, label, Area { x: 592.0 + (index % 2).to_f32() * 196.0, y: 272.0 + (index / 2).to_f32() * 76.0, width: 184.0, height: 66.0 })
+    }
+}
+
+fn World.draw_hunt(mut world: World) {
+    let tier = world.boss_tier
+    let boss = hunt_boss(tier)
+    let kind = ENEMIES[boss]
+    world.drawing.glow(250.0, 280.0, 210.0, 0xc9a7ff, 0.4 + 0.12 * world.pulse(2.0))
+    world.draw_shadow(250.0, 398.0, 110.0, 24.0, 0x000000, 0.4)
+    world.drawing.model(kind.figure.to_u32(), 250.0, 398.0, if boss == KIND_AUDITOR { 1.75 } else { 2.0 }, 0, (world.blink * 6.0).to_u32() % 8, MODEL_UNLIT, 1.0)
+    world.draw_stepper(BOSS_EASIER_AREA, BOSS_HARDER_AREA, tier, (1, world.progress.boss_best + 1))
+    world.drawing.heading(kind.name, 670.0, 128.0, 30.0, ALIGN_CENTER, 380.0, 0xffe2b8, 1.0)
+    world.drawing.heading("Tier $tier", 670.0, 174.0, 28.0, ALIGN_CENTER, 200.0, LIGHT, 1.0)
+    world.draw_skulls(tier, 624.0, 204.0, 22.0)
+    let facts: [(u64, str, str); 4] = [(134, "${HUNT_LEVELS + 2 * (tier - 1)}", "forms first"), (100, "2", "runes first"), (9, "x${short_number_plain(toughness(hunt_minutes(tier)) * 2.0)}", "boss health"), (136, "1", "sent home")]
+    for index in 0..4 {
+        let (icon, value, label) = facts[index]
+        world.draw_tile(icon, value, label, Area { x: 572.0 + (index % 2).to_f32() * 196.0, y: 262.0 + (index / 2).to_f32() * 74.0, width: 184.0, height: 64.0 })
+    }
+    // Who comes next.
+    for step in 1..4 {
+        let number = ENEMIES[hunt_boss(tier + step)].figure.to_u32()
+        world.drawing.model_tinted(number, 420.0, 158.0 + step.to_f32() * 82.0, 0.52, 0, 0, MODEL_UNLIT, if tier + step <= world.progress.boss_best + 1 { 0 } else { 0x2a2036 }, 1.0)
+    }
+    world.drawing.icon(145, 852.0, 458.0, 30.0, 1.0)
+    world.drawing.heading("${world.progress.boss_best}", 874.0, 458.0, 22.0, ALIGN_LEFT, 40.0, GOLD, 1.0)
+    world.drawing.text("settled up to", 832.0, 459.0, 14.0, ALIGN_RIGHT, QUIET, 1.0)
+}
+
+fn World.draw_office(mut world: World) {
+    for index in 0..OFFICE.len() {
+        let kind = OFFICE[index]
+        let area = card_area(BUILDING_ALTAR, index)
+        let price = world.progress.office_price(index)
+        let level = world.progress.office_level(index)
+        let open = world.progress.fees >= price
+        let stamps = kind.stat == STAT_NONE
+        world.draw_parchment(area, world.selected == index, 0)
+        world.draw_medallion(if stamps { 41 } else { stat_icon(kind.stat) }, area.left() + 57.0, area.top() + 60.0, 34.0, 0xb8862c, world.selected == index)
+        world.draw_corner(area, index + 1)
+        world.drawing.heading(kind.name, area.left() + 102.0, area.top() + 30.0, 20.0, ALIGN_LEFT, 172.0, INK, 1.0)
+        // Now and after the next step.
+        let now = if stamps { "+$level" } else { value_text(kind.stat, kind.value * level.to_f32()) }
+        let next = if stamps { "+${level + 1}" } else { value_text(kind.stat, kind.value * (level + 1).to_f32()) }
+        world.drawing.heading(if level == 0 { "0" } else { now }, area.left() + 102.0, area.top() + 66.0, 20.0, ALIGN_LEFT, 60.0, INK_SOFT, 1.0)
+        world.drawing.icon(126, area.left() + 176.0, area.top() + 66.0, 20.0, 1.0)
+        world.drawing.heading(next, area.left() + 192.0, area.top() + 66.0, 24.0, ALIGN_LEFT, 82.0, GOOD_ON_PAPER, 1.0)
+        world.drawing.text_within("${if stamps { "stamps" } else { short_stat(kind.stat) }}, level $level", area.left() + 102.0, area.top() + 92.0, 14.0, ALIGN_LEFT, 172.0, INK_SOFT, 1.0)
+        let button = Area { x: area.x, y: area.bottom() - 27.0, width: area.width - 24.0, height: 32.0 }
+        world.drawing.panel(button.x, button.y, button.width, button.height, if open { PANEL_BUTTON } else { PANEL_BUTTON_OFF }, 0, 1.0)
+        world.drawing.icon(120, button.x - 30.0, button.y, 25.0, if open { 1.0 } else { 0.5 })
+        world.drawing.heading(short_number(price.to_f32()), button.x - 12.0, button.y, 20.0, ALIGN_LEFT, 90.0, if open { GOLD } else { BAD_ON_DARK }, 1.0)
+    }
+    world.drawing.icon(132, 306.0, 472.0, 20.0, 1.0)
+    world.drawing.text("No maximum. Every step costs 22% more.", 322.0, 472.0, 15.0, ALIGN_LEFT, QUIET, 1.0)
+}
+
+fn World.draw_pylons(mut world: World) {
+    for index in 0..PYLONS.len() {
+        let kind = PYLONS[index]
+        let area = card_area(BUILDING_PYLON, index)
+        let chosen = world.selected == index
+        let active = world.progress.pylon == index
+        world.draw_plate(area, chosen, if chosen { 0 } else { shaded(kind.color, 0.6) })
+        world.drawing.glow(area.x, area.top() + 92.0, if active { 96.0 + 8.0 * world.pulse(2.4) } else { 66.0 }, kind.color, if active { 0.6 } else { 0.3 })
+        world.drawing.icon(pylon_icon(index).to_u32(), area.x, area.top() + 90.0 + (if active { 3.0 * std.f32.sin(world.blink * 2.0) } else { 0.0 }), 124.0, 1.0)
+        world.drawing.heading(kind.name.split(" ")[0], area.x, area.top() + 186.0, 22.0, ALIGN_CENTER, area.width - 16.0, 0xffe2b8, 1.0)
+        world.drawing.icon(stat_icon(kind.stat).to_u32(), area.x - 42.0, area.top() + 220.0, 34.0, 1.0)
+        world.drawing.heading(value_text(kind.stat, world.progress.pylon_value(index)), area.x - 20.0, area.top() + 220.0, 25.0, ALIGN_LEFT, 90.0, GOOD_ON_DARK, 1.0)
+        world.drawing.text_within(short_stat(kind.stat), area.x, area.top() + 247.0, 14.0, ALIGN_CENTER, 140.0, QUIET, 1.0)
+        world.drawing.icon(148, area.x - 26.0, area.top() + 279.0, 26.0, 1.0)
+        world.drawing.heading("x${world.progress.pylon_level(index)}", area.x - 8.0, area.top() + 279.0, 18.0, ALIGN_LEFT, 70.0, LIGHT, 1.0)
+        if active { world.draw_check(area) }
+    }
+    world.drawing.icon(148, 268.0, 458.0, 30.0, 1.0)
+    world.drawing.text("Each pylon charged in the field makes its kind 3% stronger forever.", 290.0, 458.0, 15.0, ALIGN_LEFT, QUIET, 1.0)
+}
+
+fn World.draw_rituals(mut world: World) {
+    let sum: f32 = 1.0
+    for index in 0..RITUALS.len() {
+        let ritual = RITUALS[index]
+        let area = card_area(BUILDING_RITUALS, index)
+        let on = world.progress.ritual_on(index)
+        let chosen = world.selected == index
+        if on {
+            sum += ritual.fees
+            world.drawing.glow(area.left() + 54.0, area.y, 96.0, 0xff5fa2, 0.35 + 0.15 * world.pulse(2.6))
+        }
+        world.draw_plate(area, chosen, if on { 0xff5fa2 } else { 0 })
+        world.drawing.icon(ritual_icon(index).to_u32(), area.left() + 54.0, area.top() + 62.0, 78.0, if on { 1.0 } else { 0.7 })
+        world.drawing.heading(ritual.name, area.left() + 104.0, area.top() + 28.0, 19.0, ALIGN_LEFT, 134.0, 0xffe2b8, 1.0)
+        for line in 0..2 {
+            let spot_y = area.top() + 64.0 + line.to_f32() * 36.0
+            let good = line == 1
+            world.drawing.icon((if good { ritual.gain_icon } else { ritual.price_icon }).to_u32(), area.left() + 118.0, spot_y, 29.0, 1.0)
+            let change = if good { ritual.gain_short } else { ritual.price_short }
+            world.draw_chevron(area.left() + 146.0, spot_y, 13.0, change.starts_with("+") || change.starts_with("x"), dark_color(good))
+            world.drawing.heading(change, area.left() + 160.0, spot_y, 21.0, ALIGN_LEFT, 116.0, dark_color(good), 1.0)
+        }
+        world.drawing.icon(120, area.left() + 32.0, area.bottom() - 25.0, 25.0, 1.0)
+        world.drawing.heading("+${one_digit(ritual.fees * 100.0)}%", area.left() + 50.0, area.bottom() - 25.0, 18.0, ALIGN_LEFT, 60.0, GOLD, 1.0)
+        // Switch in the corner.
+        world.drawing.circle(area.right() - 24.0, area.top() + 26.0, 12.0, 0x0f0a16, 1.0)
+        world.drawing.ring(area.right() - 24.0, area.top() + 26.0, 12.0, 1.8, if on { GOOD_ON_DARK } else { 0x7a6a84 }, 1.0)
+        if on { world.drawing.icon(125, area.right() - 23.0, area.top() + 24.0, 25.0, 1.0) }
+    }
+    let chosen = RITUALS[std.num.min(world.selected, RITUALS.len() - 1)]
+    world.drawing.text("${chosen.price}. ${chosen.gain}.", 38.0, 472.0, 15.0, ALIGN_LEFT, LIGHT, 1.0)
+    world.drawing.icon(120, 846.0, 472.0, 28.0, 1.0)
+    world.drawing.heading("${one_digit(sum * 100.0)}%", 864.0, 472.0, 22.0, ALIGN_LEFT, 62.0, GOLD, 1.0)
+}
+
+fn World.draw_staff(mut world: World) {
+    for index in 0..HEROES.len() {
+        let hero = HEROES[index]
+        let area = card_area(BUILDING_STAFF, index)
+        let open = world.progress.hero_open(index)
+        let chosen = world.selected == index
+        let color = TOOLS[hero.tool].color
+        world.draw_plate(area, chosen, if chosen { 0 } else { shaded(color, 0.6) })
+        world.drawing.glow(area.x, area.top() + 100.0, 104.0, color, if open { 0.32 } else { 0.08 })
+        world.draw_walker(index, area.x, area.top() + 168.0, 2.5, !open)
+        world.drawing.heading(hero.name, area.x, area.top() + 206.0, 22.0, ALIGN_CENTER, area.width - 20.0, if open { 0xffe2b8 } else { 0xa99bb0 }, 1.0)
+        world.drawing.icon(tool_icon(hero.tool).to_u32(), area.left() + 40.0, area.top() + 238.0, 38.0, if open { 1.0 } else { 0.6 })
+        world.drawing.text_within(TOOLS[hero.tool].name, area.left() + 66.0, area.top() + 238.0, 16.0, ALIGN_LEFT, 134.0, LIGHT, 1.0)
+        let line: f32 = 0.0
+        for (stat, value) in [(hero.stat_a, hero.value_a), (hero.stat_b, hero.value_b), (hero.stat_c, hero.value_c)] {
+            if stat == STAT_NONE { continue }
+            world.draw_value(stat, value, area.left() + 24.0, area.top() + 272.0 + line * 28.0, 19.0, area.width - 48.0, false)
+            line += 1.0
+        }
+        if line == 0.0 { world.drawing.paragraph("Good at nothing, bad at nothing.", area.x, area.top() + 282.0, 15.0, ALIGN_CENTER, 160.0, QUIET, 1.0) }
+        if !open { world.draw_lock(area.x, area.top() + 112.0, if hero.need_level > 0 { 123 } else { 121 }, if hero.need_level > 0 { "${hero.need_level}" } else { "${hero.need_minutes} min" }) }
+        if world.progress.hero == index { world.draw_check(area) }
+        world.draw_corner(area, index + 1)
+    }
+}
+
+fn World.draw_building(mut world: World) {
+    let building = world.building
+    world.draw_building_head(building)
+    match building {
+        BUILDING_DUNGEONS => world.draw_dungeons()
+        BUILDING_ARENA => world.draw_arena()
+        BUILDING_BOSS => world.draw_hunt()
+        BUILDING_ALTAR => world.draw_office()
+        BUILDING_PYLON => world.draw_pylons()
+        BUILDING_RITUALS => world.draw_rituals()
+        _ => world.draw_staff()
+    }
+    world.draw_back()
+    if building_starts(building) {
+        let hired = world.progress.hero_open(world.progress.hero)
+        let open = hired && (building != BUILDING_DUNGEONS || world.progress.place_open(world.progress.place))
+        if open { world.drawing.glow(START_AREA.x, START_AREA.y, 150.0, 0xffb14a, 0.2 + 0.12 * world.pulse(3.0)) }
+        world.draw_button(START_AREA, 126, "Start", "Enter", if open { .Chosen } else { .Off }, 0x9c2430)
+        if !hired { world.drawing.text("Choose somebody else in the Staff Room", 640.0, 458.0, 14.0, ALIGN_LEFT, BAD_ON_DARK, 1.0) }
+        if building == BUILDING_DUNGEONS { world.draw_hints(180.0, 519.0, [("Left Right", "place"), ("Up Down", "case level")]) }
+        if building == BUILDING_BOSS { world.draw_hints(180.0, 519.0, [("Left Right", "tier")]) }
+    } else { world.draw_hints(180.0, 519.0, [("Arrows", "choose"), ("Enter", match building { BUILDING_ALTAR => "buy", BUILDING_RITUALS => "switch", _ => "take" })]) }
+}

@@ -1,0 +1,439 @@
+namespace game
+
+fn started(seed: u64) -> World {
+    let world = World.new(seed)
+    for key in [KEY_CONFIRM, KEY_CHOICE_1, KEY_CONFIRM] {
+        world.step(Input { held: key })
+        world.step(Input {})
+    }
+    world
+}
+
+/// Opens a level with a fixed offer and skips the protection time.
+fn at_forms(seed: u64) -> World {
+    let world = started(seed)
+    world.level = 2
+    world.levels_open = 1
+    world.open_forms()
+    world.open_seconds = 1.0
+    world
+}
+
+fn near(first: f32, second: f32) -> bool { std.f32.abs(first - second) < 0.001 }
+
+test "enter starts a run, pause stops time" {
+    let world = started(1)
+    assert world.phase == .Playing
+    assert world.tools.len() == 1
+    world.step(Input { held: KEY_PAUSE })
+    let seconds = world.seconds
+    world.step(Input { held: KEY_PAUSE })
+    assert world.phase == .Paused
+    assert world.seconds == seconds
+}
+
+test "diagonal walking is not faster" {
+    let straight = started(1)
+    let diagonal = started(1)
+    for _ in 0..30 {
+        straight.step(Input { held: KEY_RIGHT })
+        diagonal.step(Input { held: KEY_RIGHT | KEY_DOWN })
+    }
+    assert std.f32.abs(std.f32.hypot(diagonal.hero_x, diagonal.hero_y) - straight.hero_x) < 0.1
+}
+
+test "every owner has at least two forms in every tier" {
+    for owner in 0..OWNER_COUNT {
+        for tier in 1..31 {
+            let open: u64 = 0
+            for line in 0..LINES.len() {
+                if LINES[line].owner == owner && line_open(line, tier) { open += 1 }
+            }
+            assert open >= 2
+        }
+    }
+}
+
+test "a shelved form stays, gains interest and leaves the level open" {
+    let world = at_forms(2)
+    world.offers = [Form { line: 4, tier: 5 }, Form { line: 1, tier: 5 }]
+    world.tiers[0] = 5
+    let stamps = world.stamps[STAMP_SHELVE]
+    world.shelve(0)
+    assert world.phase == .Forms
+    assert world.stamps[STAMP_SHELVE] == stamps - 1
+    assert world.shelf.len() == 1
+    let before = world.form_value(world.shelf[0], 10.0)
+    world.sign(0, false)
+    assert world.tiers[0] == 6
+    world.levels_open = 1
+    world.open_forms()
+    assert world.shelf.len() == 1
+    assert world.shelf[0].waited == 1
+    assert near(world.form_value(world.shelf[0], 10.0), before * 1.15)
+}
+
+test "an older form does not raise the tier" {
+    let world = at_forms(3)
+    world.tiers[0] = 6
+    world.shelf = [Form { line: 0, tier: 5, waited: 2 }]
+    world.sign(world.offers.len(), false)
+    assert world.tiers[0] == 6
+    assert world.shelf.len() == 0
+    assert near(world.stat(TOOL_GAVEL, STAT_DAMAGE), 0.22 * 2.0 * 1.3)
+}
+
+test "payday and the double signature multiply" {
+    let world = at_forms(4)
+    world.offers = [Form { line: 1, tier: 10 }]
+    world.sign(0, true)
+    assert near(world.stat(TOOL_GAVEL, STAT_RATE), 0.13 * 4.0)
+    assert world.stamps[STAMP_TWICE] == STAMP_START[STAMP_TWICE] - 1
+}
+
+test "interest does not make drawbacks worse" {
+    let world = at_forms(4)
+    assert near(world.form_value(Form { line: 3, tier: 1, waited: 10 }, -0.05), -0.05)
+}
+
+test "the shelf is limited and stamps run out" {
+    let world = at_forms(5)
+    world.stamps[STAMP_SHELVE] = 10
+    world.offers = [Form { line: 0, tier: 1 }, Form { line: 1, tier: 1 }, Form { line: 3, tier: 1 }, Form { line: 30, tier: 1 }]
+    for _ in 0..4 { world.shelve(0) }
+    assert world.shelf.len() == SHELF_SLOTS
+    assert world.offers.len() == 1
+    world.shelf.clear()
+    world.stamps[STAMP_SHELVE] = 0
+    world.shelve(0)
+    assert world.shelf.len() == 0
+}
+
+test "a shredded line never returns" (seed: u64) {
+    let world = at_forms(seed)
+    let line = world.offers[0].line
+    world.shred(0)
+    world.stamps[STAMP_REDRAW] = 40
+    for _ in 0..40 {
+        world.redraw()
+        for form in world.offers { assert form.line != line }
+    }
+}
+
+test "tier 25 still offers forms" {
+    let world = at_forms(6)
+    for owner in 0..OWNER_COUNT { world.tiers[owner] = 25 }
+    world.redraw()
+    assert world.offers.len() == OFFER_COUNT
+}
+
+test "flat, increased and more are separate layers" {
+    let world = started(7)
+    world.bonus[TOOL_GAVEL * STAT_WIDTH + STAT_FLAT] = 6.0
+    world.bonus[TOOL_GAVEL * STAT_WIDTH + STAT_DAMAGE] = 0.3
+    world.bonus[OWNER_HERO * STAT_WIDTH + STAT_DAMAGE] = 0.2
+    world.writs[WRIT_NIGHT] = 2
+    world.refresh_sheets()
+    assert near(world.sheets[TOOL_GAVEL].damage, 36.0 * 1.5 * 1.25 * 1.25)
+}
+
+test "critical chance above 100 percent becomes critical damage" {
+    let world = started(7)
+    world.bonus[TOOL_GAVEL * STAT_WIDTH + STAT_CRIT] = 1.45
+    world.refresh_sheets()
+    assert world.sheets[TOOL_GAVEL].crit == 1.0
+    assert near(world.sheets[TOOL_GAVEL].crit_damage, 2.1)
+}
+
+test "one global form changes every tool" {
+    let world = started(7)
+    let before: Vec<f32> = []
+    for sheet in world.sheets { before.push(sheet.damage) }
+    world.apply_form(Form { line: 34, tier: 1 }, 1.0)
+    for tool in 0..TOOL_COUNT { assert world.sheets[tool].damage > before[tool] }
+}
+
+test "pawning the uniform halves health and raises damage" {
+    let plain = started(8)
+    let pawned = World.new(8)
+    pawned.progress.pawned = true
+    pawned.start_run()
+    assert near(pawned.health_full, plain.health_full * 0.5)
+    assert near(pawned.sheets[0].damage, plain.sheets[0].damage * 1.35)
+}
+
+test "explosions never trigger explosions" {
+    let world = started(9)
+    world.writs[WRIT_CHAIN] = 7
+    world.enemies.clear()
+    for index in 0..20 {
+        world.add_enemy(KIND_DEBTOR, false)
+        world.enemies[index].x = world.hero_x + 40.0
+        world.enemies[index].y = world.hero_y
+    }
+    world.sort_cells()
+    world.blasts.push(Blast { x: world.hero_x + 40.0, y: world.hero_y, damage: 100000.0 })
+    world.run_blasts()
+    assert world.blasts.len() == 0
+    world.bury_dead()
+    assert world.enemies.len() == 0
+}
+
+test "the crowd grows to a mass" {
+    assert crowd_target(0.0) < 20.0
+    assert crowd_target(10.0) > 250.0
+    assert crowd_target(20.0) >= 750.0
+    let world = started(10)
+    world.seconds = 1200.0
+    world.bosses = 4
+    for _ in 0..900 {
+        world.health = world.health_full
+        world.levels_open = 0
+        world.step(Input {})
+        if world.phase != .Playing { world.phase = .Playing }
+    }
+    assert world.most_enemies > 700
+}
+
+test "defeating the auditor wins and overtime continues" {
+    let world = started(11)
+    world.seconds = 1201.0
+    world.bosses = 4
+    world.add_enemy(KIND_AUDITOR, false)
+    world.enemies[world.enemies.len() - 1].health = 0.0
+    world.bury_dead()
+    assert world.phase == .Won
+    assert world.progress.wins == 1
+    world.step(Input { held: KEY_CONFIRM })
+    assert world.phase == .Playing
+    assert world.endless
+}
+
+test "standing still without signing loses" {
+    let world = started(12)
+    let steps: u64 = 0
+    while world.phase != .Over && steps < 40000 {
+        if world.phase == .Forms { world.skip_forms() } else { world.step(Input {}) }
+        steps += 1
+    }
+    assert world.phase == .Over
+    assert world.save_pending
+}
+
+test "both switches alone play a run" {
+    let world = started(13)
+    world.step(Input { held: KEY_AUTO_SIGN | KEY_AUTO_WALK })
+    for _ in 0..18000 { world.step(Input {}) }
+    assert world.level > 10
+    assert world.seconds > 180.0
+    assert world.tools.len() > 2
+}
+
+test "the same seed gives the same run" (seed: u64) {
+    let first = started(seed)
+    let second = started(seed)
+    first.step(Input { held: KEY_AUTO_SIGN | KEY_AUTO_WALK })
+    second.step(Input { held: KEY_AUTO_SIGN | KEY_AUTO_WALK })
+    for _ in 0..2400 {
+        first.step(Input {})
+        second.step(Input {})
+    }
+    assert first.kills == second.kills
+    assert first.hero_x == second.hero_x
+    assert first.level == second.level
+}
+
+test "office upgrades cost fees and get more expensive" {
+    let world = World.new(1)
+    world.progress.fees = 300
+    world.buy_office(0)
+    assert world.progress.office_level(0) == 1
+    assert world.progress.fees == 120
+    assert world.progress.office_price(0) == 219
+    world.buy_office(0)
+    assert world.progress.office_level(0) == 1
+}
+
+test "progress survives saving and loading" {
+    let saved = std.json.encode(Progress { fees: 12, office: [1, 2, 3], pawned: true })
+    assert Progress.parse(saved) == Progress { fees: 12, office: [1, 2, 3], pawned: true, dressed: [0, 0, 0, 0, 0] }
+    assert Progress.parse("broken").fees == 0
+    assert Progress.parse("{\"fees\":4}").fees == 4
+}
+
+test "the drawing list is complete in every view" {
+    let world = at_forms(1)
+    for phase in [Phase.Title, Phase.Playing, Phase.Forms, Phase.Writs, Phase.Gear, Phase.Seals, Phase.Wardrobe, Phase.Paused, Phase.Over, Phase.Won, Phase.Lobby, Phase.Building, Phase.Character, Phase.Guide, Phase.Quit, Phase.Runes, Phase.Cases] {
+        world.phase = phase
+        world.draw()
+        assert world.drawing.shapes.len() % DRAW_STRIDE == 0
+        assert world.drawing.shapes.len() > 0
+    }
+}
+
+/// Opens the find of a given piece.
+fn with_find(seed: u64, item: Item) -> World {
+    let world = started(seed)
+    world.found = [item]
+    world.open_gear()
+    world
+}
+
+fn hat(value: f32) -> Item { Item { slot: 0, office: 1, real: true, stats: [STAT_DAMAGE, 15, 15, 15], values: [value, 0.0, 0.0, 0.0] } }
+
+test "worn equipment raises the damage of every tool" {
+    let world = with_find(1, hat(0.5))
+    let before = world.sheets[TOOL_BELL].damage
+    world.decide_gear(0)
+    assert world.phase == .Playing
+    assert near(world.sheets[TOOL_BELL].damage, before * 1.5)
+}
+
+test "merging grows the worn piece and needs one" {
+    let world = with_find(1, hat(0.5))
+    world.decide_gear(1)
+    assert world.phase == .Gear
+    world.decide_gear(0)
+    let second = hat(0.1)
+    second.rarity = 2
+    world.found = [second]
+    world.open_gear()
+    world.decide_gear(1)
+    assert near(world.worn[0].values[0], 0.5 * 1.24)
+    assert world.worn[0].merges == 1
+    assert world.found.len() == 0
+}
+
+test "a parcel stores a piece that comes along on the next run" {
+    let world = with_find(1, hat(0.5))
+    world.decide_gear(2)
+    assert world.parcels == 0
+    assert world.progress.item_count() == 1
+    world.toggle_item(0)
+    let saved = Progress.parse(std.json.encode(world.progress))
+    assert saved == world.progress
+    let next = World.new(2)
+    next.progress = saved
+    next.start_run()
+    assert next.worn[0].real
+    next.worn[0].merges = 3
+    next.keep_merges()
+    assert next.progress.item(0).merges == 3
+}
+
+test "scrapping keeps the other worn pieces" {
+    let world = started(1)
+    let shoes = hat(0.2)
+    shoes.slot = 4
+    for number in hat(0.1).numbers() { world.progress.locker.push(number) }
+    for number in shoes.numbers() { world.progress.locker.push(number) }
+    world.toggle_item(1)
+    world.scrap_item(0)
+    assert world.progress.item_count() == 1
+    assert world.progress.dressed[4] == 1
+    assert world.worn[4].real
+}
+
+test "a damaged wardrobe is emptied" {
+    assert Progress.parse("{\"locker\":[1,2,3]}").item_count() == 0
+    assert Progress.parse("{\"locker\":[9,0,0,0,0,0,0,0,0,0,0,0],\"dressed\":[7]}").item_count() == 0
+    assert Progress.parse("{\"hero\":99,\"case_level\":50}").hero == 0
+    assert Progress.parse("{\"case_level\":50}").case_level == 0
+}
+
+test "sets count two and four pieces" {
+    let world = started(1)
+    for slot in 0..4 { world.worn[slot] = Item { slot, office: 1, real: true } }
+    world.sum_gear()
+    assert near(world.gear_sum[STAT_DAMAGE], SETS[1].two_value)
+    assert near(world.gear_sum[STAT_CRIT_DAMAGE], SETS[1].four_value)
+}
+
+test "equal seals raise the level, others replace" {
+    let world = started(1)
+    world.seal_offers = [0, 1, 2]
+    world.press_seal(0, 0)
+    world.press_seal(0, 0)
+    assert world.sockets[0].level == 2
+    assert near(world.seal_stat(TOOL_GAVEL, STAT_DAMAGE), 0.5)
+    world.seal_chosen = 1
+    world.press_seal(0, 0)
+    assert world.sockets[0].seal == 1
+    assert world.sockets[0].level == 1
+}
+
+test "only the right order forms a clause" {
+    let world = started(1)
+    for place in 0..3 { world.sockets[place] = Socket { seal: CLAUSES[0].seals[2 - place], level: 1 } }
+    assert world.clause_of(TOOL_GAVEL) == 99
+    world.refresh_sheets()
+    let before = world.sheets[TOOL_GAVEL].damage
+    for place in 0..3 { world.sockets[place] = Socket { seal: CLAUSES[0].seals[place], level: 1 } }
+    world.refresh_sheets()
+    assert world.clause_of(TOOL_GAVEL) == CLAUSE_SCORCHED
+    assert near(world.sheets[TOOL_GAVEL].damage, before * CLAUSE_MORE)
+}
+
+test "completing a clause is remembered forever" {
+    let world = started(1)
+    world.sockets[0] = Socket { seal: 1, level: 1 }
+    world.sockets[1] = Socket { seal: 1, level: 1 }
+    world.seal_offers = [5]
+    world.press_seal(0, 2)
+    assert world.progress.clauses == [CLAUSE_RUSH]
+}
+
+test "every new tool hurts the crowd" {
+    for tool in [TOOL_TAPE, TOOL_DOG, TOOL_CLIP, TOOL_CLAIM] {
+        let world = started(3)
+        world.tools = [tool]
+        world.step(Input { held: KEY_AUTO_SIGN })
+        for _ in 0..1500 {
+            world.health = world.health_full
+            world.step(Input {})
+        }
+        assert world.dealt[tool] > 100.0
+    }
+}
+
+test "armor feeds the counterclaim" {
+    let world = started(1)
+    let before = world.sheets[TOOL_CLAIM].damage
+    world.bonus[OWNER_HERO * STAT_WIDTH + STAT_ARMOR] += 10.0
+    world.refresh_sheets()
+    assert near(world.sheets[TOOL_CLAIM].damage, before + 30.0)
+}
+
+test "locked heroes cannot start, open ones bring their tool" {
+    let world = World.new(1)
+    world.progress.hero = 2
+    world.start_run()
+    assert world.phase == .Title
+    world.progress.best_seconds = 600
+    world.start_run()
+    assert world.phase == .Playing
+    assert world.tools == [TOOL_DOG]
+}
+
+test "a win on the highest case opens the next" {
+    let world = started(11)
+    world.finish(true)
+    assert world.progress.case_best == 1
+    world.progress.case_level = 1
+    let harder = World.new(1)
+    harder.progress = world.progress.clone()
+    harder.start_run()
+    harder.add_enemy(KIND_DEBTOR, false)
+    let plain = started(1)
+    plain.enemies.clear()
+    plain.add_enemy(KIND_DEBTOR, false)
+    assert harder.enemies[harder.enemies.len() - 1].health_full > plain.enemies[0].health_full * 1.39
+}
+
+test "the taste of auto sign changes the choice" {
+    let world = started(1)
+    let balanced = world.stat_weight(STAT_HEALTH)
+    world.progress.focus = 3
+    assert world.stat_weight(STAT_HEALTH) > balanced * 2.0
+    assert world.stat_weight(STAT_DAMAGE) < 1.0
+}

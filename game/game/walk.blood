@@ -1,0 +1,199 @@
+/// Auto walk. It chases places, prizes and experience on purpose, but with the eyes and nerves of
+/// somebody who would rather be at lunch: slow decisions, a short view, now and then a wrong idea.
+namespace game
+
+/// Auto walk strolls: this share of the walking speed.
+pub const STROLL: f32 = 0.9
+
+pub const GOAL_NONE: u64 = 0
+pub const GOAL_SITE: u64 = 1
+pub const GOAL_PRIZE: u64 = 2
+pub const GOAL_SNACK: u64 = 3
+pub const GOAL_XP: u64 = 4
+pub const GOAL_CHEST: u64 = 5
+
+pub fn goal_icon(goal: u64) -> u64 {
+    match goal { GOAL_SITE => 146, GOAL_PRIZE => 136, GOAL_SNACK => 141, GOAL_CHEST => 150, _ => 14 }
+}
+
+fn World.goal_distance(world: World) -> f32 { std.f32.hypot(world.walk_goal_x - world.hero_x, world.walk_goal_y - world.hero_y) }
+
+/// Whether the thing that auto walk heads for is still there.
+fn World.goal_lasts(world: World) -> bool {
+    match world.walk_goal {
+        GOAL_NONE => false
+        GOAL_SITE => {
+            for site in world.sites { if std.f32.abs(site.x - world.walk_goal_x) + std.f32.abs(site.y - world.walk_goal_y) < 4.0 { return true } }
+            false
+        }
+        GOAL_XP => world.goal_distance() > 34.0
+        GOAL_CHEST => world.goal_distance() > 70.0
+        _ => {
+            for drop in world.drops { if std.f32.abs(drop.x - world.walk_goal_x) + std.f32.abs(drop.y - world.walk_goal_y) < 40.0 && (drop.prize > 0 || drop.snack) { return true } }
+            false
+        }
+    }
+}
+
+/// Chooses a target and keeps it for a few seconds.
+fn World.choose_goal(mut world: World) {
+    let lasts = world.goal_lasts()
+    if lasts && world.walk_goal_left > 0.0 { return }
+    let share = world.health / world.health_full
+    let doubt: f32 = if world.veteran { 0.05 } else { 0.5 }
+    let view: f32 = if world.veteran { 700.0 } else { 480.0 }
+    let best: f32 = 0.0
+    let goal = GOAL_NONE
+    let goal_x: f32 = 0.0
+    let goal_y: f32 = 0.0
+    for index in 0..world.sites.len() {
+        let site = world.sites[index]
+        let need: f32 = if site.kind == SITE_ALTAR { 0.8 } else if site.kind == SITE_PYLON { 0.4 } else { 0.55 }
+        if share < need { continue }
+        let distance = std.f32.hypot(site.x - world.hero_x, site.y - world.hero_y)
+        if distance > 1000.0 { continue }
+        let score = 1.7 * 420.0 / (distance + 300.0) * world.rng.range_f32(1.0 - doubt, 1.0 + doubt)
+        // Something half finished is finished first.
+        if site.charge > 0.0 { score += 1.0 }
+        if score > best {
+            best = score
+            goal = GOAL_SITE
+            goal_x = site.x
+            goal_y = site.y
+        }
+    }
+    // Now and then it falls for the first thing it sees.
+    let silly = !world.veteran && world.rng.below(7) == 0
+    let wealth = xp_for(world.level)
+    for index in 0..world.drops.len() {
+        let drop = world.drops[index]
+        let distance = std.f32.hypot(drop.x - world.hero_x, drop.y - world.hero_y)
+        if distance > view || drop.pulled { continue }
+        let worth = if drop.snack { if share < 0.75 { 3.4 * (1.0 - share) + 0.4 } else { 0.05 } } else if drop.prize == 7 { 0.35 } else if drop.prize > 0 { 1.6 } else { 0.42 + std.f32.min(drop.value / wealth * 5.0, 0.8) }
+        let score = (if silly { 3.0 } else { worth * 420.0 / (distance + 300.0) }) * world.rng.range_f32(1.0 - doubt, 1.0 + doubt)
+        if score <= best { continue }
+        best = score
+        goal = if drop.snack { GOAL_SNACK } else if drop.prize > 0 { GOAL_PRIZE } else { GOAL_XP }
+        goal_x = drop.x
+        goal_y = drop.y
+    }
+    // Every chest looks like a chest.
+    for index in 0..world.enemies.len() {
+        let enemy = world.enemies[index]
+        if !enemy.hidden { continue }
+        let distance = std.f32.hypot(enemy.x - world.hero_x, enemy.y - world.hero_y)
+        if distance > view || share < 0.5 { continue }
+        let score = 1.5 * 420.0 / (distance + 300.0)
+        if score <= best { continue }
+        best = score
+        goal = GOAL_CHEST
+        goal_x = enemy.x
+        goal_y = enemy.y
+    }
+    world.walk_goal = goal
+    world.walk_goal_x = goal_x
+    world.walk_goal_y = goal_y
+    world.walk_goal_left = if world.veteran { 1.0 } else if goal == GOAL_SITE { 7.0 } else { world.rng.range_f32(2.0, 4.0) }
+}
+
+/// Weighs sixteen directions and standing still: the goal pulls, the crowd and red ground push.
+pub fn World.plan_walk(mut world: World) {
+    world.walk_left -= STEP_SECONDS
+    world.walk_goal_left -= STEP_SECONDS
+    if world.walk_left > 0.0 { return }
+    world.walk_left = if world.veteran { 0.08 } else { world.rng.range_f32(0.21, 0.33) }
+    world.choose_goal()
+    let share = world.health / world.health_full
+    // A weak hero is more careful.
+    let fear: f32 = if world.veteran { 1.1 + 1.6 * (1.0 - share) } else if share < 0.4 { 1.4 } else { 1.0 }
+    let stages: u64 = if world.veteran { 6 } else { 4 }
+    let reaction: f32 = if world.veteran { 0.1 } else { 0.3 }
+    let goal_far = std.f32.max(world.goal_distance(), 1.0)
+    let goal_x = (world.walk_goal_x - world.hero_x) / goal_far
+    let goal_y = (world.walk_goal_y - world.hero_y) / goal_far
+    let near = world.near_rivals(200.0)
+    // A turning beam is feared where it will be in a moment.
+    let ahead_zones: Vec<Zone> = []
+    for zone in world.zones {
+        ahead_zones.push(zone)
+        if zone.spin == 0.0 { continue }
+        for moment in 1..3 { ahead_zones.push(Zone { kind: zone.kind, x: zone.x, y: zone.y, angle: zone.angle + zone.spin * 0.3 * moment.to_f32(), size: zone.size, width: zone.width, left: zone.left, total: zone.total }) }
+    }
+    let best_score: f32 = -1000000.0
+    let best_x: f32 = 0.0
+    let best_y: f32 = 0.0
+    for index in 0..17 {
+        let angle = index.to_f32() * std.f32.TAU / 16.0
+        let length: f32 = if index == 16 { 0.0 } else { 1.0 }
+        let turn_x = std.f32.cos(angle) * length
+        let turn_y = std.f32.sin(angle) * length
+        let score = 0.15 * (turn_x * world.walk_x + turn_y * world.walk_y)
+        for stage in 1..stages {
+            let weight = fear / stage.to_f32()
+            let reach = stage.to_f32() * 34.0
+            let spot_x = world.hero_x + turn_x * reach
+            let spot_y = world.hero_y + turn_y * reach
+            for rival in near {
+                let away_x = world.enemies[rival].x - spot_x
+                let away_y = world.enemies[rival].y - spot_y
+                let square = away_x * away_x + away_y * away_y
+                let wide: f32 = if world.enemies[rival].kind >= KIND_BOSS { if world.veteran { 9000.0 } else { 19600.0 } } else if world.veteran && world.enemies[rival].kind == KIND_BRUTE { 16900.0 } else if world.veteran { 10000.0 } else { 8100.0 }
+                if square < wide { score -= (1.0 - square / wide) * (if world.enemies[rival].kind >= KIND_BOSS { 6.0 } else { 1.6 }) * weight }
+            }
+            for shot in world.shots {
+                if world.veteran {
+                    // Where the shot will be when the hero arrives.
+                    let ahead = stage.to_f32() * 34.0 / world.move_speed
+                    if std.f32.hypot(shot.x + shot.speed_x * ahead - spot_x, shot.y + shot.speed_y * ahead - spot_y) < 30.0 { score -= 3.0 }
+                } else if std.f32.hypot(shot.x + shot.speed_x * 0.25 - spot_x, shot.y + shot.speed_y * 0.25 - spot_y) < 34.0 { score -= 0.8 }
+            }
+            for warning in world.warnings {
+                if warning.total - warning.left < reaction { continue }
+                if warning.holds(spot_x, spot_y, 14.0) { score -= 5.0 * weight }
+            }
+            for zone in ahead_zones { if zone.holds(spot_x, spot_y, 16.0) { score -= (if zone.kind == ZONE_WEB { 1.5 } else if world.veteran { 9.0 } else { 5.0 }) * weight } }
+        }
+        for vent in world.vents { if std.f32.hypot(vent.x - world.hero_x - turn_x * 50.0, vent.y - world.hero_y - turn_y * 50.0) < VENT_RADIUS + 8.0 { score -= 2.5 } }
+        for drop in world.drops {
+            let away_x = drop.x - world.hero_x
+            let away_y = drop.y - world.hero_y
+            let distance = std.f32.hypot(away_x, away_y)
+            if distance > 260.0 || distance < 1.0 { continue }
+            score += (away_x * turn_x + away_y * turn_y) / distance * (if drop.prize > 0 && drop.prize != 7 { 30.0 } else { 7.0 }) / (distance + 60.0)
+        }
+        if world.walk_goal != GOAL_NONE {
+            let pull: f32 = if world.walk_goal == GOAL_SITE { std.f32.min(goal_far / 60.0, 1.0) } else { 1.0 }
+            // A veteran forgets the errand while things are tight.
+            if world.veteran { pull = pull * std.f32.min(0.3 + share, 1.0) }
+            score += 1.25 * pull * (goal_x * turn_x + goal_y * turn_y)
+        }
+        // In the arena the wall is no way out.
+        if world.mode == MODE_ARENA {
+            let edge = std.f32.hypot(world.hero_x + turn_x * 90.0, world.hero_y + turn_y * 90.0) - ARENA_RADIUS
+            if edge > 0.0 { score -= edge * 0.03 }
+        }
+        if score > best_score {
+            best_score = score
+            best_x = turn_x
+            best_y = turn_y
+        }
+    }
+    if !world.veteran {
+        // Nobody walks in a perfectly straight line.
+        let wobble = 0.34 * std.f32.sin(world.seconds * 1.7) + world.rng.range_f32(-0.2, 0.2)
+        let turned_x = best_x * std.f32.cos(wobble) - best_y * std.f32.sin(wobble)
+        best_y = best_x * std.f32.sin(wobble) + best_y * std.f32.cos(wobble)
+        best_x = turned_x
+    }
+    world.walk_x = best_x
+    world.walk_y = best_y
+}
+
+fn World.near_rivals(world: World, reach: f32) -> Vec<u64> {
+    let found: Vec<u64> = []
+    for index in 0..world.enemies.len() {
+        let enemy = world.enemies[index]
+        if enemy.health > 0.0 && !enemy.hidden && std.f32.abs(enemy.x - world.hero_x) < reach && std.f32.abs(enemy.y - world.hero_y) < reach { found.push(index) }
+    }
+    found
+}

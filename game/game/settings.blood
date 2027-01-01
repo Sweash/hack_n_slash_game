@@ -1,0 +1,143 @@
+/// Settings: quality of the picture, screen shake and damage numbers. Stored with the progress.
+namespace game
+
+/// The host uses the same order, see `QUALITY_ORDER` in web/host.js.
+pub const QUALITY_NAMES: [str; 4] = ["Auto", "High", "Medium", "Low"]
+pub const SETTING_COUNT: u64 = 3
+/// Not in the atlas, `draw_cog` paints it.
+pub const ICON_COG: u64 = 999
+
+pub fn setting_area(row: u64) -> Area { Area { x: 480.0, y: 144.0 + row.to_f32() * 112.0, width: 860.0, height: 98.0 } }
+pub fn option_area(row: u64, option: u64) -> Area {
+    Area { x: 456.0 + option.to_f32() * 120.0, y: setting_area(row).y, width: 112.0, height: 48.0 }
+}
+pub fn option_count(row: u64) -> u64 { if row == 0 { QUALITY_NAMES.len() } else { 2 } }
+
+fn World.option_chosen(world: World, row: u64) -> u64 {
+    match row {
+        0 => world.progress.quality
+        1 => if world.progress.steady { 1 } else { 0 }
+        _ => if world.progress.silent_hits { 1 } else { 0 }
+    }
+}
+
+fn World.choose_option(mut world: World, row: u64, option: u64) {
+    if world.option_chosen(row) == option { return }
+    match row {
+        0 => world.progress.quality = option
+        1 => world.progress.steady = option == 1
+        _ => world.progress.silent_hits = option == 1
+    }
+    world.save_pending = true
+    world.sounds.push(SOUND_CLICK)
+}
+
+fn World.step_settings(mut world: World, input: Input, pressed: u32) {
+    let click = pressed & KEY_POINTER != 0
+    if pressed & KEY_PAUSE != 0 || click && BACK_AREA.holds(input.pointer_x, input.pointer_y) {
+        world.phase = world.page_from
+        world.selected = 0
+        return
+    }
+    if pressed & KEY_DOWN != 0 { world.selected = (world.selected + 1) % SETTING_COUNT }
+    if pressed & KEY_UP != 0 { world.selected = (world.selected + SETTING_COUNT - 1) % SETTING_COUNT }
+    for row in 0..SETTING_COUNT {
+        if world.hovers(setting_area(row)) { world.selected = row }
+        if !click { continue }
+        for option in 0..option_count(row) { if option_area(row, option).holds(input.pointer_x, input.pointer_y) { world.choose_option(row, option) } }
+    }
+    let row = world.selected
+    let count = option_count(row)
+    let option = world.option_chosen(row)
+    if pressed & (KEY_RIGHT | KEY_CONFIRM | KEY_ACTION) != 0 { world.choose_option(row, (option + 1) % count) }
+    else if pressed & KEY_LEFT != 0 { world.choose_option(row, (option + count - 1) % count) }
+}
+
+/// Brass wheel with eight teeth.
+fn World.draw_cog(mut world: World, x: f32, y: f32, size: f32) {
+    let radius = size * 0.34
+    for part in 0..2 {
+        let color: u32 = if part == 0 { 0x3a2414 } else { 0xe0ab4c }
+        let more: f32 = if part == 0 { size * 0.07 } else { 0.0 }
+        for tooth in 0..4 { world.drawing.rect(x, y, size * 0.92 + more, size * 0.2 + more, tooth.to_f32() * std.f32.PI * 0.25, color, 1.0) }
+        world.drawing.circle(x, y, radius + more, color, 1.0)
+    }
+    world.drawing.circle(x, y - size * 0.02, radius * 0.82, 0xf6cf7a, 1.0)
+    world.drawing.circle(x, y, radius * 0.52, 0x3a2414, 1.0)
+}
+
+/// Small monitor with a moon over a roof.
+fn World.draw_screen(mut world: World, x: f32, y: f32) {
+    world.drawing.rect(x, y + 20.0, 10.0, 12.0, 0.0, 0x5a3a20, 1.0)
+    world.drawing.rect(x, y + 25.0, 30.0, 5.0, 0.0, 0xe0ab4c, 1.0)
+    world.drawing.rect(x, y - 3.0, 58.0, 42.0, 0.0, 0x3a2414, 1.0)
+    world.drawing.rect(x, y - 3.0, 54.0, 38.0, 0.0, 0xe0ab4c, 1.0)
+    world.drawing.rect(x, y - 3.0, 47.0, 31.0, 0.0, 0x27356e, 1.0)
+    world.drawing.circle(x + 12.0, y - 9.0, 5.5, 0xfff0c0, 1.0)
+    world.drawing.rect(x, y + 9.0, 47.0, 7.0, 0.0, 0x6fae3f, 1.0)
+    world.drawing.rect(x - 9.0, y + 2.0, 13.0, 13.0, 0.0, 0xc4303b, 1.0)
+}
+
+fn World.draw_settings(mut world: World) {
+    world.draw_backdrop(0xffb14a, 0.9)
+    world.draw_frame(0xffb14a)
+    world.draw_cog(62.0, 46.0, 36.0)
+    world.drawing.heading("Settings", 92.0, 46.0, 27.0, ALIGN_LEFT, 300.0, 0xffe2b8, 1.0)
+    let rows: [(u32, str, str); 3] = [(999, "Quality", "Auto keeps it smooth"), (143, "Screen shake", "When something heavy lands"), (0, "Damage numbers", "Above everybody you hit")]
+    for row in 0..SETTING_COUNT {
+        let area = setting_area(row)
+        let (icon, name, about) = rows[row]
+        world.draw_plate(area, world.selected == row, 0)
+        if icon < 900 { world.drawing.icon(icon, area.left() + 52.0, area.y, 56.0, 1.0) } else { world.draw_screen(area.left() + 52.0, area.y) }
+        world.drawing.heading(name, area.left() + 96.0, area.y - 13.0, 23.0, ALIGN_LEFT, 214.0, 0xffe2b8, 1.0)
+        world.drawing.text_within(about, area.left() + 96.0, area.y + 16.0, 15.0, ALIGN_LEFT, 214.0, QUIET, 1.0)
+        for option in 0..option_count(row) {
+            let place = option_area(row, option)
+            let chosen = world.option_chosen(row) == option
+            let label = if row == 0 { QUALITY_NAMES[option] } else if option == 0 { "On" } else { "Off" }
+            let lit = chosen || world.points(place)
+            world.drawing.panel(place.x, place.y, place.width, place.height, if lit { PANEL_BUTTON_CHOSEN } else { PANEL_BUTTON }, if chosen { 0x9c2430 } else { 0 }, 1.0)
+            world.drawing.heading(label, place.x + (if chosen { 12.0 } else { 0.0 }), place.y, 19.0, ALIGN_CENTER, 72.0, 0xfff0d6, 1.0)
+            if chosen { world.drawing.icon(125, place.left() + 17.0, place.y, 20.0, 1.0) }
+        }
+    }
+    world.draw_back()
+    world.draw_hints(180.0, 519.0, [("Up Down", "row"), ("Left Right", "change"), ("M", "mute"), ("V", "full screen")])
+}
+
+test "settings change by key and click, are stored and return to where they were opened" {
+    let world = World.new(3)
+    world.to_lobby()
+    world.start_mode(MODE_DUNGEON)
+    world.step(Input { held: KEY_PAUSE })
+    world.step(Input {})
+    world.step(Input { held: KEY_CHOICE_1 << 4 })
+    assert world.phase == .Settings
+    world.step(Input {})
+    world.step(Input { held: KEY_LEFT })
+    assert world.progress.quality == 3
+    assert world.save_pending
+    let place = option_area(1, 1)
+    world.step(Input { held: KEY_POINTER, pointer_x: place.x, pointer_y: place.y })
+    assert world.progress.steady
+    world.quake(1.0)
+    assert world.shake == 0.0
+    assert Progress.parse(std.json.encode(world.progress)) == world.progress
+    world.step(Input { held: KEY_PAUSE })
+    assert world.phase == .Paused
+}
+
+test "a choice can wait for the menu" {
+    let world = World.new(3)
+    world.to_lobby()
+    world.start_mode(MODE_ARENA)
+    while world.phase != .Forms { world.step(Input {}) }
+    let offers = world.offers.len()
+    world.step(Input { held: KEY_PAUSE })
+    assert world.phase == .Paused
+    assert world.on_shift()
+    world.step(Input {})
+    world.step(Input { held: KEY_PAUSE })
+    assert world.phase == .Forms
+    assert world.offers.len() == offers
+}

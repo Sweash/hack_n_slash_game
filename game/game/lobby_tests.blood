@@ -1,0 +1,235 @@
+namespace game
+
+fn in_lobby(seed: u64) -> World {
+    let world = World.new(seed)
+    world.to_lobby()
+    world
+}
+
+fn World.tap(mut world: World, key: u32) {
+    world.step(Input { held: key })
+    world.step(Input {})
+}
+
+test "the start menu leads to the lobby, the character, the guide and out" {
+    let world = World.new(1)
+    world.tap(KEY_CONFIRM)
+    assert world.phase == .Lobby
+    let expected = [Phase.Lobby, Phase.Character, Phase.Guide, Phase.Cases, Phase.Settings, Phase.Quit]
+    for index in 0..5 {
+        let next = World.new(1)
+        next.tap(KEY_CHOICE_1 << index.to_u32())
+        assert next.phase == expected[index]
+        if index > 0 && index < 4 {
+            next.tap(KEY_PAUSE)
+            assert next.phase == .Title
+        }
+    }
+}
+
+test "every building opens by key, click and door" {
+    for index in 0..BUILDINGS.len() {
+        let world = in_lobby(1)
+        world.tap(KEY_CHOICE_1 << index.to_u32())
+        let phase = world.phase
+        assert phase != .Lobby
+        world.tap(KEY_PAUSE)
+        assert world.phase == .Lobby
+        world.step(Input { held: KEY_POINTER, pointer_x: BUILDINGS[index].x, pointer_y: BUILDINGS[index].y })
+        assert world.phase == phase
+        let walker = in_lobby(1)
+        walker.lobby_x = BUILDINGS[index].x
+        walker.lobby_y = BUILDINGS[index].y + 60.0
+        walker.tap(KEY_CONFIRM)
+        assert walker.phase == phase
+    }
+}
+
+test "the hero walks in the lobby but not through walls" {
+    let world = in_lobby(1)
+    for _ in 0..120 { world.step(Input { held: KEY_UP }) }
+    assert world.lobby_y > BUILDINGS[0].y + 40.0
+    for _ in 0..400 { world.step(Input { held: KEY_LEFT }) }
+    assert world.lobby_x < 40.0
+}
+
+test "the menu can end a shift and books its fees" {
+    let world = in_lobby(1)
+    world.start_mode(MODE_DUNGEON)
+    world.fees = 50.0
+    world.tap(KEY_PAUSE)
+    assert world.phase == .Paused
+    assert world.menu_actions().len() == 7
+    world.tap(KEY_CHOICE_1 << 5)
+    assert world.phase == .Over
+    assert world.progress.fees == 50
+    world.tap(KEY_CONFIRM)
+    assert world.phase == .Lobby
+}
+
+test "quitting from a shift saves the fees as well" {
+    let world = in_lobby(1)
+    world.start_mode(MODE_DUNGEON)
+    world.fees = 50.0
+    world.tap(KEY_PAUSE)
+    world.tap(KEY_CHOICE_1 << 6)
+    assert world.phase == .Quit
+    assert world.progress.fees == 50
+    assert world.save_pending
+}
+
+test "character and guide return to the paused shift" {
+    let world = in_lobby(1)
+    world.start_mode(MODE_DUNGEON)
+    for index in 1..4 {
+        world.tap(KEY_PAUSE)
+        world.tap(KEY_CHOICE_1 << index.to_u32())
+        world.tap(KEY_PAUSE)
+        assert world.phase == .Paused
+        world.tap(KEY_PAUSE)
+        assert world.phase == .Playing
+    }
+}
+
+test "every page of the guide has a title and fits on the paper" {
+    let world = in_lobby(1)
+    world.progress.clauses = [0, 1, 2, 3, 4, 5, 6, 7]
+    for tab in 0..GUIDE_TABS.len() {
+        assert guide_count(tab) <= 16
+        for index in 0..guide_count(tab) {
+            assert guide_title(tab, index).len() > 0
+            let height: u64 = 0
+            for paragraph in world.guide_text(tab, index) { for sentence in sentences(paragraph) { height += wrap(sentence, GUIDE_LETTERS).len() * 25 + 8 } }
+            assert height > 0
+            // Chips and the formula follow below the text, the paper ends at 474.
+            let below = (guide_chips(tab, index).len() + 1) / 2 * 42 + (if guide_formula(tab, index).len() > 0 { 22 } else { 0 })
+            assert 166 + height + (if below > 0 { 14 + below } else { 0 }) <= 474
+        }
+    }
+}
+
+test "locked departments do not open" {
+    let world = in_lobby(1)
+    world.progress.place = 1
+    world.start_mode(MODE_DUNGEON)
+    assert world.phase == .Lobby
+    world.progress.best_seconds = 480
+    world.start_mode(MODE_DUNGEON)
+    assert world.phase == .Playing
+    assert world.health_factor == PLACES[1].health
+}
+
+test "rituals change the shift and the fees" {
+    let world = in_lobby(1)
+    world.enter_building(BUILDING_RITUALS)
+    for index in 0..RITUALS.len() { world.tap(KEY_CHOICE_1 << index.to_u32()) }
+    assert world.progress.pawned
+    assert world.progress.rituals.len() == 5
+    let saved = Progress.parse(std.json.encode(world.progress))
+    assert saved == world.progress
+    world.start_mode(MODE_DUNGEON)
+    assert world.tool_limit == 3
+    assert world.regen == 0.0
+    assert world.seals_open == 2
+    assert world.fee_factor > 2.0
+    world.fees = 100.0
+    world.finish(false)
+    assert world.progress.fees > 200
+}
+
+test "a charged pylon helps now and strengthens later ones" {
+    let world = in_lobby(1)
+    world.start_mode(MODE_DUNGEON)
+    let first = world.progress.pylon_value(0)
+    let before = world.stat(OWNER_HERO, STAT_DAMAGE)
+    world.sites = [Site { kind: SITE_PYLON, x: 0.0, y: 0.0 }]
+    for _ in 0..400 {
+        world.health = world.health_full
+        world.run_sites()
+    }
+    assert world.sites_done == 1
+    assert std.f32.abs(world.stat(OWNER_HERO, STAT_DAMAGE) - before - first) < 0.001
+    assert world.progress.pylons[0] == 1
+    assert world.progress.pylon_value(0) > first
+}
+
+test "the altar takes health and never kills" {
+    let world = in_lobby(1)
+    world.start_mode(MODE_DUNGEON)
+    world.health = 1.0
+    world.finish_site(Site { kind: SITE_ALTAR, x: 0.0, y: 0.0 })
+    assert world.health > 0.5
+    assert world.seals_open == 1
+}
+
+test "a held circle calls a crowd and gives equipment" {
+    let world = in_lobby(1)
+    world.start_mode(MODE_DUNGEON)
+    world.sites = [Site { kind: SITE_RITUAL, x: 0.0, y: 0.0 }]
+    for _ in 0..1100 { world.run_sites() }
+    assert world.found.len() == 1
+    assert world.enemies.len() > 15
+}
+
+test "the arena is closed, faster and never won" {
+    let world = in_lobby(1)
+    world.start_mode(MODE_ARENA)
+    world.levels_open = 0
+    for _ in 0..600 {
+        world.health = world.health_full
+        world.phase = .Playing
+        world.step(Input { held: KEY_RIGHT })
+    }
+    assert std.f32.hypot(world.hero_x, world.hero_y) < ARENA_RADIUS + 1.0
+    assert world.minutes() > world.seconds / 60.0 * 1.9
+    world.seconds = 95.0
+    world.finish(false)
+    assert world.progress.wave_best == 4
+    assert world.progress.best_seconds == 0
+}
+
+test "a settled boss opens the next tier and sends equipment home" {
+    let world = in_lobby(1)
+    world.enter_building(BUILDING_BOSS)
+    world.start_mode(MODE_BOSS)
+    assert world.levels_open == HUNT_LEVELS
+    assert world.enemies.len() == 1
+    world.enemies[0].health = 0.0
+    world.bury_dead()
+    assert world.phase == .Won
+    assert world.progress.boss_best == 1
+    assert world.progress.item_count() == 1
+    assert world.progress.wins == 0
+    world.tap(KEY_CONFIRM)
+    assert world.phase == .Lobby
+    world.enter_building(BUILDING_BOSS)
+    assert world.boss_tier == 2
+}
+
+test "steam hurts the crowd and the hero" {
+    let world = in_lobby(1)
+    world.progress.place = 2
+    world.progress.best_seconds = 900
+    world.start_mode(MODE_DUNGEON)
+    world.vents = [Vent { x: 0.0, y: 0.0, left: 0.01 }]
+    world.add_enemy(KIND_DEBTOR, false)
+    world.enemies[0].x = 20.0
+    world.enemies[0].y = 0.0
+    world.sort_cells()
+    let health = world.health
+    world.run_vents()
+    assert world.health < health
+    assert world.enemies[0].health <= 0.0
+}
+
+test "a late shift starts with tools and a crowd" {
+    let world = in_lobby(1)
+    world.start_late(15.0, MODE_DUNGEON, 1, 2)
+    assert world.phase == .Playing
+    assert world.tools.len() > 2
+    assert world.minutes() >= 15.0
+    for _ in 0..300 { world.step(Input {}) }
+    assert world.enemies.len() > 50
+    world.draw()
+    assert world.stage.lamps <= 60
+}

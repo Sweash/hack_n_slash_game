@@ -1,0 +1,88 @@
+/// Vectors, joints and noise. World: x to the right, y up, z towards the viewer.
+namespace art
+
+@derive(Copy) pub struct Vec3 { x: f32, y: f32, z: f32 }
+
+@inline pub fn vec(x: f32, y: f32, z: f32) -> Vec3 { Vec3 { x: x, y: y, z: z } }
+@inline pub fn Vec3.add(first: Vec3, other: Vec3) -> Vec3 { vec(first.x + other.x, first.y + other.y, first.z + other.z) }
+@inline pub fn Vec3.sub(first: Vec3, other: Vec3) -> Vec3 { vec(first.x - other.x, first.y - other.y, first.z - other.z) }
+@inline pub fn Vec3.times(first: Vec3, factor: f32) -> Vec3 { vec(first.x * factor, first.y * factor, first.z * factor) }
+@inline pub fn Vec3.mul(first: Vec3, other: Vec3) -> Vec3 { vec(first.x * other.x, first.y * other.y, first.z * other.z) }
+@inline pub fn Vec3.dot(first: Vec3, other: Vec3) -> f32 { first.x * other.x + first.y * other.y + first.z * other.z }
+@inline pub fn Vec3.length(first: Vec3) -> f32 { first.dot(first).sqrt() }
+@inline pub fn Vec3.unit(first: Vec3) -> Vec3 { first.times(1.0 / std.f32.max(first.length(), 0.00001)) }
+@inline pub fn Vec3.mix(first: Vec3, other: Vec3, share: f32) -> Vec3 { first.add(other.sub(first).times(share)) }
+pub fn Vec3.cross(first: Vec3, other: Vec3) -> Vec3 {
+    vec(first.y * other.z - first.z * other.y, first.z * other.x - first.x * other.z, first.x * other.y - first.y * other.x)
+}
+
+@inline pub fn mix(first: f32, other: f32, share: f32) -> f32 { first + (other - first) * share }
+@inline pub fn clamp01(value: f32) -> f32 { std.f32.min(1.0, std.f32.max(0.0, value)) }
+@inline pub fn ramp(low: f32, high: f32, value: f32) -> f32 {
+    let share = clamp01((value - low) / (high - low))
+    share * share * (3.0 - 2.0 * share)
+}
+@inline pub fn pair_length(x: f32, y: f32) -> f32 { (x * x + y * y).sqrt() }
+
+/// A joint: a place and three axes. All calls return a new joint.
+@derive(Copy) pub struct Joint { at: Vec3, right: Vec3, up: Vec3, front: Vec3 }
+
+pub fn Joint.root() -> Joint {
+    Joint { at: vec(0.0, 0.0, 0.0), right: vec(1.0, 0.0, 0.0), up: vec(0.0, 1.0, 0.0), front: vec(0.0, 0.0, 1.0) }
+}
+pub fn Joint.place(joint: Joint, spot: Vec3) -> Vec3 {
+    joint.at.add(joint.right.times(spot.x)).add(joint.up.times(spot.y)).add(joint.front.times(spot.z))
+}
+pub fn Joint.go(joint: Joint, x: f32, y: f32, z: f32) -> Joint { Joint { at: joint.place(vec(x, y, z)), ..joint } }
+/// Tilts forward (positive: the head goes to the front).
+pub fn Joint.pitch(joint: Joint, angle: f32) -> Joint {
+    let sine = angle.sin()
+    let cosine = angle.cos()
+    Joint { up: joint.up.times(cosine).add(joint.front.times(sine)), front: joint.front.times(cosine).sub(joint.up.times(sine)), ..joint }
+}
+/// Turns around the upright axis (positive: from front to the right axis).
+pub fn Joint.yaw(joint: Joint, angle: f32) -> Joint {
+    let sine = angle.sin()
+    let cosine = angle.cos()
+    Joint { front: joint.front.times(cosine).add(joint.right.times(sine)), right: joint.right.times(cosine).sub(joint.front.times(sine)), ..joint }
+}
+/// Leans sideways (positive: the head goes towards the right axis).
+pub fn Joint.roll(joint: Joint, angle: f32) -> Joint {
+    let sine = angle.sin()
+    let cosine = angle.cos()
+    Joint { up: joint.up.times(cosine).add(joint.right.times(sine)), right: joint.right.times(cosine).sub(joint.up.times(sine)), ..joint }
+}
+/// A joint at `start` whose up axis points to `finish` (both in the space of `joint`).
+pub fn Joint.aim(joint: Joint, start: Vec3, finish: Vec3) -> Joint {
+    let from_world = joint.place(start)
+    let up = joint.place(finish).sub(from_world).unit()
+    let helper = if up.dot(joint.front).abs() < 0.9 { joint.front } else { joint.up }
+    let right = up.cross(helper).unit()
+    Joint { at: from_world, right: right, up: up, front: right.cross(up) }
+}
+
+@overflow(wrap) @inline fn hash(x: i32, y: i32, z: i32) -> f32 {
+    let mixed: u32 = x.to_u32() * 374761393 + y.to_u32() * 668265263 + z.to_u32() * 2147483647
+    let first = (mixed ^ (mixed >> 13)) * 1274126177
+    let second = first ^ (first >> 16)
+    (second & 65535).to_f32() / 65535.0
+}
+
+/// Value noise from 0 to 1.
+pub fn noise(spot: Vec3) -> f32 {
+    let base_x = spot.x.floor()
+    let base_y = spot.y.floor()
+    let base_z = spot.z.floor()
+    let share_x = ramp(0.0, 1.0, spot.x - base_x)
+    let share_y = ramp(0.0, 1.0, spot.y - base_y)
+    let share_z = ramp(0.0, 1.0, spot.z - base_z)
+    let cell_x = base_x.to_i32()
+    let cell_y = base_y.to_i32()
+    let cell_z = base_z.to_i32()
+    let near = mix(mix(hash(cell_x, cell_y, cell_z), hash(cell_x + 1, cell_y, cell_z), share_x), mix(hash(cell_x, cell_y + 1, cell_z), hash(cell_x + 1, cell_y + 1, cell_z), share_x), share_y)
+    let far = mix(mix(hash(cell_x, cell_y, cell_z + 1), hash(cell_x + 1, cell_y, cell_z + 1), share_x), mix(hash(cell_x, cell_y + 1, cell_z + 1), hash(cell_x + 1, cell_y + 1, cell_z + 1), share_x), share_y)
+    mix(near, far, share_z)
+}
+pub fn rough_noise(spot: Vec3) -> f32 { noise(spot) * 0.55 + noise(spot.times(2.1)) * 0.3 + noise(spot.times(4.3)) * 0.15 }
+/// Random number from 0 to 1 for a step of a loop.
+pub fn chance(step: u64, salt: u64) -> f32 { hash(step.to_i32(), salt.to_i32(), 7) }

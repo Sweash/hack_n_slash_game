@@ -1,0 +1,291 @@
+/// Equipment: rolling, wearing, merging, mailing home, and the wardrobe.
+namespace game
+
+/// Merges never end, but above this a saved piece would stop being a number.
+const VALUE_LIMIT: f32 = 10000000.0
+/// Numbers per piece in the saved locker.
+pub const ITEM_NUMBERS: u64 = 12
+
+/// A piece of equipment. `home` is its place in the locker plus 1, or 0 if it was found in this run.
+@derive(Copy, Eq, Show) pub struct Item {
+    pub slot: u64 = 0
+    pub rarity: u64 = 0
+    pub office: u64 = 0
+    pub merges: u64 = 0
+    pub stats: [u64; 4] = [15, 15, 15, 15]
+    pub values: [f32; 4] = [0.0, 0.0, 0.0, 0.0]
+    pub real: bool = false
+    pub home: u64 = 0
+}
+
+pub fn Item.name(item: Item) -> str {
+    let name = "${RARITY_NAMES[item.rarity]} ${SETS[item.office].name} ${SLOT_NAMES[item.slot]}"
+    if item.merges > 0 { name.push(" +${item.merges}") }
+    name
+}
+
+pub fn Progress.item_count(progress: Progress) -> u64 { progress.locker.len() / ITEM_NUMBERS }
+
+pub fn Progress.item(progress: Progress, place: u64) -> Item {
+    let start = place * ITEM_NUMBERS
+    let item = Item {
+        slot: progress.locker[start].to_u64(),
+        rarity: progress.locker[start + 1].to_u64(),
+        office: progress.locker[start + 2].to_u64(),
+        merges: std.num.min(progress.locker[start + 3].to_u64(), SAVE_LIMIT / 1000),
+        real: true,
+        home: place + 1,
+    }
+    for index in 0..4 {
+        item.stats[index] = progress.locker[start + 4 + index].to_u64()
+        item.values[index] = std.f32.clamp(progress.locker[start + 8 + index], -VALUE_LIMIT, VALUE_LIMIT)
+    }
+    item
+}
+
+fn Item.numbers(item: Item) -> [f32; 12] {
+    [
+        item.slot.to_f32(), item.rarity.to_f32(), item.office.to_f32(), item.merges.to_f32(),
+        item.stats[0].to_f32(), item.stats[1].to_f32(), item.stats[2].to_f32(), item.stats[3].to_f32(),
+        item.values[0], item.values[1], item.values[2], item.values[3],
+    ]
+}
+
+/// A damaged locker is emptied instead of stopping the game.
+pub fn Progress.repair_locker(mut progress: Progress) {
+    let sound = progress.locker.len() % ITEM_NUMBERS == 0 && progress.item_count() <= LOCKER_LIMIT
+    if sound {
+        for place in 0..progress.item_count() {
+            let item = progress.item(place)
+            if item.slot >= SLOT_COUNT || item.rarity >= RARITY_NAMES.len() || item.office >= SETS.len() { sound = false }
+            for index in 0..4 {
+                if item.stats[index] >= STAT_WIDTH || !std.f32.is_finite(progress.locker[place * ITEM_NUMBERS + 8 + index]) { sound = false }
+            }
+        }
+    }
+    if !sound { progress.locker.clear() }
+    let dressed: Vec<u64> = Vec.filled(SLOT_COUNT, 0)
+    for slot in 0..std.num.min(progress.dressed.len(), SLOT_COUNT) { dressed[slot] = progress.dressed[slot] }
+    progress.dressed = dressed
+    for slot in 0..SLOT_COUNT {
+        let home = progress.dressed[slot]
+        if home > progress.item_count() { progress.dressed[slot] = 0 }
+        else if home > 0 && progress.item(home - 1).slot != slot { progress.dressed[slot] = 0 }
+    }
+}
+
+/// Puts on what the wardrobe says and recalculates.
+fn World.dress(mut world: World) {
+    world.progress.repair_locker()
+    world.worn.clear()
+    for slot in 0..SLOT_COUNT {
+        let home = world.progress.dressed[slot]
+        let item = if home > 0 { world.progress.item(home - 1) } else { Item { slot } }
+        world.worn.push(item)
+    }
+    world.sum_gear()
+}
+
+pub fn World.set_pieces(world: World, office: u64) -> u64 {
+    let count: u64 = 0
+    for item in world.worn { if item.real && item.office == office { count += 1 } }
+    count
+}
+
+pub fn World.sum_gear(mut world: World) {
+    world.gear_sum = Vec.filled(STAT_WIDTH, 0.0)
+    for item in world.worn {
+        if !item.real { continue }
+        for index in 0..4 { world.gear_sum[item.stats[index]] += item.values[index] }
+    }
+    for office in 0..SETS.len() {
+        let pieces = world.set_pieces(office)
+        if pieces >= 2 { world.gear_sum[SETS[office].two_stat] += SETS[office].two_value }
+        if pieces >= 4 { world.gear_sum[SETS[office].four_stat] += SETS[office].four_value }
+    }
+    world.gear_sum[STAT_NONE] = 0.0
+}
+
+/// A new piece. Later minutes and harder cases give higher values, `lift` raises the rarity.
+pub fn World.roll_item(mut world: World, lift: u64) -> Item {
+    let roll = world.rng.below(100) + lift * 35 + std.num.min(world.case_level * 4, 40)
+    let rarity: u64 = if roll < 50 { 0 } else if roll < 82 { 1 } else if roll < 100 { 2 } else if world.rng.below(3) == 0 { 3 } else { 2 }
+    let slot = world.rng.below(SLOT_COUNT)
+    let office = world.rng.below(SETS.len())
+    let item = Item { slot, rarity, office, real: true }
+    let growth = (1.0 + world.minutes() * 0.05) * (1.0 + 0.15 * world.case_level.to_f32())
+    let order: Vec<u64> = []
+    for index in 0..GEAR_STATS.len() { order.push(index) }
+    world.rng.shuffle(mut order)
+    let count = std.num.min(rarity + 2, 4)
+    for index in 0..count {
+        let kind = GEAR_STATS[order[index]]
+        item.stats[index] = kind.stat
+        item.values[index] = kind.value * growth * world.rng.range_f32(0.8, 1.25)
+    }
+    // Cursed pieces are much stronger and cost health.
+    if rarity == 3 {
+        for index in 0..3 { item.values[index] = item.values[index] * 2.2 }
+        item.stats[3] = STAT_HEALTH
+        item.values[3] = -30.0
+    }
+    item
+}
+
+pub fn World.item_score(world: World, item: Item) -> f32 {
+    if !item.real { return 0.0 }
+    let score: f32 = 0.0
+    for index in 0..4 { score += item.values[index] * world.stat_weight(item.stats[index]) }
+    let pieces = world.set_pieces(item.office)
+    if pieces == 1 || pieces == 3 { score += 0.12 }
+    score
+}
+
+pub fn World.open_gear(mut world: World) {
+    world.phase = .Gear
+    world.open_seconds = 0.0
+    world.selected = 0
+    world.sounds.push(SOUND_GEAR)
+}
+
+fn World.close_gear(mut world: World) {
+    let last = world.found.len() - 1
+    world.found.truncate(last)
+    world.sum_gear()
+    world.refresh_sheets()
+    world.phase = .Playing
+}
+
+/// 0 wears the find, 1 merges it into the worn piece, 2 mails it to the wardrobe, 3 leaves it.
+pub fn World.decide_gear(mut world: World, choice: u64) {
+    if world.found.len() == 0 { return }
+    let item = world.found[world.found.len() - 1]
+    match choice {
+        0 => {
+            // The piece that comes off keeps its merges at home.
+            world.keep_merges()
+            world.worn[item.slot] = item
+        }
+        1 => {
+            if !world.worn[item.slot].real {
+                world.sounds.push(SOUND_DENY)
+                return
+            }
+            let factor = 1.0 + MERGE_GROWTH * (item.rarity + 1).to_f32() / (1.0 + 2.0 * MERGE_GROWTH * world.worn[item.slot].merges.to_f32())
+            for index in 0..4 {
+                if world.worn[item.slot].values[index] > 0.0 { world.worn[item.slot].values[index] = std.f32.min(world.worn[item.slot].values[index] * factor, VALUE_LIMIT) }
+            }
+            world.worn[item.slot].merges += 1
+            world.count(COUNT_MERGES, 1)
+        }
+        2 => {
+            if world.parcels == 0 || world.progress.item_count() >= LOCKER_LIMIT {
+                world.sounds.push(SOUND_DENY)
+                return
+            }
+            world.parcels -= 1
+            for number in item.numbers() { world.progress.locker.push(number) }
+            world.save_pending = true
+        }
+        _ => world.fees += 3.0
+    }
+    world.sounds.push(SOUND_SIGN)
+    world.close_gear()
+}
+
+fn World.step_gear(mut world: World, input: Input, pressed: u32) {
+    world.open_seconds += STEP_SECONDS
+    if world.auto_sign {
+        if world.open_seconds > 0.3 { world.decide_automatically() }
+        return
+    }
+    if world.open_seconds < 0.3 { return }
+    if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % 4 }
+    if pressed & KEY_LEFT != 0 { world.selected = (world.selected + 3) % 4 }
+    for index in 0..4 {
+        if world.hovers(gear_area(index)) { world.selected = index }
+        let clicked = pressed & KEY_POINTER != 0 && gear_area(index).holds(input.pointer_x, input.pointer_y)
+        if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
+            world.decide_gear(index)
+            return
+        }
+    }
+    if pressed & (KEY_CONFIRM | KEY_ACTION) != 0 { world.decide_gear(world.selected) }
+}
+
+fn World.decide_automatically(mut world: World) {
+    let item = world.found[world.found.len() - 1]
+    let worn = world.worn[item.slot]
+    let better = world.item_score(item) > world.item_score(worn) * 1.1
+    let room = world.parcels > 0 && world.progress.item_count() < LOCKER_LIMIT
+    world.tell("Found: ${item.name()}")
+    if room && item.rarity >= 2 { world.decide_gear(2) }
+    else if !worn.real || better { world.decide_gear(0) }
+    else { world.decide_gear(1) }
+}
+
+/// Pieces that came from the wardrobe keep the merges of the run.
+fn World.keep_merges(mut world: World) {
+    for item in world.worn {
+        if !item.real || item.home == 0 { continue }
+        let start = (item.home - 1) * ITEM_NUMBERS
+        if start + ITEM_NUMBERS > world.progress.locker.len() { continue }
+        let numbers = item.numbers()
+        for index in 0..ITEM_NUMBERS { world.progress.locker[start + index] = numbers[index] }
+    }
+}
+
+pub fn World.toggle_item(mut world: World, place: u64) {
+    if place >= world.progress.item_count() { return }
+    let slot = world.progress.item(place).slot
+    world.progress.dressed[slot] = if world.progress.dressed[slot] == place + 1 { 0 } else { place + 1 }
+    world.save_pending = true
+    world.sounds.push(SOUND_GEAR)
+    world.reset_run()
+}
+
+pub fn World.scrap_item(mut world: World, place: u64) {
+    if place >= world.progress.item_count() { return }
+    let item = world.progress.item(place)
+    for slot in 0..SLOT_COUNT {
+        if world.progress.dressed[slot] == place + 1 { world.progress.dressed[slot] = 0 }
+        else if world.progress.dressed[slot] > place + 1 { world.progress.dressed[slot] -= 1 }
+    }
+    let start = place * ITEM_NUMBERS
+    for index in start + ITEM_NUMBERS..world.progress.locker.len() { world.progress.locker[index - ITEM_NUMBERS] = world.progress.locker[index] }
+    world.progress.locker.truncate(world.progress.locker.len() - ITEM_NUMBERS)
+    world.progress.fees += 15 * (item.rarity + 1) + 5 * item.merges
+    world.save_pending = true
+    world.sounds.push(SOUND_SHRED)
+    world.reset_run()
+}
+
+fn World.step_wardrobe(mut world: World, input: Input, pressed: u32) {
+    let click = pressed & KEY_POINTER != 0
+    let count = world.progress.item_count()
+    if pressed & (KEY_PAUSE | KEY_WARDROBE) != 0 || click && BACK_AREA.holds(input.pointer_x, input.pointer_y) {
+        world.phase = .Lobby
+        return
+    }
+    if count == 0 { return }
+    if pressed & KEY_RIGHT != 0 { world.selected += 1 }
+    if pressed & KEY_LEFT != 0 && world.selected > 0 { world.selected -= 1 }
+    if pressed & KEY_DOWN != 0 { world.selected += LOCKER_COLUMNS }
+    if pressed & KEY_UP != 0 && world.selected >= LOCKER_COLUMNS { world.selected -= LOCKER_COLUMNS }
+    world.selected = std.num.min(world.selected, count - 1)
+    if click {
+        for place in 0..count {
+            if !locker_area(place).holds(input.pointer_x, input.pointer_y) { continue }
+            // The first click only looks, so that nothing is worn or scrapped by accident.
+            if world.selected == place { world.toggle_item(place) }
+            world.selected = place
+            return
+        }
+        for slot in 0..SLOT_COUNT { if doll_slot_area(slot).holds(input.pointer_x, input.pointer_y) && world.progress.dressed[slot] > 0 { world.toggle_item(world.progress.dressed[slot] - 1) } }
+        if WEAR_AREA.holds(input.pointer_x, input.pointer_y) { world.toggle_item(world.selected) }
+        if SCRAP_AREA.holds(input.pointer_x, input.pointer_y) { world.scrap_item(world.selected) }
+        return
+    }
+    if pressed & (KEY_CONFIRM | KEY_ACTION) != 0 { world.toggle_item(world.selected) }
+    else if pressed & KEY_SHRED != 0 { world.scrap_item(world.selected) }
+}

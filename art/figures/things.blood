@@ -1,0 +1,438 @@
+/// Shots, prizes and places in the field. All stand upright or tilted to the viewer.
+namespace art
+
+fn paper_clip(mut scene: Scene, root: Joint, pose: Pose) {
+    let steel = scene.paint(Paint { color: 0xdfe8f8, other: 0x9fb0cc, relief: 0.0, gloss: 0.9, metal: 0.6, glow: 0.1 })
+    let clip = root.go(0.0, 14.0, 0.0).pitch(-0.75).roll(1.05)
+    scene.body(0.5)
+    let spots = [vec(-9.0, -14.0, 0.0), vec(-9.0, 22.0, 0.0), vec(-5.0, 28.0, 0.0), vec(3.0, 28.0, 0.0), vec(8.0, 22.0, 0.0), vec(8.0, -18.0, 0.0), vec(4.0, -23.0, 0.0), vec(-1.0, -23.0, 0.0), vec(-4.0, -18.0, 1.0), vec(-4.0, 14.0, 1.6), vec(-1.0, 19.0, 1.6), vec(3.0, 14.0, 1.6), vec(3.0, -10.0, 1.6)]
+    for step in 1..13u64 { scene.limb(clip, spots[step - 1], spots[step], 2.3, 2.3, steel) }
+}
+
+fn red_letter(mut scene: Scene, root: Joint, pose: Pose) {
+    let red = scene.paint(Paint { color: 0xf0304a, other: 0xb01830, relief: 0.05, gloss: 0.25, glow: 0.15 })
+    let deep = scene.paint(Paint { color: 0xa81430, gloss: 0.2 })
+    let gold = scene.paint(gold_paint())
+    let letter = root.go(0.0, 12.0, 0.0).pitch(-0.7).roll(0.14)
+    scene.body(0.0)
+    scene.crate(letter, 20.0, 13.0, 1.6, 1.0, red)
+    for side in [-1.0f32, 1.0] {
+        scene.limb(letter, vec(side * 19.0, 12.0, 1.4), vec(0.0, -1.0, 2.4), 1.0, 1.2, deep)
+        scene.limb(letter, vec(side * 19.0, -12.0, 1.2), vec(side * 6.0, -1.0, 1.8), 0.7, 0.7, deep)
+    }
+    scene.body(1.0)
+    scene.egg(letter.go(0.0, 0.0, 2.4), 5.6, 5.6, 1.8, gold)
+}
+
+fn coin(mut scene: Scene, root: Joint, pose: Pose) {
+    let gold = scene.paint(Paint { color: 0xffc83a, other: 0xd07a14, relief: 0.05, gloss: 0.9, metal: 0.7, glow: 0.12 })
+    let deep = scene.paint(Paint { color: 0xe08a18, other: 0xa85a10, gloss: 0.6, metal: 0.6 })
+    // Half a turn in eight frames, both sides look the same.
+    let disc = root.go(0.0, 15.0, 0.0).pitch(-0.35).yaw(pose.walk * 0.5).pitch(1.57)
+    scene.body(0.0)
+    scene.cone(disc, 1.8, 13.0, 13.0, deep, .{ round: 0.8 })
+    scene.ring(disc, 13.0, 2.6, gold, .{})
+    for face in [-1.0f32, 1.0] {
+        scene.body(0.6)
+        // A skull as value.
+        scene.egg(disc.go(0.0, face * 2.0, -1.6), 6.4, 1.8, 6.0, gold)
+        scene.egg(disc.go(0.0, face * 2.0, 4.6), 3.8, 1.6, 3.6, gold)
+        scene.carve(0.3)
+        for side in [-1.0f32, 1.0] { scene.ball(disc.go(side * 2.6, face * 3.8, -1.0), 1.7, deep) }
+    }
+}
+
+fn paper_ball(mut scene: Scene, root: Joint, pose: Pose) {
+    let paper = scene.paint(Paint { color: 0xd8c8b8, other: 0xfffaec, pattern: .Cut, relief: 0.0 })
+    let ball = root.go(0.0, 13.0, 0.0).pitch(pose.walk).roll(0.4)
+    scene.body(1.2)
+    scene.ball(ball, 10.5, paper)
+    for step in 0..14u64 {
+        let turn = chance(step, 31) * std.f32.TAU
+        let tilt = (chance(step, 32) - 0.5) * 2.8
+        let spot = vec(turn.sin() * tilt.cos(), tilt.sin(), turn.cos() * tilt.cos())
+        scene.crate(ball.go(spot.x * 8.0, spot.y * 8.0, spot.z * 8.0).yaw(turn).pitch(tilt * 1.3 + 0.5), 5.0, 4.4, 3.4, 0.3, paper)
+    }
+}
+
+/// Cut stone with a flat table on top, tilted to the viewer.
+fn Scene.brilliant(mut scene: Scene, middle: Joint, radius: f32, sides: f32, stone: u32, light: u32) {
+    scene.body(0.0)
+    scene.crystal(middle, radius, radius * 1.0, radius * 1.5, sides, stone)
+    scene.carve(0.0)
+    scene.crate(middle.go(0.0, radius * 1.42, 0.0), radius * 2.0, radius, radius * 2.0, 0.0, light)
+}
+
+fn gem(mut scene: Scene, root: Joint, color: u32, other: u32, stones: u64) {
+    let stone = scene.paint(Paint { color: color, other: other, pattern: .Cut, relief: 0.0, gloss: 1.0, glow: 0.5 })
+    let table_face = scene.paint(Paint { color: color, other: other, pattern: .Cut, relief: 0.0, gloss: 0.6, glow: 0.6 })
+    let white = scene.paint(glow_paint(0xffffff))
+    let middle = root.go(0.0, 20.0, 0.0).pitch(-0.28).roll(0.16)
+    scene.brilliant(middle, 13.0, 8.0, stone, table_face)
+    for step in 1..stones {
+        let side: f32 = if step % 2 == 0 { 1.0 } else { -1.0 }
+        scene.brilliant(root.go(side * (12.0 + step.to_f32() * 0.8), 10.0 - step.to_f32() * 0.6, 6.0 - step.to_f32() * 1.4).pitch(-0.2).roll(side * 0.55), 8.4 - step.to_f32() * 0.5, 6.0, stone, table_face)
+    }
+    // Sparkle in the corner of the table.
+    scene.body(0.0)
+    let spark = middle.go(-6.6, 8.6, 6.0)
+    for step in 0..4u64 {
+        let turn = step.to_f32() * 1.5708
+        scene.limb(spark, vec(0.0, 0.0, 0.0), vec(turn.sin() * 6.4, turn.cos() * 6.4, 2.0), 1.3, 0.2, white)
+    }
+}
+fn gem_small(mut scene: Scene, root: Joint, pose: Pose) { gem(mut scene, root, 0x2f8cff, 0xb4f0ff, 1) }
+fn gem_medium(mut scene: Scene, root: Joint, pose: Pose) { gem(mut scene, root, 0x24d060, 0xd8ffb0, 3) }
+fn gem_large(mut scene: Scene, root: Joint, pose: Pose) { gem(mut scene, root, 0xff3fa4, 0xffd8f4, 5) }
+
+fn sandwich(mut scene: Scene, root: Joint, pose: Pose) {
+    let bread = scene.paint(Paint { color: 0xf0b45c, other: 0xc47a30, relief: 0.2, gloss: 0.4, glow: 0.08 })
+    let crumb = scene.paint(Paint { color: 0xffe8bc, other: 0xe8c488, relief: 0.4 })
+    let salad = scene.paint(Paint { color: 0x62c83e, other: 0x2f8a28, pattern: .Folds, size: 5.0, relief: 0.6 })
+    let tomato = scene.paint(Paint { color: 0xf0402c, gloss: 0.7 })
+    let cheese = scene.paint(Paint { color: 0xffd23a, gloss: 0.4 })
+    let ham = scene.paint(Paint { color: 0xf09a9a, other: 0xd06a74, gloss: 0.4 })
+    let wood = scene.paint(Paint { color: 0xf4dca8 })
+    let olive = scene.paint(Paint { color: 0x7fae2c, gloss: 0.8 })
+    let plate = root.go(0.0, 0.0, 0.0).yaw(0.3)
+    scene.body(1.0)
+    scene.crate(plate.go(0.0, 5.0, 0.0), 21.0, 4.6, 15.0, 4.0, bread)
+    scene.crate(plate.go(0.0, 8.0, 0.0), 19.4, 2.2, 13.6, 1.4, crumb)
+    scene.body(0.0)
+    scene.cone(plate.go(0.0, 11.0, 0.0), 1.8, 23.0, 21.0, salad, .{ round: 1.0, squash: 0.74, waves: 13.0, depth: 2.6 })
+    scene.crate(plate.go(0.0, 13.6, 0.0).yaw(0.12), 21.0, 1.2, 15.0, 0.6, cheese)
+    for side in [-1.0f32, 1.0] { scene.cone(plate.go(side * 10.0, 16.0, 3.0), 1.5, 10.4, 10.4, tomato, .{ round: 1.0 }) }
+    scene.crate(plate.go(0.0, 18.4, 0.0), 20.0, 1.2, 14.4, 0.8, ham)
+    scene.body(3.0)
+    scene.crate(plate.go(0.0, 23.0, 0.0), 20.0, 4.0, 14.0, 3.6, bread)
+    scene.egg(plate.go(0.0, 25.0, 0.0), 18.0, 6.0, 12.0, bread)
+    scene.body(0.0)
+    scene.limb(plate, vec(2.0, 26.0, 0.0), vec(4.0, 46.0, 1.0), 0.9, 0.9, wood)
+    scene.egg(plate.go(3.6, 40.0, 0.8), 3.8, 4.6, 3.8, olive)
+}
+
+fn stamp_prize(mut scene: Scene, root: Joint, pose: Pose) {
+    let wood = scene.paint(Paint { color: 0xd8843a, other: 0x8a441a, pattern: .Wood, size: 5.0, gloss: 0.6 })
+    let red = scene.paint(Paint { color: 0xff2c48, other: 0xb01430, gloss: 0.5, glow: 0.3 })
+    let gold = scene.paint(gold_paint())
+    let stamp = root.go(0.0, 1.0, 0.0).roll(0.24).yaw(0.4)
+    scene.body(0.0)
+    scene.crate(stamp.go(0.0, 2.4, 0.0), 17.0, 2.4, 12.0, 1.2, red)
+    scene.body(2.0)
+    scene.crate(stamp.go(0.0, 8.4, 0.0), 18.0, 4.0, 13.0, 2.4, wood)
+    scene.cone(stamp.go(0.0, 16.0, 0.0), 5.0, 9.0, 4.4, wood, .{ round: 1.5 })
+    scene.limb(stamp, vec(0.0, 18.0, 0.0), vec(0.0, 32.0, 0.0), 4.4, 5.4, wood)
+    scene.ball(stamp.go(0.0, 37.0, 0.0), 8.6, wood)
+    scene.body(0.0)
+    scene.ring(stamp.go(0.0, 21.0, 0.0), 5.4, 1.8, gold, .{})
+    scene.crate(stamp.go(0.0, 8.4, 13.0), 9.0, 2.4, 0.8, 0.5, gold)
+}
+
+fn seal_prize(mut scene: Scene, root: Joint, pose: Pose) {
+    let wax = scene.paint(Paint { color: 0xe0243e, other: 0x9a1028, relief: 0.15, gloss: 0.8, glow: 0.12 })
+    let gold = scene.paint(gold_paint())
+    let ribbon = scene.paint(Paint { color: 0x4a5fd0, other: 0x2a3890, pattern: .Bands, size: 5.0, relief: 0.0, gloss: 0.3 })
+    let seal = root.go(0.0, 22.0, 0.0).pitch(1.0)
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] { scene.sheet(root.go(side * 7.0, 8.0, 4.0).pitch(-0.4).roll(side * -0.4), 5.4, 14.0, 1.0, ribbon, .{ round: 0.6, waves: 1.0 }) }
+    scene.body(3.5)
+    scene.cone(seal, 3.2, 17.0, 15.0, wax, .{ round: 2.4 })
+    for step in 0..9u64 {
+        let turn = step.to_f32() * std.f32.TAU / 9.0
+        scene.ball(seal.go(turn.sin() * 16.0, -0.6, turn.cos() * 16.0), 4.0 + chance(step, 3) * 2.0, wax)
+    }
+    scene.body(0.0)
+    scene.ring(seal.go(0.0, 3.2, 0.0), 11.4, 1.5, gold, .{})
+    // Crowned skull in the middle.
+    scene.body(1.0)
+    scene.egg(seal.go(0.0, 3.4, 0.6), 6.0, 2.4, 5.4, gold)
+    scene.egg(seal.go(0.0, 3.4, 5.4), 3.6, 2.0, 3.2, gold)
+    for step in 0..3u64 { scene.limb(seal, vec((step.to_f32() - 1.0) * 4.0, 3.6, -4.0), vec((step.to_f32() - 1.0) * 5.6, 3.6, -9.0), 1.6, 0.7, gold) }
+    scene.carve(0.3)
+    for side in [-1.0f32, 1.0] { scene.ball(seal.go(side * 2.6, 5.8, 1.0), 1.9, wax) }
+}
+
+fn parcel(mut scene: Scene, root: Joint, pose: Pose) {
+    let card = scene.paint(Paint { color: 0xd09a58, other: 0xa06c34, relief: 0.15 })
+    let ribbon = scene.paint(Paint { color: 0xe8304a, gloss: 0.6, glow: 0.08 })
+    let label = scene.paint(Paint { color: 0xfff6e0, other: 0x504060, pattern: .Writing, size: 4.0 })
+    let gold = scene.paint(gold_paint())
+    let box = root.go(0.0, 0.0, 0.0).yaw(0.5)
+    scene.body(0.0)
+    scene.crate(box.go(0.0, 13.0, 0.0), 20.0, 13.0, 16.0, 1.4, card)
+    scene.crate(box.go(0.0, 25.0, 0.0), 21.4, 3.0, 17.4, 1.2, card)
+    scene.crate(box.go(-6.0, 14.0, 0.0), 3.0, 14.6, 17.8, 0.8, ribbon)
+    scene.crate(box.go(0.0, 14.0, 2.0), 21.8, 14.6, 3.0, 0.8, ribbon)
+    scene.crate(box.go(9.0, 11.0, 16.4), 7.4, 5.4, 0.6, 0.4, label)
+    let knot = box.go(-6.0, 30.0, 2.0)
+    scene.body(1.5)
+    scene.ball(knot, 3.8, ribbon)
+    for side in [-1.0f32, 1.0] {
+        scene.bent(knot, vec(0.0, 0.0, 0.0), vec(side * 8.0, 16.0, 0.0), vec(side * 15.0, 6.0, 0.0), 2.4, 3.6, ribbon)
+        scene.bent(knot, vec(side * 15.0, 6.0, 0.0), vec(side * 12.0, -2.0, 0.0), vec(0.0, 0.0, 0.0), 3.6, 2.0, ribbon)
+        scene.limb(knot, vec(0.0, 0.0, 0.0), vec(side * 9.0, -1.0, 9.0), 2.0, 3.0, ribbon)
+    }
+    scene.body(0.0)
+    scene.egg(knot.go(0.0, 2.0, 3.0), 3.0, 3.0, 2.0, gold)
+}
+
+fn magnet(mut scene: Scene, root: Joint, pose: Pose) {
+    let red = scene.paint(Paint { color: 0xf03040, other: 0xb01c30, gloss: 0.8, relief: 0.05, glow: 0.12 })
+    let steel = scene.paint(Paint { color: 0xe4ecf8, other: 0xa0b0c8, gloss: 0.8, metal: 0.5 })
+    let spark = scene.paint(glow_paint(0x8ae8ff))
+    let body = root.go(0.0, 26.0, 0.0).pitch(-0.35).roll(0.35)
+    scene.body(1.0)
+    for step in 0..10u64 {
+        let first = step.to_f32() / 10.0 * std.f32.PI
+        let second = (step.to_f32() + 1.0) / 10.0 * std.f32.PI
+        scene.limb(body, vec(first.cos() * 14.0, 0.0 - first.sin() * 14.0, 0.0), vec(second.cos() * 14.0, 0.0 - second.sin() * 14.0, 0.0), 6.4, 6.4, red)
+    }
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.cone(body.go(side * 14.0, 4.0, 0.0), 5.0, 6.4, 6.4, red, .{ round: 0.6 })
+        scene.cone(body.go(side * 14.0, 13.0, 0.0), 5.0, 6.8, 6.8, steel, .{ round: 1.2 })
+        scene.body(0.0)
+        scene.limb(body, vec(side * 14.0, 21.0, 0.0), vec(side * 10.0, 26.0, 0.0), 1.4, 1.1, spark)
+        scene.limb(body, vec(side * 10.0, 26.0, 0.0), vec(side * 15.0, 29.0, 0.0), 1.1, 1.1, spark)
+        scene.limb(body, vec(side * 15.0, 29.0, 0.0), vec(side * 11.0, 35.0, 0.0), 1.1, 0.4, spark)
+    }
+}
+
+fn bomb(mut scene: Scene, root: Joint, pose: Pose) {
+    let red = scene.paint(Paint { color: 0xe83a2e, other: 0xa81c1c, relief: 0.05, gloss: 0.45 })
+    let paper = scene.paint(Paint { color: 0xffe8c0, other: 0xd0a878 })
+    let ribbon = scene.paint(Paint { color: 0x3a1c5c, gloss: 0.5 })
+    let gold = scene.paint(gold_paint())
+    let fuse = scene.paint(Paint { color: 0xd8c8a0 })
+    let flame = scene.paint(glow_paint(0xff9a1e))
+    let core = scene.paint(glow_paint(0xfff8d0))
+    let bundle = root.go(0.0, 3.0, 0.0).roll(0.16)
+    for step in 0..7u64 {
+        let turn = step.to_f32() * std.f32.TAU / 6.0
+        let far: f32 = if step == 6 { 0.0 } else { 9.6 }
+        let stick = bundle.go(turn.sin() * far, 16.0 + (if step == 6 { 3.0 } else { 0.0 }), turn.cos() * far)
+        scene.body(0.0)
+        scene.cone(stick, 17.0, 5.0, 5.0, red, .{ round: 1.0 })
+        scene.cone(stick.go(0.0, 16.4, 0.0), 1.2, 4.0, 4.0, paper, .{ round: 0.6 })
+    }
+    scene.body(0.0)
+    scene.cone(bundle.go(0.0, 16.0, 0.0), 4.4, 15.4, 15.4, ribbon, .{ round: 1.0 })
+    scene.cone(bundle.go(0.0, 16.0, 14.0).pitch(1.57), 2.6, 6.4, 6.0, gold, .{ round: 1.0 })
+    scene.limb(bundle.go(0.0, 16.0, 17.4), vec(0.0, 0.0, 0.0), vec(0.0, 4.0, 0.0), 0.9, 0.7, ribbon)
+    scene.limb(bundle.go(0.0, 16.0, 17.4), vec(0.0, 0.0, 0.0), vec(3.0, 0.0, 0.0), 0.9, 0.7, ribbon)
+    scene.body(0.5)
+    scene.bent(bundle, vec(0.0, 35.0, 0.0), vec(0.0, 50.0, 0.0), vec(12.0, 46.0, 2.0), 1.6, 1.2, fuse)
+    let spark = bundle.go(13.0, 46.0, 2.0)
+    scene.body(1.0)
+    scene.ball(spark, 3.6, flame)
+    for step in 0..6u64 {
+        let turn = step.to_f32() * std.f32.TAU / 6.0
+        scene.limb(spark, vec(0.0, 0.0, 0.0), vec(turn.sin() * 9.0, turn.cos() * 9.0, 0.0), 1.7, 0.3, flame)
+    }
+    scene.body(0.0)
+    scene.ball(spark.go(0.0, 0.8, 2.0), 2.5, core)
+}
+
+fn rune_stone(mut scene: Scene, root: Joint, pose: Pose) {
+    let stone = scene.paint(Paint { color: 0x787f9c, other: 0x474c66, pattern: .Bone, size: 12.0, relief: 0.6 })
+    let moss = scene.paint(Paint { color: 0x5f8a4a, other: 0x34582c, pattern: .Coins, size: 1.8, relief: 0.8 })
+    let rune = scene.paint(glow_paint(0x57f0ff))
+    let slab = root.go(0.0, 0.0, 0.0).roll(-0.07).pitch(-0.08)
+    scene.body(3.0)
+    scene.crate(slab.go(0.0, 19.0, 0.0), 14.0, 20.0, 6.4, 3.0, stone)
+    scene.egg(slab.go(-1.0, 37.0, 0.0), 14.0, 9.0, 6.4, stone)
+    scene.carve(1.0)
+    scene.crate(slab.go(13.0, 45.0, 0.0).roll(0.7), 6.0, 7.0, 12.0, 0.5, stone)
+    scene.crate(slab.go(-15.0, 14.0, 4.0).roll(0.4), 3.0, 5.0, 6.0, 0.5, stone)
+    // Paragraph sign as rune.
+    scene.body(0.6)
+    let mark = slab.go(0.0, 22.0, 6.6)
+    scene.bent(mark, vec(5.0, 11.0, 0.0), vec(-10.0, 16.0, 0.0), vec(-4.4, 3.0, 0.0), 1.4, 1.5, rune)
+    scene.bent(mark, vec(-4.4, 3.0, 0.0), vec(1.0, 0.0, 0.0), vec(4.4, -4.0, 0.0), 1.5, 1.5, rune)
+    scene.bent(mark, vec(4.4, -4.0, 0.0), vec(9.0, -16.0, 0.0), vec(-5.0, -11.0, 0.0), 1.5, 1.4, rune)
+    scene.bent(mark, vec(-4.4, 3.0, 0.0), vec(-9.0, -3.0, 0.0), vec(0.0, -5.0, 0.0), 1.4, 1.2, rune)
+    scene.bent(mark, vec(4.4, -4.0, 0.0), vec(9.0, 3.0, 0.0), vec(0.0, 4.6, 0.0), 1.4, 1.2, rune)
+    scene.body(3.0)
+    for step in 0..6u64 {
+        let turn = step.to_f32() * 1.05
+        scene.egg(root.go(turn.sin() * 16.0, 2.0, turn.cos() * 9.0).yaw(turn), 6.0 + chance(step, 41) * 3.0, 4.4, 5.0, if step % 2 == 0 { moss } else { stone })
+    }
+}
+
+/// Altar with an offering bowl.
+fn altar(mut scene: Scene, root: Joint, pose: Pose) {
+    let stone = scene.paint(Paint { color: 0x8d86a6, other: 0x55506e, pattern: .Bone, size: 14.0, relief: 0.5 })
+    let deep = scene.paint(Paint { color: 0x5d5776, other: 0x39344e, pattern: .Bricks, size: 16.0, relief: 0.5 })
+    let gold = scene.paint(gold_paint())
+    let cloth = scene.paint(Paint { color: 0xb82038, other: 0x6c0e20, pattern: .Folds, size: 9.0, relief: 0.4 })
+    let blood = scene.paint(Paint { color: 0xff3048, other: 0xff8a5a, gloss: 0.9, glow: 0.75 })
+    let bone = scene.paint(Paint { color: 0xf0e4c4, other: 0xb09a74, pattern: .Bone, size: 6.0 })
+    let dark = scene.paint(Paint { color: 0x180a14 })
+    let wax = scene.paint(Paint { color: 0xf8e4b8, gloss: 0.4 })
+    let flame = scene.paint(glow_paint(0xffb12a))
+    let core = scene.paint(glow_paint(0xfff6c0))
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 4.0, 0.0), 44.0, 4.0, 30.0, 1.6, stone)
+    scene.crate(root.go(0.0, 11.0, 0.0), 37.0, 3.4, 24.0, 1.4, stone)
+    scene.crate(root.go(0.0, 28.0, 0.0), 27.0, 15.0, 15.0, 1.0, deep)
+    scene.crate(root.go(0.0, 45.0, 0.0), 36.0, 3.6, 21.0, 1.6, stone)
+    for side in [-1.0f32, 1.0] {
+        scene.body(1.0)
+        scene.cone(root.go(side * 28.0, 28.0, 12.0), 14.0, 5.0, 4.4, stone, .{ round: 1.0 })
+        scene.ring(root.go(side * 28.0, 16.0, 12.0), 5.4, 1.8, stone, .{})
+        scene.ring(root.go(side * 28.0, 40.0, 12.0), 5.0, 1.8, stone, .{})
+    }
+    scene.body(0.0)
+    scene.sheet(root.go(0.0, 32.0, 22.4), 11.0, 16.0, 0.9, cloth, .{ round: 0.6, waves: 1.0 })
+    scene.crate(root.go(0.0, 49.0, 0.0), 11.0, 0.8, 22.4, 0.6, cloth)
+    scene.crate(root.go(0.0, 17.4, 23.4), 11.4, 1.2, 1.2, 0.6, gold)
+    // Skull on the cloth.
+    let skull = root.go(0.0, 33.0, 24.0)
+    scene.body(1.5)
+    scene.egg(skull, 6.6, 6.0, 3.6, bone)
+    scene.egg(skull.go(0.0, -5.4, 0.6), 4.0, 3.6, 3.0, bone)
+    scene.carve(0.5)
+    for side in [-1.0f32, 1.0] { scene.ball(skull.go(side * 2.8, -0.6, 3.6), 2.1, dark) }
+    // Golden bowl with a glowing liquid.
+    let bowl = root.go(0.0, 49.0, 0.0)
+    scene.body(1.5)
+    scene.cone(bowl.go(0.0, 2.0, 0.0), 2.0, 8.0, 4.0, gold, .{ round: 1.0 })
+    scene.cone(bowl.go(0.0, 9.0, 0.0), 6.0, 5.0, 18.0, gold, .{ round: 1.0 })
+    scene.body(0.0)
+    scene.ring(bowl.go(0.0, 15.0, 0.0), 17.4, 2.0, gold, .{})
+    scene.cone(bowl.go(0.0, 14.4, 0.0), 1.0, 15.8, 15.8, blood, .{ round: 0.6 })
+    scene.ball(bowl.go(5.0, 15.0, 3.0), 2.4, blood)
+    scene.ball(bowl.go(-6.0, 15.0, -2.0), 1.8, blood)
+    for side in [-1.0f32, 1.0] {
+        scene.body(1.0)
+        scene.limb(root, vec(side * 29.0, 49.0, 4.0), vec(side * 29.0, 60.0 + side * 3.0, 4.0), 4.4, 3.6, wax)
+        scene.limb(root, vec(side * 26.0, 49.0, 9.0), vec(side * 26.0, 54.0, 9.0), 3.6, 3.0, wax)
+        flame_at(mut scene, root.go(side * 29.0, 66.0 + side * 3.0, 4.0), 3.8, pose, side, flame, core)
+        flame_at(mut scene, root.go(side * 26.0, 59.0, 9.0), 3.0, pose, side * 2.0, flame, core)
+    }
+}
+
+/// Pylon: a dark needle with a crystal held by claws.
+fn pylon(mut scene: Scene, root: Joint, pose: Pose) {
+    let stone = scene.paint(Paint { color: 0x4d4a72, other: 0x2c2a48, pattern: .Bone, size: 13.0, relief: 0.5, gloss: 0.25 })
+    let light = scene.paint(Paint { color: 0x8480a8, other: 0x55527a, pattern: .Bone, size: 12.0, relief: 0.4 })
+    let gold = scene.paint(gold_paint())
+    let crystal = scene.paint(Paint { color: 0x18a8ff, other: 0xc8f8ff, pattern: .Cut, relief: 0.0, gloss: 1.0, glow: 0.7 })
+    let line = scene.paint(glow_paint(0x54e4ff))
+    scene.body(0.0)
+    scene.cone(root.go(0.0, 4.0, 0.0), 4.0, 30.0, 27.0, light, .{ round: 1.4 })
+    scene.cone(root.go(0.0, 10.0, 0.0), 3.4, 23.0, 21.0, stone, .{ round: 1.2 })
+    scene.ring(root.go(0.0, 7.6, 0.0), 25.0, 1.4, line, .{})
+    for step in 0..4u64 {
+        let corner = root.yaw(0.785 + step.to_f32() * std.f32.HALF_PI)
+        scene.body(1.0)
+        scene.limb(corner, vec(0.0, 12.0, 21.0), vec(0.0, 27.0, 13.0), 5.0, 2.4, light)
+        // Claws around the crystal.
+        scene.body(1.5)
+        scene.bent(corner, vec(0.0, 68.0, 8.0), vec(0.0, 82.0, 23.0), vec(0.0, 98.0, 12.0), 4.0, 0.9, gold)
+    }
+    let shaft = root.yaw(0.785)
+    scene.body(1.0)
+    scene.crate(shaft.go(0.0, 28.0, 0.0), 11.0, 16.0, 11.0, 2.0, stone)
+    scene.crate(shaft.go(0.0, 52.0, 0.0), 9.0, 14.0, 9.0, 2.0, stone)
+    scene.body(0.0)
+    scene.crate(shaft.go(0.0, 41.0, 0.0), 12.0, 2.4, 12.0, 1.0, gold)
+    scene.crate(shaft.go(0.0, 67.0, 0.0), 11.6, 3.0, 11.6, 1.2, gold)
+    for step in 0..4u64 {
+        let face = shaft.yaw(step.to_f32() * std.f32.HALF_PI)
+        scene.body(0.0)
+        scene.limb(face, vec(0.0, 18.0, 11.0), vec(0.0, 34.0, 11.0), 1.5, 1.5, line)
+        scene.limb(face, vec(-4.0, 30.0, 11.0), vec(4.0, 24.0, 11.0), 1.2, 1.2, line)
+        scene.limb(face, vec(0.0, 47.0, 9.0), vec(0.0, 61.0, 9.0), 1.4, 1.4, line)
+        scene.limb(face, vec(-3.4, 52.0, 9.0), vec(3.4, 57.0, 9.0), 1.1, 1.1, line)
+    }
+    scene.body(0.0)
+    scene.crystal(root.go(0.0, 91.0, 0.0).yaw(0.3), 10.4, 26.0, 18.0, 6.0, crystal)
+    for step in 0..3u64 {
+        let turn = step.to_f32() * 2.1 + 0.6
+        scene.crystal(root.go(turn.sin() * 23.0, 84.0 + step.to_f32() * 9.0, turn.cos() * 23.0).roll(0.4), 3.4, 7.0, 5.0, 4.0, crystal)
+    }
+}
+
+fn ritual_candle(mut scene: Scene, root: Joint, pose: Pose) {
+    let wax = scene.paint(Paint { color: 0x6a2a8c, other: 0x40145c, relief: 0.15, gloss: 0.7, glow: 0.12 })
+    let flame = scene.paint(glow_paint(0xb05cff))
+    let core = scene.paint(glow_paint(0xf6e4ff))
+    scene.body(2.5)
+    scene.egg(root.go(0.0, 1.4, 0.0), 13.0, 3.0, 11.0, wax)
+    scene.egg(root.go(7.0, 1.0, 5.0), 6.0, 2.0, 5.0, wax)
+    scene.cone(root.go(0.0, 9.0, 0.0), 9.0, 7.0, 5.8, wax, .{ round: 1.6 })
+    for step in 0..6u64 {
+        let turn = step.to_f32() * 1.05
+        scene.limb(root, vec(turn.sin() * 5.4, 17.0, turn.cos() * 5.4), vec(turn.sin() * 7.4, 15.0 - chance(step, 51) * 10.0, turn.cos() * 7.4), 1.5, 2.1, wax)
+    }
+    flame_at(mut scene, root.go(0.0, 22.5, 0.0), 4.2, pose, 0.4, flame, core)
+}
+
+fn chest_closed(mut scene: Scene, root: Joint, pose: Pose) { chest_with(mut scene, root, false) }
+fn chest_broken(mut scene: Scene, root: Joint, pose: Pose) { chest_with(mut scene, root, true) }
+
+/// Chest of confiscated goods.
+fn chest_with(mut scene: Scene, root: Joint, broken: bool) {
+    let wood = scene.paint(Paint { color: 0xa45c2a, other: 0x55280e, pattern: .Bands, size: 8.0, relief: 0.35, gloss: 0.2 })
+    let iron = scene.paint(iron_paint(0x7484a4))
+    let gold = scene.paint(gold_paint())
+    let inside = scene.paint(Paint { color: 0x2a1220 })
+    let coins = scene.paint(Paint { color: 0xffc832, other: 0xb0620e, pattern: .Coins, size: 4.4, relief: 0.9, gloss: 0.8, metal: 0.5, glow: 0.2 })
+    let red = scene.paint(Paint { color: 0xe02a40, gloss: 0.6 })
+    let paper = scene.paint(Paint { color: 0xfff2d0, other: 0x504060, pattern: .Writing, size: 4.0 })
+    let box = root.yaw(0.32)
+    scene.body(0.5)
+    scene.crate(box.go(0.0, 13.0, 0.0), 28.0, 13.0, 18.0, 1.6, wood)
+    scene.carve(0.4)
+    scene.crate(box.go(0.0, 24.0, 0.0), 25.0, 12.0, 15.0, 1.0, inside)
+    if broken {
+        scene.crate(box.go(-20.0, 26.0, 18.0).roll(0.6), 5.0, 9.0, 8.0, 0.4, wood)
+        scene.crate(box.go(6.0, 28.0, 19.0).roll(-0.5), 4.0, 8.0, 8.0, 0.4, wood)
+    }
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.crate(box.go(side * 25.0, 13.0, 0.0), 3.6, 14.0, 19.2, 1.0, iron)
+        scene.ball(box.go(side * 25.0, 20.0, 19.6), 1.5, gold)
+        scene.ball(box.go(side * 25.0, 6.0, 19.6), 1.5, gold)
+    }
+    if broken {
+        // The lid lies behind, some coins are left over.
+        let lid = box.go(4.0, 20.0, -24.0).pitch(-1.25).roll(0.2)
+        scene.body(0.5)
+        half_round(mut scene, lid, wood, iron, inside)
+        scene.body(1.0)
+        scene.egg(box.go(6.0, 9.0, 0.0), 16.0, 7.0, 11.0, coins)
+        for step in 0..5u64 {
+            let spot = box.go(-26.0 + step.to_f32() * 13.0, 1.2, 25.0 + chance(step, 61) * 9.0)
+            scene.body(0.0)
+            scene.cone(spot.pitch(chance(step, 62) * 0.5), 0.9, 4.0, 4.0, gold, .{ round: 0.6 })
+        }
+        for step in 0..3u64 { scene.crate(box.go(-30.0 + step.to_f32() * 30.0, 2.0, 24.0 + step.to_f32() * 4.0).yaw(step.to_f32() * 1.3).roll(0.2), 9.0, 1.4, 2.6, 0.5, wood) }
+        scene.crate(box.go(-10.0, 24.0, -4.0).roll(0.4).pitch(-0.4), 6.0, 8.0, 0.8, 0.4, paper)
+        return
+    }
+    half_round(mut scene, box.go(0.0, 26.0, 0.0), wood, iron, inside)
+    scene.body(0.0)
+    scene.crate(box.go(0.0, 25.0, 19.0), 7.0, 7.4, 2.0, 1.4, gold)
+    scene.ball(box.go(0.0, 26.0, 20.8), 2.0, inside)
+    scene.limb(box, vec(0.0, 25.0, 20.8), vec(0.0, 21.0, 20.8), 1.3, 1.6, inside)
+    // Seized: a paper with a red seal.
+    scene.crate(box.go(14.0, 21.0, 19.4).roll(0.14), 7.0, 8.4, 0.7, 0.4, paper)
+    scene.ball(box.go(15.0, 14.6, 20.0), 2.8, red)
+}
+
+/// Lid with a round top.
+fn half_round(mut scene: Scene, lid: Joint, wood: u32, iron: u32, inside: u32) {
+    let axis = lid.roll(std.f32.HALF_PI)
+    scene.body(0.0)
+    scene.cone(axis, 28.0, 18.0, 18.0, wood, .{ round: 1.6, squash: 1.0 })
+    scene.carve(0.2)
+    scene.crate(lid.go(0.0, -14.0, 0.0), 40.0, 14.0, 30.0, 0.2, inside)
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.cone(axis.go(0.0, side * 25.0, 0.0), 3.6, 19.4, 19.4, iron, .{ round: 1.0 })
+        scene.carve(0.2)
+        scene.crate(lid.go(0.0, -14.0, 0.0), 40.0, 14.0, 30.0, 0.2, inside)
+    }
+}

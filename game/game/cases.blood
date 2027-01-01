@@ -1,0 +1,253 @@
+/// What lasts beyond a shift: statistics, case files with rewards, and hints for beginners.
+namespace game
+
+pub const COUNT_KILLS: u64 = 0
+pub const COUNT_ELITES: u64 = 1
+pub const COUNT_BOSSES: u64 = 2
+pub const COUNT_SITES: u64 = 3
+pub const COUNT_CHESTS: u64 = 4
+pub const COUNT_RUNES: u64 = 5
+pub const COUNT_SEALS: u64 = 6
+pub const COUNT_FORMS: u64 = 7
+pub const COUNT_PROPS: u64 = 8
+pub const COUNT_SNACKS: u64 = 9
+pub const COUNT_STEPS: u64 = 10
+pub const COUNT_MIMICS: u64 = 11
+pub const COUNT_EVENTS: u64 = 12
+pub const COUNT_MERGES: u64 = 13
+pub const COUNT_SHELVED: u64 = 14
+pub const COUNT_BOMBS: u64 = 15
+pub const COUNT_SECONDS: u64 = 16
+pub const COUNT_FEES: u64 = 17
+pub const COUNT_TOTAL: u64 = 18
+
+// Best values, which are not sums.
+pub const BEST_MINUTES: u64 = 20
+pub const BEST_LEVEL: u64 = 21
+pub const BEST_WINS: u64 = 22
+pub const BEST_TIER: u64 = 23
+pub const BEST_WAVE: u64 = 24
+pub const BEST_CLAUSES: u64 = 25
+pub const BEST_CASE: u64 = 26
+pub const BEST_OFFICE: u64 = 27
+pub const BEST_RITUALS: u64 = 28
+
+pub struct RecordKind { pub name: str, pub measure: u64, pub icon: u64 }
+/// Lines of the statistics page.
+pub const RECORDS: [RecordKind; 16] = [
+    RecordKind { name: "Debts settled", measure: 0, icon: 122 },
+    RecordKind { name: "Elites", measure: 1, icon: 154 },
+    RecordKind { name: "Bosses", measure: 2, icon: 145 },
+    RecordKind { name: "Longest shift, minutes", measure: 20, icon: 121 },
+    RecordKind { name: "Highest level", measure: 21, icon: 123 },
+    RecordKind { name: "Cases won", measure: 22, icon: 144 },
+    RecordKind { name: "Best arena wave", measure: 24, icon: 149 },
+    RecordKind { name: "Best boss tier", measure: 23, icon: 145 },
+    RecordKind { name: "Fees earned", measure: 17, icon: 120 },
+    RecordKind { name: "Forms signed", measure: 7, icon: 134 },
+    RecordKind { name: "Seals pressed", measure: 6, icon: 50 },
+    RecordKind { name: "Runes carved", measure: 5, icon: 100 },
+    RecordKind { name: "Chests opened", measure: 4, icon: 150 },
+    RecordKind { name: "Places finished", measure: 3, icon: 146 },
+    RecordKind { name: "Sandwiches", measure: 9, icon: 141 },
+    RecordKind { name: "Things broken", measure: 8, icon: 138 },
+]
+
+/// `gift` is an unlock: 1 parcel, 2 redraw stamp, 3 seal, 4 rune, 5 shelve stamp, always at the start of a shift.
+pub struct CaseKind { pub name: str, pub about: str, pub icon: u64, pub measure: u64, pub goal: u64, pub fees: u64, pub gift: u64 = 0 }
+pub const GIFT_NAMES: [str; 6] = ["", "+1 parcel per shift", "+1 redraw stamp per shift", "a seal at every start", "a rune at every start", "+1 shelve stamp per shift"]
+pub const GIFT_ICONS: [u64; 6] = [120, 136, 43, 50, 100, 40]
+
+pub const CASES: [CaseKind; 30] = [
+    CaseKind { name: "First Stack", about: "Settle 500 debtors", icon: 122, measure: 0, goal: 500, fees: 40 },
+    CaseKind { name: "Backlog", about: "Settle 10000 debtors", icon: 122, measure: 0, goal: 10000, fees: 150 },
+    CaseKind { name: "Mass Lawsuit", about: "Settle 100000 debtors", icon: 122, measure: 0, goal: 100000, fees: 800, gift: 2 },
+    CaseKind { name: "Golden Ring", about: "Settle 10 elites", icon: 154, measure: 1, goal: 10, fees: 50 },
+    CaseKind { name: "Ring Collection", about: "Settle 200 elites", icon: 154, measure: 1, goal: 200, fees: 400 },
+    CaseKind { name: "Word With the Boss", about: "Settle a boss", icon: 145, measure: 2, goal: 1, fees: 60 },
+    CaseKind { name: "Management Course", about: "Settle 25 bosses", icon: 145, measure: 2, goal: 25, fees: 500, gift: 1 },
+    CaseKind { name: "Coffee Break", about: "Last 5 minutes", icon: 121, measure: 20, goal: 5, fees: 40 },
+    CaseKind { name: "Half a Shift", about: "Last 10 minutes", icon: 121, measure: 20, goal: 10, fees: 100 },
+    CaseKind { name: "Overtime", about: "Last 25 minutes", icon: 121, measure: 20, goal: 25, fees: 400 },
+    CaseKind { name: "Career", about: "Reach level 30", icon: 123, measure: 21, goal: 30, fees: 100 },
+    CaseKind { name: "Head of Department", about: "Reach level 80", icon: 123, measure: 21, goal: 80, fees: 400, gift: 5 },
+    CaseKind { name: "Case Closed", about: "Win a dungeon", icon: 144, measure: 22, goal: 1, fees: 200 },
+    CaseKind { name: "Routine", about: "Win 10 dungeons", icon: 144, measure: 22, goal: 10, fees: 900, gift: 3 },
+    CaseKind { name: "Hard Files", about: "Open case level 3", icon: 143, measure: 26, goal: 3, fees: 600 },
+    CaseKind { name: "Ring Master", about: "Reach arena wave 10", icon: 149, measure: 24, goal: 10, fees: 120 },
+    CaseKind { name: "Standing Ovation", about: "Reach arena wave 25", icon: 149, measure: 24, goal: 25, fees: 500 },
+    CaseKind { name: "Head Hunter", about: "Settle boss tier 4", icon: 145, measure: 23, goal: 4, fees: 300 },
+    CaseKind { name: "Night of the Knives", about: "Settle boss tier 10", icon: 145, measure: 23, goal: 10, fees: 900 },
+    CaseKind { name: "Field Work", about: "Finish 10 places in the field", icon: 146, measure: 3, goal: 10, fees: 80 },
+    CaseKind { name: "Pilgrim", about: "Finish 100 places in the field", icon: 146, measure: 3, goal: 100, fees: 500 },
+    CaseKind { name: "Finders Keepers", about: "Open 10 chests", icon: 150, measure: 4, goal: 10, fees: 150 },
+    CaseKind { name: "Dental Record", about: "Unmask 5 mimics", icon: 150, measure: 11, goal: 5, fees: 120 },
+    CaseKind { name: "Stone Mason", about: "Carve 15 runes", icon: 100, measure: 5, goal: 15, fees: 200, gift: 4 },
+    CaseKind { name: "Wax Works", about: "Press 40 seals", icon: 50, measure: 6, goal: 40, fees: 200 },
+    CaseKind { name: "Legal Reader", about: "Find 4 clauses", icon: 58, measure: 25, goal: 4, fees: 250 },
+    CaseKind { name: "Patience", about: "Shelve 30 forms", icon: 40, measure: 14, goal: 30, fees: 150 },
+    CaseKind { name: "Tailor", about: "Merge 25 pieces", icon: 137, measure: 13, goal: 25, fees: 200 },
+    CaseKind { name: "Vandalism", about: "Break 100 things", icon: 138, measure: 8, goal: 100, fees: 100 },
+    CaseKind { name: "Lunch Money", about: "Eat 30 sandwiches", icon: 141, measure: 9, goal: 30, fees: 120 },
+]
+
+pub fn World.count(mut world: World, kind: u64, amount: u64) { world.tally[kind] += amount }
+
+fn sum_of(numbers: Vec<u64>) -> u64 {
+    let sum: u64 = 0
+    for number in numbers { sum += number }
+    sum
+}
+
+/// A sum or a best value of all finished shifts.
+pub fn Progress.measure(progress: Progress, measure: u64) -> u64 {
+    match measure {
+        BEST_MINUTES => progress.best_seconds / 60
+        BEST_LEVEL => progress.best_level
+        BEST_WINS => progress.wins
+        BEST_TIER => progress.boss_best
+        BEST_WAVE => progress.wave_best
+        BEST_CLAUSES => progress.clauses.len()
+        BEST_CASE => progress.case_best
+        BEST_OFFICE => sum_of(progress.office)
+        BEST_RITUALS => progress.rituals.len()
+        _ => if measure < progress.counts.len() { progress.counts[measure] } else { 0 }
+    }
+}
+
+/// Like `Progress.measure`, but with the running shift.
+pub fn World.measure(world: World, measure: u64) -> u64 {
+    let before = world.progress.measure(measure)
+    if measure < COUNT_TOTAL { return before + world.tally[measure] }
+    if measure == BEST_LEVEL && world.mode == MODE_DUNGEON { return std.num.max(before, world.level) }
+    if measure == BEST_MINUTES && world.mode == MODE_DUNGEON { return std.num.max(before, world.seconds.to_u64() / 60) }
+    if measure == BEST_WAVE && world.mode == MODE_ARENA { return std.num.max(before, world.wave()) }
+    before
+}
+
+/// Progress of a case file from 0 to 1.
+pub fn World.case_share(world: World, index: u64) -> f32 {
+    if world.progress.cases.contains(index) { return 1.0 }
+    std.f32.min(world.measure(CASES[index].measure).to_f32() / CASES[index].goal.to_f32(), 1.0)
+}
+
+/// Moves the counters of the shift into the saved sums.
+fn World.book_tally(mut world: World) {
+    let sums: Vec<u64> = Vec.filled(COUNT_TOTAL, 0)
+    for kind in 0..COUNT_TOTAL {
+        sums[kind] = world.progress.measure(kind) + world.tally[kind]
+        world.tally[kind] = 0
+    }
+    world.progress.counts = sums
+}
+
+/// Closes every case file that is fulfilled. The fees are paid at once.
+pub fn World.check_cases(mut world: World) {
+    for index in 0..CASES.len() {
+        if world.progress.cases.contains(index) || world.measure(CASES[index].measure) < CASES[index].goal { continue }
+        world.progress.cases.push(index)
+        world.progress.fees += CASES[index].fees
+        world.case_news = index
+        world.case_news_left = 4.0
+        world.tell("Case file closed: ${CASES[index].name}, +${CASES[index].fees} fees")
+        world.save_pending = true
+        world.sounds.push(SOUND_LEVEL)
+    }
+}
+
+/// Gifts of closed case files at the start of a shift.
+fn World.unpack_gifts(mut world: World) {
+    for index in world.progress.cases {
+        match CASES[index].gift {
+            1 => world.parcels += 1
+            2 => world.stamps[STAMP_REDRAW] += 1
+            3 => world.seals_open += 1
+            4 => world.runes_open += 1
+            5 => world.stamps[STAMP_SHELVE] += 1
+            _ => {}
+        }
+    }
+}
+
+fn World.step_cases(mut world: World, input: Input, pressed: u32) {
+    let click = pressed & KEY_POINTER != 0
+    let count = CASES.len()
+    if pressed & KEY_PAUSE != 0 || click && BACK_AREA.holds(input.pointer_x, input.pointer_y) {
+        world.phase = world.page_from
+        world.selected = 0
+        return
+    }
+    if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % count }
+    if pressed & KEY_LEFT != 0 { world.selected = (world.selected + count - 1) % count }
+    if pressed & KEY_DOWN != 0 { world.selected = (world.selected + CASE_COLUMNS) % count }
+    if pressed & KEY_UP != 0 { world.selected = (world.selected + count - CASE_COLUMNS) % count }
+    for index in 0..count { if world.hovers(case_area(index)) || click && case_area(index).holds(input.pointer_x, input.pointer_y) { world.selected = index } }
+}
+
+pub const HINT_WALK: u64 = 0
+pub const HINT_FORMS: u64 = 1
+pub const HINT_SITE: u64 = 2
+pub const HINT_SHELF: u64 = 3
+pub const HINT_PRIZE: u64 = 4
+pub const HINT_HURT: u64 = 5
+pub const HINT_WARNING: u64 = 6
+pub const HINT_EVENT: u64 = 7
+pub const HINT_RUNE: u64 = 8
+pub const HINT_SEAL: u64 = 9
+pub const HINT_AUTO: u64 = 10
+pub const HINT_PAYDAY: u64 = 11
+
+pub struct HintKind { pub text: str, pub icon: u64 }
+/// Each line is shown once in a lifetime.
+pub const HINTS: [HintKind; 12] = [
+    HintKind { text: "WASD or hold the mouse. Tools fight alone", icon: 12 },
+    HintKind { text: "Sign one form. Numbers 1 to 4 are faster", icon: 134 },
+    HintKind { text: "Follow the arrow and stand in the ring", icon: 146 },
+    HintKind { text: "H shelves a form. It grows while it waits", icon: 40 },
+    HintKind { text: "Golden rings carry prizes", icon: 136 },
+    HintKind { text: "Low health. Look for a sandwich", icon: 141 },
+    HintKind { text: "Red ground means: leave it now", icon: 143 },
+    HintKind { text: "A crowd is coming. Look for the gap", icon: 149 },
+    HintKind { text: "One rune per tool. Equal ones level up", icon: 100 },
+    HintKind { text: "Three seals in the right order do more", icon: 50 },
+    HintKind { text: "E walks for you, Q signs for you", icon: 135 },
+    HintKind { text: "Payday! These forms count double", icon: 120 },
+]
+
+pub fn World.hint(mut world: World, index: u64) {
+    if world.hint_left > 0.0 || world.progress.hints.contains(index) { return }
+    world.progress.hints.push(index)
+    world.hint_open = index
+    world.hint_left = 5.5
+    world.save_pending = true
+}
+
+/// Watches for moments that need a word of advice.
+fn World.watch_hints(mut world: World) {
+    if world.progress.hints.len() >= HINTS.len() || world.hint_left > 0.0 { return }
+    if world.seconds > 1.0 { world.hint(HINT_WALK) }
+    if world.warnings.len() > 0 { world.hint(HINT_WARNING) }
+    if world.event_warning > 0.0 { world.hint(HINT_EVENT) }
+    if world.health < world.health_full * 0.4 { world.hint(HINT_HURT) }
+    if world.sites.len() > 0 { world.hint(HINT_SITE) }
+    if world.seconds > 70.0 && !world.auto_walk { world.hint(HINT_AUTO) }
+    if world.seconds > 58.0 { world.hint(HINT_PRIZE) }
+}
+
+/// Name of what hit the hero last, for the end of a lost shift. See `World.hurt_by`.
+pub fn hurt_name(source: u64) -> str {
+    if source < ENEMIES.len() { return ENEMIES[source].name.clone() }
+    match source {
+        110 => "The Landlord's bill"
+        102 => "Shark teeth"
+        105 => "A falling stamp"
+        107 => "Eight stamping legs"
+        111 => "An exploding monk"
+        201 => "A wall of fire"
+        202 => "The gaze of the Auditor"
+        203 => "Somebody else's candles"
+        300 => "Paper cuts"
+        400 => "Hot steam"
+        _ => "The crowd"
+    }
+}

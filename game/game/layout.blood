@@ -1,0 +1,151 @@
+/// Places of buttons, cards and slots, shared by input and drawing.
+namespace game
+
+@derive(Copy) pub struct Area { pub x: f32, pub y: f32, pub width: f32, pub height: f32 }
+
+pub fn Area.holds(area: Area, x: f32, y: f32) -> bool {
+    std.f32.abs(x - area.x) <= area.width * 0.5 && std.f32.abs(y - area.y) <= area.height * 0.5
+}
+pub fn Area.left(area: Area) -> f32 { area.x - area.width * 0.5 }
+pub fn Area.right(area: Area) -> f32 { area.x + area.width * 0.5 }
+pub fn Area.top(area: Area) -> f32 { area.y - area.height * 0.5 }
+pub fn Area.bottom(area: Area) -> f32 { area.y + area.height * 0.5 }
+/// The same place, but larger by `more` on every side.
+pub fn Area.grown(area: Area, more: f32) -> Area {
+    Area { x: area.x, y: area.y, width: area.width + more * 2.0, height: area.height + more * 2.0 }
+}
+
+/// Large window that nearly every screen uses. The footer lies below it.
+pub const WINDOW_AREA: Area = Area { x: 480.0, y: 252.0, width: 940.0, height: 484.0 }
+/// Left end of the footer. The volume control needs the right end from x 780.
+pub const BACK_AREA: Area = Area { x: 84.0, y: 518.0, width: 148.0, height: 34.0 }
+
+/// Fresh forms, centered for any number of them.
+pub fn offer_area(index: u64, count: u64) -> Area {
+    let shift = index.to_f32() - (count.to_f32() - 1.0) * 0.5
+    Area { x: VIEW_WIDTH * 0.5 + shift * 226.0, y: 174.0, width: 210.0, height: 220.0 }
+}
+
+/// Buttons Shelve, Twice and Shred below a form.
+pub fn action_area(index: u64, count: u64, action: u64) -> Area {
+    let form = offer_area(index, count)
+    Area { x: form.x + (action.to_f32() - 1.0) * 70.0, y: 308.0, width: 66.0, height: 36.0 }
+}
+
+pub fn shelf_area(index: u64) -> Area {
+    Area { x: 112.0 + index.to_f32() * 184.0, y: 422.0, width: 174.0, height: 116.0 }
+}
+/// Lower edge of a shelved form: the button for the double signature.
+pub fn shelf_twice_area(index: u64) -> Area {
+    let form = shelf_area(index)
+    Area { x: form.x, y: form.y + 43.0, width: form.width - 14.0, height: 24.0 }
+}
+
+pub const REDRAW_AREA: Area = Area { x: 100.0, y: 513.0, width: 176.0, height: 38.0 }
+pub const SKIP_AREA: Area = Area { x: 288.0, y: 513.0, width: 176.0, height: 38.0 }
+
+pub fn writ_area(index: u64) -> Area {
+    Area { x: VIEW_WIDTH * 0.5 + (index.to_f32() - 1.0) * 260.0, y: 274.0, width: 236.0, height: 296.0 }
+}
+
+/// Large button at the lower end of a building.
+pub const START_AREA: Area = Area { x: 480.0, y: 458.0, width: 260.0, height: 46.0 }
+pub const EASIER_AREA: Area = Area { x: 116.0, y: 396.0, width: 44.0, height: 44.0 }
+pub const HARDER_AREA: Area = Area { x: 370.0, y: 396.0, width: 44.0, height: 44.0 }
+pub const BOSS_EASIER_AREA: Area = Area { x: 530.0, y: 184.0, width: 48.0, height: 48.0 }
+pub const BOSS_HARDER_AREA: Area = Area { x: 810.0, y: 184.0, width: 48.0, height: 48.0 }
+pub fn easier_area(building: u64) -> Area { if building == BUILDING_BOSS { BOSS_EASIER_AREA } else { EASIER_AREA } }
+pub fn harder_area(building: u64) -> Area { if building == BUILDING_BOSS { BOSS_HARDER_AREA } else { HARDER_AREA } }
+
+/// Wear, Merge, Mail and Leave.
+pub fn gear_area(index: u64) -> Area {
+    Area { x: 159.0 + index.to_f32() * 214.0, y: 440.0, width: 200.0, height: 62.0 }
+}
+
+/// Paper doll: the middle of the figure and its five slots.
+pub const DOLL_AREA: Area = Area { x: 180.0, y: 246.0, width: 300.0, height: 340.0 }
+pub fn doll_slot_area(slot: u64) -> Area {
+    let (spot_x, spot_y): (f32, f32) = match slot {
+        0 => (68.0, 128.0)
+        1 => (292.0, 170.0)
+        2 => (68.0, 240.0)
+        3 => (292.0, 282.0)
+        _ => (68.0, 352.0)
+    }
+    Area { x: spot_x, y: spot_y, width: 62.0, height: 62.0 }
+}
+
+pub const LOCKER_COLUMNS: u64 = 7
+pub fn locker_area(place: u64) -> Area {
+    let column = (place % LOCKER_COLUMNS).to_f32()
+    let row = (place / LOCKER_COLUMNS).to_f32()
+    Area { x: 388.0 + column * 81.0, y: 104.0 + row * 58.0, width: 76.0, height: 53.0 }
+}
+pub const WEAR_AREA: Area = Area { x: 850.0, y: 372.0, width: 150.0, height: 40.0 }
+pub const SCRAP_AREA: Area = Area { x: 850.0, y: 424.0, width: 150.0, height: 40.0 }
+
+pub fn seal_area(index: u64) -> Area {
+    Area { x: 122.0 + index.to_f32() * 206.0, y: 114.0, width: 196.0, height: 92.0 }
+}
+pub fn socket_area(row: u64, place: u64) -> Area {
+    Area { x: 318.0 + place.to_f32() * 92.0, y: 198.0 + row.to_f32() * 60.0, width: 84.0, height: 54.0 }
+}
+pub const SEAL_SKIP_AREA: Area = Area { x: 100.0, y: 518.0, width: 176.0, height: 36.0 }
+
+/// The start menu shares its screen with a title scene, so the entries stay inside x 320 to 640, y 210 to 500.
+/// More than six entries move closer together.
+pub fn menu_step(count: u64) -> f32 { if count > 6 { 41.0 } else { 48.0 } }
+pub fn menu_area(index: u64, count: u64) -> Area {
+    let step = menu_step(count)
+    Area { x: 480.0, y: 210.0 + (index.to_f32() + 0.5) * step, width: 300.0, height: step - 6.0 }
+}
+/// The only button of a lost shift or a boss hunt, and of the goodbye.
+pub const HOME_AREA: Area = Area { x: 480.0, y: 470.0, width: 280.0, height: 46.0 }
+pub const GOODBYE_AREA: Area = Area { x: 480.0, y: 468.0, width: 260.0, height: 44.0 }
+
+/// A building in the lobby with its name plate.
+pub fn lobby_area(building: u64) -> Area { Area { x: BUILDINGS[building].x, y: BUILDINGS[building].y - 6.0, width: 158.0, height: 172.0 } }
+/// Switches for auto sign, auto walk and what auto sign prefers.
+pub fn switch_area(index: u64) -> Area { Area { x: 26.0 + index.to_f32() * 44.0, y: 515.0, width: 34.0, height: 34.0 } }
+pub const AGAIN_AREA: Area = Area { x: 350.0, y: 470.0, width: 240.0, height: 44.0 }
+pub const LEAVE_AREA: Area = Area { x: 610.0, y: 470.0, width: 240.0, height: 44.0 }
+
+/// Cards inside a building.
+pub fn card_area(building: u64, index: u64) -> Area {
+    let place = index.to_f32()
+    match building {
+        BUILDING_DUNGEONS => Area { x: 141.0 + place * 226.0, y: 232.0, width: 214.0, height: 252.0 }
+        BUILDING_PYLON => Area { x: 120.0 + place * 180.0, y: 270.0, width: 168.0, height: 308.0 }
+        BUILDING_STAFF => Area { x: 141.0 + place * 226.0, y: 284.0, width: 214.0, height: 356.0 }
+        _ => Area { x: 180.0 + (index % 3).to_f32() * 300.0, y: 200.0 + (index / 3).to_f32() * 172.0, width: 286.0, height: 158.0 }
+    }
+}
+/// Up and down move by this many cards.
+pub fn card_columns(building: u64) -> u64 { if building == BUILDING_ALTAR || building == BUILDING_RITUALS { 3 } else { 99 } }
+
+/// Pages of the character view: person, tools, statistics.
+pub const PAGE_COUNT: u64 = 3
+pub fn page_area(index: u64) -> Area { Area { x: 130.0 + index.to_f32() * 180.0, y: 42.0, width: 172.0, height: 38.0 } }
+/// One tile per value.
+pub fn value_area(index: u64) -> Area {
+    Area { x: 424.0 + (index % 4).to_f32() * 144.0, y: 104.0 + (index / 4).to_f32() * 74.0, width: 136.0, height: 66.0 }
+}
+pub fn guide_tab_area(index: u64) -> Area { Area { x: 75.0 + index.to_f32() * 90.0, y: 45.0, width: 86.0, height: 49.0 } }
+pub fn guide_entry_area(index: u64) -> Area { Area { x: 144.0, y: 88.0 + index.to_f32() * 24.6, width: 232.0, height: 24.0 } }
+
+/// Three runes on offer above, the tools below.
+pub fn rune_area(index: u64) -> Area {
+    Area { x: VIEW_WIDTH * 0.5 + (index.to_f32() - 1.0) * 266.0, y: 128.0, width: 252.0, height: 126.0 }
+}
+pub fn rune_tool_area(row: u64) -> Area {
+    Area { x: VIEW_WIDTH * 0.5, y: 226.0 + row.to_f32() * 56.0, width: 784.0, height: 50.0 }
+}
+pub const RUNE_SKIP_AREA: Area = Area { x: 100.0, y: 518.0, width: 176.0, height: 36.0 }
+
+/// Case files, ten columns and three rows.
+pub const CASE_COLUMNS: u64 = 10
+pub fn case_area(index: u64) -> Area {
+    let column = (index % CASE_COLUMNS).to_f32()
+    let row = (index / CASE_COLUMNS).to_f32()
+    Area { x: 75.0 + column * 90.0, y: 112.0 + row * 88.0, width: 82.0, height: 80.0 }
+}

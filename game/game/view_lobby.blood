@@ -1,0 +1,19 @@
+/// Start menu, lobby, buildings, character and guide. Also altars, pylons and circles in the field.
+namespace game
+
+const PLACE_COLORS: [u32; 4] = [0x8f86a8, 0x66c7f4, 0xff7a33, 0xd9b27a]
+
+pub fn value_text(stat: u64, value: f32) -> str {
+    let sign = if value > 0.0 { "+" } else { "" }
+    if STATS[stat].percent { "$sign${one_digit(value * 100.0)}%" } else { "$sign${one_digit(value)}" }
+}
+
+pub fn Item.effects(item: Item) -> str {
+    let line = ""
+    for index in 0..4 {
+        if item.stats[index] == STAT_NONE { continue }
+        if line.len() > 0 { line.push(", ") }
+        line.push(effect_text(item.stats[index], item.values[index]))
+    }
+    line
+}

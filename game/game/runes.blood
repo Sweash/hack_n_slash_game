@@ -1,0 +1,205 @@
+/// Runes: one per tool. They change what its hits do.
+namespace game
+
+pub fn World.open_runes(mut world: World) {
+    world.phase = .Runes
+    world.open_seconds = 0.0
+    world.selected = 0
+    world.rune_chosen = 0
+    let order: Vec<u64> = []
+    for rune in 0..RUNES.len() { order.push(rune) }
+    world.rng.shuffle(mut order)
+    order.truncate(3)
+    world.rune_offers = order
+    world.sounds.push(SOUND_LEVEL)
+}
+
+/// Carves the chosen rune into the tool in row `row`. An equal rune raises the level, another one replaces it.
+pub fn World.carve_rune(mut world: World, row: u64) {
+    if row >= world.tools.len() || world.rune_offers.len() == 0 { return }
+    let tool = world.tools[row]
+    let rune = world.rune_offers[world.rune_chosen]
+    let old = world.runes[tool]
+    world.runes[tool] = if old.level > 0 && old.rune == rune { Rune { rune, level: old.level + 1 } } else { Rune { rune, level: 1 } }
+    world.refresh_sheets()
+    world.count(COUNT_RUNES, 1)
+    world.tell("${RUNES[rune].name} rune: ${TOOLS[tool].name}")
+    world.sounds.push(SOUND_SHELVE)
+    world.close_runes()
+}
+
+fn World.close_runes(mut world: World) {
+    if world.runes_open > 0 { world.runes_open -= 1 }
+    world.phase = .Playing
+}
+
+/// Keys 1 to 3 choose the rune, up and down or a click choose the tool.
+fn World.step_runes(mut world: World, input: Input, pressed: u32) {
+    world.open_seconds += STEP_SECONDS
+    if world.auto_sign {
+        if world.open_seconds > 0.3 { world.carve_automatically() }
+        return
+    }
+    if world.open_seconds < 0.3 { return }
+    let count = world.tools.len()
+    let click = pressed & KEY_POINTER != 0
+    for index in 0..3 {
+        let clicked = click && rune_area(index).holds(input.pointer_x, input.pointer_y)
+        if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 { world.rune_chosen = index }
+    }
+    if pressed & KEY_RIGHT != 0 { world.rune_chosen = (world.rune_chosen + 1) % 3 }
+    if pressed & KEY_LEFT != 0 { world.rune_chosen = (world.rune_chosen + 2) % 3 }
+    if pressed & KEY_DOWN != 0 { world.selected = (world.selected + 1) % count }
+    if pressed & KEY_UP != 0 { world.selected = (world.selected + count - 1) % count }
+    for row in 0..count { if world.hovers(rune_tool_area(row)) { world.selected = row } }
+    if click {
+        for row in 0..count {
+            if rune_tool_area(row).holds(input.pointer_x, input.pointer_y) {
+                world.carve_rune(row)
+                return
+            }
+        }
+        if RUNE_SKIP_AREA.holds(input.pointer_x, input.pointer_y) { world.close_runes() }
+        return
+    }
+    if pressed & (KEY_CONFIRM | KEY_ACTION) != 0 { world.carve_rune(world.selected) }
+    else if pressed & KEY_PAWN != 0 { world.close_runes() }
+}
+
+/// How much auto sign wants a rune on a tool.
+pub fn World.rune_score(world: World, rune: u64, tool: u64) -> f32 {
+    let old = world.runes[tool]
+    if old.level > 0 && old.rune != rune { return 0.1 }
+    let own: f32 = match rune {
+        RUNE_FROST => world.stat_weight(STAT_SLOW) * (if world.sheets[tool].slow > 0.2 { 3.0 } else { 1.8 })
+        RUNE_VAMPIRE => world.stat_weight(STAT_REGEN) * 4.5
+        RUNE_GIANT => world.stat_weight(STAT_AREA) * 1.2
+        RUNE_THUNDER => 0.7 + world.sheets[tool].crit
+        RUNE_GLASS => world.stat_weight(STAT_DAMAGE) * 1.1
+        RUNE_MIDAS => world.stat_weight(STAT_XP) * 0.6
+        RUNE_MAGNET => 0.6
+        _ => 1.0
+    }
+    if old.level > 0 { own * 1.3 } else { own + 0.06 * world.tiers[tool].to_f32() }
+}
+
+fn World.carve_automatically(mut world: World) {
+    let best_score: f32 = -1.0
+    let best_offer: u64 = 0
+    let best_row: u64 = 0
+    for offer in 0..world.rune_offers.len() {
+        for row in 0..world.tools.len() {
+            let score = world.rune_score(world.rune_offers[offer], world.tools[row])
+            if score > best_score {
+                best_score = score
+                best_offer = offer
+                best_row = row
+            }
+        }
+    }
+    // Nothing fits: an old rune is worth more than a fresh one of another kind.
+    if world.runes[world.tools[best_row]].level > 0 && world.runes[world.tools[best_row]].rune != world.rune_offers[best_offer] {
+        world.close_runes()
+        return
+    }
+    world.rune_chosen = best_offer
+    world.carve_rune(best_row)
+}
+
+/// Sets the center of an attack, where the magnet rune pulls to.
+fn World.set_impact(mut world: World, x: f32, y: f32) {
+    world.impact_x = x
+    world.impact_y = y
+}
+
+/// Extra effect of a hit. Uses `wound`, so runes never trigger each other without end.
+fn World.run_rune(mut world: World, index: u64, tool: u64, damage: f32, crit: bool) {
+    let rune = world.sheets[tool].rune
+    let level = world.sheets[tool].rune_level.to_f32()
+    let spot_x = world.enemies[index].x
+    let spot_y = world.enemies[index].y
+    let boss = world.enemies[index].kind >= KIND_BOSS
+    match rune {
+        RUNE_RICOCHET => {
+            for _ in 0..world.sheets[tool].rune_level {
+                if world.rune_budget == 0 { return }
+                let near = world.enemies_near(spot_x, spot_y, 120.0)
+                near.retain { other => other != index }
+                if near.len() == 0 { return }
+                let target = near[world.rng.below(near.len())]
+                world.rune_budget -= 1
+                let away_x = world.enemies[target].x - spot_x
+                let away_y = world.enemies[target].y - spot_y
+                world.add_mark(Mark { kind: MARK_JUMP, x: spot_x, y: spot_y, size: std.f32.hypot(away_x, away_y), angle: std.f32.atan2(away_y, away_x), left: 0.16, life: 0.16, info: tool })
+                world.hit_again(target, tool, damage * 0.75)
+            }
+        }
+        RUNE_FROST => {
+            if world.enemies[index].slow_left <= 0.0 { return }
+            // Fire and frost: the flames go out in a burst of steam.
+            if world.enemies[index].burn_left > 0.0 && world.rune_budget > 0 {
+                world.rune_budget -= 1
+                let heat = world.enemies[index].burn_power * 3.0
+                world.enemies[index].burn_left = 0.0
+                world.hit_again(index, tool, heat)
+                world.burst(PARTICLE_SMOKE, spot_x, spot_y, 5, 0xd8f4ff)
+            }
+            if boss || world.enemies[index].frozen_left > 0.0 { return }
+            if world.rng.unit_f32() < 0.12 + 0.08 * level {
+                world.enemies[index].frozen_left = 1.3
+                if world.enemies[index].act != ACT_WALK {
+                    world.enemies[index].act = ACT_WALK
+                    world.enemies[index].wait = 3.0
+                    world.void_attacks(world.enemies[index].serial)
+                }
+                world.add_mark(Mark { kind: MARK_FREEZE, x: spot_x, y: spot_y, size: world.enemies[index].radius() * 1.6, angle: 0.0, left: 0.3, life: 0.3 })
+            }
+        }
+        RUNE_VAMPIRE => {
+            if world.rune_budget == 0 { return }
+            world.rune_budget -= 1
+            let gain = 0.09 * level * (if world.sheets[tool].clause == CLAUSE_BLOOD { 2.0 } else { 1.0 })
+            world.heal(gain)
+            if world.dust.below(6) == 0 { world.spray(PARTICLE_MAGIC, spot_x, spot_y, 1, std.f32.atan2(world.hero_y - spot_y, world.hero_x - spot_x), 0.2, 0xe5484d) }
+        }
+        RUNE_MIDAS => {
+            if world.enemies[index].health > 0.0 || world.rng.unit_f32() > 0.22 { return }
+            world.leave_drop(Drop { x: spot_x + 6.0, y: spot_y, value: 0.0, prize: 7, fees: 0.15 * level * (1.0 + world.minutes() * 0.05) })
+            world.burst(PARTICLE_COIN, spot_x, spot_y, 3, 0xffd75e)
+        }
+        RUNE_MAGNET => {
+            if boss { return }
+            let away_x = world.impact_x - spot_x
+            let away_y = world.impact_y - spot_y
+            // Attacks around the hero gather their victims in a ring and not in its arms.
+            if std.f32.hypot(world.impact_x - world.hero_x, world.impact_y - world.hero_y) < 30.0 {
+                let distance = std.f32.max(std.f32.hypot(away_x, away_y), 1.0)
+                away_x = away_x * (1.0 - 95.0 / distance)
+                away_y = away_y * (1.0 - 95.0 / distance)
+            }
+            let strength = std.f32.min(5.0 + 1.5 * level, 9.0)
+            world.enemies[index].push_x = away_x * strength
+            world.enemies[index].push_y = away_y * strength
+            if world.dust.below(8) == 0 { world.add_mark(Mark { kind: MARK_PULL, x: world.impact_x, y: world.impact_y, size: 60.0, angle: 0.0, left: 0.25, life: 0.25 }) }
+        }
+        RUNE_THUNDER => {
+            if !crit || world.rune_budget < 14 { return }
+            world.rune_budget -= 14
+            // Wet or frozen debtors conduct better.
+            let radius: f32 = if world.enemies[index].slow_left > 0.0 { 66.0 } else { 46.0 }
+            world.add_mark(Mark { kind: MARK_ZAP, x: spot_x, y: spot_y, size: radius, angle: world.dust.range_f32(-20.0, 20.0), left: 0.2, life: 0.2 })
+            for other in world.enemies_near(spot_x, spot_y, radius) { world.hit_again(other, tool, damage * (0.2 + 0.15 * level)) }
+        }
+        _ => {}
+    }
+}
+
+/// A hit caused by a rune: counts for the tool, but triggers nothing.
+fn World.hit_again(mut world: World, index: u64, tool: u64, damage: f32) {
+    if world.enemies[index].health <= 0.0 { return }
+    world.dealt[tool] += damage
+    world.wound(index, damage, false)
+    if world.enemies[index].health <= 0.0 { world.tool_kills[tool] += 1.0 }
+}
+
+pub fn World.add_mark(mut world: World, mark: Mark) { if world.marks.len() < 220 { world.marks.push(mark) } }

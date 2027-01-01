@@ -1,0 +1,545 @@
+/// Every value and table of the game. New content is a new row, not new code.
+namespace game
+
+pub const VIEW_WIDTH: f32 = 960.0
+pub const VIEW_HEIGHT: f32 = 540.0
+/// Fixed time step. The host calls `step` 60 times per second of play time.
+pub const STEP_SECONDS: f32 = 0.016666668
+
+pub const HERO_SPEED: f32 = 150.0
+pub const HERO_RADIUS: f32 = 11.0
+pub const HERO_HEALTH: f32 = 100.0
+pub const HERO_PICKUP: f32 = 62.0
+pub const HURT_SECONDS: f32 = 0.6
+
+/// Chance that a debtor leaves a sandwich, and the share of health it restores.
+pub const SNACK_CHANCE: f32 = 0.006
+pub const SNACK_HEAL: f32 = 0.2
+
+pub const RUN_MINUTES: f32 = 20.0
+pub const CROWD_LIMIT: f32 = 900.0
+/// Living lawyers at most, plus one per minute.
+pub const LAWYERS: f32 = 4.0
+
+/// Strength gained by a shelved form per level waited.
+pub const INTEREST: f32 = 0.15
+pub const PAYDAY_EVERY: u64 = 5
+pub const SHELF_SLOTS: u64 = 3
+pub const SHELF_LIMIT: u64 = 5
+pub const OFFER_COUNT: u64 = 4
+pub const TOOL_LIMIT: u64 = 5
+pub const TOOL_LEVELS: [u64; 4] = [3, 7, 12, 18]
+
+pub const PAWN_HEALTH: f32 = 0.5
+pub const PAWN_DAMAGE: f32 = 1.35
+
+// Stats. The first nine exist per tool and globally, the rest only for the bailiff.
+pub const STAT_DAMAGE: u64 = 0
+pub const STAT_RATE: u64 = 1
+pub const STAT_AREA: u64 = 2
+pub const STAT_CRIT: u64 = 3
+pub const STAT_CRIT_DAMAGE: u64 = 4
+pub const STAT_MULTI: u64 = 5
+pub const STAT_FLAT: u64 = 6
+pub const STAT_COUNT: u64 = 7
+pub const STAT_BURN: u64 = 8
+pub const STAT_HEALTH: u64 = 9
+pub const STAT_ARMOR: u64 = 10
+pub const STAT_REGEN: u64 = 11
+pub const STAT_MOVE: u64 = 12
+pub const STAT_PICKUP: u64 = 13
+pub const STAT_XP: u64 = 14
+pub const STAT_NONE: u64 = 15
+pub const STAT_SLOW: u64 = 16
+pub const STAT_WIDTH: u64 = 17
+
+pub struct StatKind {
+    pub name: str
+    /// Shown as a percentage, otherwise as a plain number.
+    pub percent: bool
+    /// Weight for auto sign, per 1.0 of the stat.
+    pub weight: f32
+}
+
+pub const STATS: [StatKind; 17] = [
+    StatKind { name: "damage", percent: true, weight: 1.0 },
+    StatKind { name: "attack speed", percent: true, weight: 1.1 },
+    StatKind { name: "area", percent: true, weight: 0.9 },
+    StatKind { name: "crit chance", percent: true, weight: 1.2 },
+    StatKind { name: "crit damage", percent: true, weight: 0.6 },
+    StatKind { name: "repeat chance", percent: true, weight: 1.1 },
+    StatKind { name: "base damage", percent: false, weight: 0.025 },
+    StatKind { name: "amount", percent: false, weight: 0.3 },
+    StatKind { name: "burn chance", percent: true, weight: 0.5 },
+    StatKind { name: "health", percent: false, weight: 0.007 },
+    StatKind { name: "armor", percent: false, weight: 0.07 },
+    StatKind { name: "health per second", percent: false, weight: 0.22 },
+    StatKind { name: "movement speed", percent: true, weight: 0.8 },
+    StatKind { name: "pickup range", percent: true, weight: 0.35 },
+    StatKind { name: "experience", percent: true, weight: 0.9 },
+    StatKind { name: "", percent: false, weight: 0.0 },
+    StatKind { name: "slow chance", percent: true, weight: 0.4 },
+]
+
+pub const TOOL_GAVEL: u64 = 0
+pub const TOOL_LETTER: u64 = 1
+pub const TOOL_NOTICE: u64 = 2
+pub const TOOL_CHANGE: u64 = 3
+pub const TOOL_PAPER: u64 = 4
+pub const TOOL_BELL: u64 = 5
+pub const TOOL_TAPE: u64 = 6
+pub const TOOL_DOG: u64 = 7
+pub const TOOL_CLIP: u64 = 8
+pub const TOOL_CLAIM: u64 = 9
+pub const TOOL_COUNT: u64 = 10
+/// Owner number of the bailiff's own forms.
+pub const OWNER_HERO: u64 = 10
+pub const OWNER_COUNT: u64 = 11
+
+pub struct ToolKind {
+    pub name: str
+    pub about: str
+    pub damage: f32
+    pub cooldown: f32
+    pub radius: f32
+    pub count: f32
+    pub crit: f32
+    pub burn: f32
+    pub color: u32
+    pub slow: f32 = 0.0
+}
+
+pub const TOOLS: [ToolKind; 11] = [
+    ToolKind { name: "Gavel", about: "Swings at the nearest debtor", damage: 30.0, cooldown: 0.85, radius: 96.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xe8b04a },
+    ToolKind { name: "Red Letter", about: "Mail that pierces", damage: 24.0, cooldown: 0.75, radius: 12.0, count: 3.0, crit: 0.10, burn: 0.0, color: 0xe5484d },
+    ToolKind { name: "Final Notice", about: "Lightning on random debtors", damage: 26.0, cooldown: 1.35, radius: 44.0, count: 2.0, crit: 0.10, burn: 0.0, color: 0x7fd1ff },
+    ToolKind { name: "Small Change", about: "Coins circle around you", damage: 19.0, cooldown: 0.32, radius: 82.0, count: 3.0, crit: 0.05, burn: 0.0, color: 0xffd75e },
+    ToolKind { name: "Burning Files", about: "Sets the ground on fire", damage: 7.0, cooldown: 2.3, radius: 54.0, count: 1.0, crit: 0.0, burn: 0.35, color: 0xff7a33 },
+    ToolKind { name: "Closing Bell", about: "A wave that pushes back", damage: 28.0, cooldown: 2.8, radius: 135.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xc9a7ff },
+    ToolKind { name: "Red Tape", about: "A long strike that slows", damage: 27.0, cooldown: 1.3, radius: 250.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0xff6f91, slow: 0.6 },
+    ToolKind { name: "Guard Dog", about: "Hunts and bites on its own", damage: 30.0, cooldown: 0.5, radius: 190.0, count: 1.0, crit: 0.10, burn: 0.0, color: 0xc08552 },
+    ToolKind { name: "Paper Clip", about: "Flies out and comes back", damage: 15.0, cooldown: 1.5, radius: 22.0, count: 1.0, crit: 0.10, burn: 0.0, color: 0xb8c4d6 },
+    ToolKind { name: "Counterclaim", about: "Armor and pain become spikes", damage: 19.0, cooldown: 2.6, radius: 112.0, count: 1.0, crit: 0.05, burn: 0.0, color: 0x9be564 },
+    ToolKind { name: "Bailiff", about: "", damage: 0.0, cooldown: 1.0, radius: 0.0, count: 0.0, crit: 0.0, burn: 0.0, color: 0x8fd694 },
+]
+
+// Tiers 1 to 10 as bits, repeated without end. Each tier has at least two lines per owner.
+pub const TIERS_A: u32 = 731
+pub const TIERS_B: u32 = 693
+pub const TIERS_C: u32 = 854
+pub const TIERS_D: u32 = 809
+pub const TIERS_E: u32 = 308
+
+/// One line of forms. Unused effects have `STAT_NONE`.
+pub struct Line {
+    pub owner: u64
+    pub name: str
+    pub tiers: u32
+    pub stat_a: u64
+    pub value_a: f32
+    pub stat_b: u64 = 15
+    pub value_b: f32 = 0.0
+}
+
+pub const LINES: [Line; 60] = [
+    Line { owner: 0, name: "Heavy Verdict", tiers: 731, stat_a: 0, value_a: 0.22, stat_b: 4, value_b: 0.10 },
+    Line { owner: 0, name: "Quick Ruling", tiers: 693, stat_a: 1, value_a: 0.13 },
+    Line { owner: 0, name: "Wide Bench", tiers: 854, stat_a: 2, value_a: 0.12, stat_b: 0, value_b: 0.06 },
+    Line { owner: 0, name: "Repeat Offence", tiers: 809, stat_a: 5, value_a: 0.20, stat_b: 0, value_b: -0.05 },
+    Line { owner: 0, name: "Solid Oak", tiers: 308, stat_a: 6, value_a: 14.0, stat_b: 1, value_b: -0.04 },
+
+    Line { owner: 1, name: "Sharp Wording", tiers: 731, stat_a: 3, value_a: 0.09, stat_b: 0, value_b: 0.08 },
+    Line { owner: 1, name: "Express Mail", tiers: 693, stat_a: 1, value_a: 0.14 },
+    Line { owner: 1, name: "Bulk Mail", tiers: 308, stat_a: 7, value_a: 1.0, stat_b: 0, value_b: -0.06 },
+    Line { owner: 1, name: "Bold Print", tiers: 854, stat_a: 0, value_a: 0.24, stat_b: 2, value_b: 0.08 },
+    Line { owner: 1, name: "Carbon Copy", tiers: 809, stat_a: 5, value_a: 0.18 },
+
+    Line { owner: 2, name: "High Voltage", tiers: 731, stat_a: 0, value_a: 0.20, stat_b: 4, value_b: 0.15 },
+    Line { owner: 2, name: "Short Deadline", tiers: 854, stat_a: 1, value_a: 0.13 },
+    Line { owner: 2, name: "Grounding", tiers: 693, stat_a: 3, value_a: 0.08, stat_b: 2, value_b: 0.10 },
+    Line { owner: 2, name: "Group Notice", tiers: 308, stat_a: 7, value_a: 1.0, stat_b: 4, value_b: -0.10 },
+    Line { owner: 2, name: "Second Reminder", tiers: 809, stat_a: 5, value_a: 0.20, stat_b: 0, value_b: -0.05 },
+
+    Line { owner: 3, name: "Loose Coins", tiers: 308, stat_a: 7, value_a: 1.0 },
+    Line { owner: 3, name: "Hard Currency", tiers: 731, stat_a: 0, value_a: 0.24 },
+    Line { owner: 3, name: "Fast Turnover", tiers: 693, stat_a: 1, value_a: 0.13 },
+    Line { owner: 3, name: "Wide Circulation", tiers: 854, stat_a: 2, value_a: 0.12, stat_b: 6, value_b: 2.0 },
+    Line { owner: 3, name: "Heads or Tails", tiers: 809, stat_a: 3, value_a: 0.12, stat_b: 4, value_b: 0.15 },
+
+    Line { owner: 4, name: "Dry Paper", tiers: 731, stat_a: 0, value_a: 0.22, stat_b: 8, value_b: 0.05 },
+    Line { owner: 4, name: "Paper Trail", tiers: 308, stat_a: 7, value_a: 1.0 },
+    Line { owner: 4, name: "Open Archive", tiers: 854, stat_a: 2, value_a: 0.14 },
+    Line { owner: 4, name: "Backdraft", tiers: 693, stat_a: 1, value_a: 0.14 },
+    Line { owner: 4, name: "Lamp Oil", tiers: 809, stat_a: 8, value_a: 0.15, stat_b: 6, value_b: 2.0 },
+
+    Line { owner: 5, name: "Cast Bronze", tiers: 731, stat_a: 0, value_a: 0.24 },
+    Line { owner: 5, name: "Early Closing", tiers: 693, stat_a: 1, value_a: 0.13 },
+    Line { owner: 5, name: "Far Reach", tiers: 854, stat_a: 2, value_a: 0.13, stat_b: 0, value_b: 0.06 },
+    Line { owner: 5, name: "Echo", tiers: 809, stat_a: 5, value_a: 0.22 },
+    Line { owner: 5, name: "Cracked Bell", tiers: 308, stat_a: 6, value_a: 18.0, stat_b: 2, value_b: -0.04 },
+
+    Line { owner: 10, name: "Three Meals", tiers: 731, stat_a: 9, value_a: 20.0, stat_b: 11, value_b: 0.2 },
+    Line { owner: 10, name: "Thick Coat", tiers: 854, stat_a: 10, value_a: 2.0 },
+    Line { owner: 10, name: "Good Shoes", tiers: 809, stat_a: 12, value_a: 0.06, stat_b: 13, value_b: 0.15 },
+    Line { owner: 10, name: "Paragraph Rider", tiers: 693, stat_a: 14, value_a: 0.10, stat_b: 13, value_b: 0.10 },
+    Line { owner: 10, name: "Bad Mood", tiers: 731, stat_a: 0, value_a: 0.10 },
+    Line { owner: 10, name: "Double Espresso", tiers: 854, stat_a: 1, value_a: 0.07 },
+    Line { owner: 10, name: "Long Shadow", tiers: 693, stat_a: 2, value_a: 0.07 },
+    Line { owner: 10, name: "Precise Reading", tiers: 809, stat_a: 3, value_a: 0.05, stat_b: 4, value_b: 0.10 },
+    Line { owner: 10, name: "Copy Machine", tiers: 308, stat_a: 5, value_a: 0.10 },
+    Line { owner: 10, name: "Herbal Tea", tiers: 308, stat_a: 11, value_a: 0.8 },
+
+    Line { owner: 6, name: "Longer Queue", tiers: 731, stat_a: 0, value_a: 0.22, stat_b: 2, value_b: 0.06 },
+    Line { owner: 6, name: "Extra Counter", tiers: 308, stat_a: 7, value_a: 1.0, stat_b: 0, value_b: -0.05 },
+    Line { owner: 6, name: "Next Please", tiers: 693, stat_a: 1, value_a: 0.13 },
+    Line { owner: 6, name: "Form 27B", tiers: 854, stat_a: 2, value_a: 0.10, stat_b: 16, value_b: 0.12 },
+    Line { owner: 6, name: "Pending Case", tiers: 809, stat_a: 5, value_a: 0.18, stat_b: 6, value_b: 2.0 },
+
+    Line { owner: 7, name: "Second Dog", tiers: 308, stat_a: 7, value_a: 1.0, stat_b: 0, value_b: -0.05 },
+    Line { owner: 7, name: "Strong Jaws", tiers: 731, stat_a: 0, value_a: 0.24 },
+    Line { owner: 7, name: "Raw Steak", tiers: 693, stat_a: 1, value_a: 0.14 },
+    Line { owner: 7, name: "Bad Breath", tiers: 809, stat_a: 8, value_a: 0.12, stat_b: 0, value_b: 0.08 },
+    Line { owner: 7, name: "Good Nose", tiers: 854, stat_a: 3, value_a: 0.08, stat_b: 2, value_b: 0.10 },
+
+    Line { owner: 8, name: "Bent Steel", tiers: 731, stat_a: 0, value_a: 0.22, stat_b: 3, value_b: 0.03 },
+    Line { owner: 8, name: "Whole Box", tiers: 308, stat_a: 7, value_a: 1.0 },
+    Line { owner: 8, name: "Office Chair Spin", tiers: 693, stat_a: 1, value_a: 0.13 },
+    Line { owner: 8, name: "Jumbo Clip", tiers: 854, stat_a: 2, value_a: 0.16 },
+    Line { owner: 8, name: "Sharp Ends", tiers: 809, stat_a: 4, value_a: 0.30, stat_b: 3, value_b: 0.06 },
+
+    Line { owner: 9, name: "Objection", tiers: 731, stat_a: 0, value_a: 0.24 },
+    Line { owner: 9, name: "Sustained", tiers: 854, stat_a: 2, value_a: 0.13, stat_b: 6, value_b: 3.0 },
+    Line { owner: 9, name: "Fast Reply", tiers: 693, stat_a: 1, value_a: 0.13 },
+    Line { owner: 9, name: "Class Action", tiers: 308, stat_a: 7, value_a: 1.0, stat_b: 0, value_b: -0.08 },
+    Line { owner: 9, name: "Appeal", tiers: 809, stat_a: 5, value_a: 0.20 },
+]
+
+pub const WRIT_ARSON: u64 = 0
+pub const WRIT_CHAIN: u64 = 1
+pub const WRIT_COMPOUND: u64 = 2
+pub const WRIT_COLLAR: u64 = 3
+pub const WRIT_NIGHT: u64 = 4
+pub const WRIT_STAFF: u64 = 5
+pub const WRIT_SHELF: u64 = 6
+pub const WRIT_PANIC: u64 = 7
+pub const WRIT_COUNT: u64 = 8
+
+pub struct WritKind { pub name: str, pub about: str, pub detail: str }
+
+/// Boss rewards. All of them stack.
+pub const WRITS: [WritKind; 8] = [
+    WritKind { name: "Arson Clause", about: "+20% burn chance", detail: "every tool" },
+    WritKind { name: "Chain Letter", about: "15% of kills explode", detail: "60% of the hit" },
+    WritKind { name: "Compound Interest", about: "+15% shelf interest", detail: "per level waited" },
+    WritKind { name: "Iron Collar", about: "Armor adds damage", detail: "1.5% per point" },
+    WritKind { name: "Night Shift", about: "25% more damage", detail: "multiplies" },
+    WritKind { name: "Extra Staff", about: "+1 amount", detail: "every tool" },
+    WritKind { name: "Bigger Shelf", about: "+1 shelf slot", detail: "and 3 stamps" },
+    WritKind { name: "Panic Clause", about: "50% more damage", detail: "below half health" },
+]
+
+pub const STAMP_SHELVE: u64 = 0
+pub const STAMP_TWICE: u64 = 1
+pub const STAMP_SHRED: u64 = 2
+pub const STAMP_REDRAW: u64 = 3
+pub const STAMP_NAMES: [str; 4] = ["Shelve", "Twice", "Shred", "Redraw"]
+pub const STAMP_START: [u64; 4] = [5, 2, 3, 5]
+
+pub const KIND_DEBTOR: u64 = 0
+pub const KIND_RUNNER: u64 = 1
+pub const KIND_SAFE: u64 = 2
+pub const KIND_CLERK: u64 = 3
+pub const KIND_GHOST: u64 = 4
+pub const KIND_MIMIC: u64 = 5
+pub const KIND_BRUTE: u64 = 6
+pub const KIND_MONK: u64 = 7
+/// Every kind from here on is a boss.
+pub const KIND_BOSS: u64 = 8
+pub const KIND_AUDITOR: u64 = 9
+pub const KIND_NOTARY: u64 = 10
+pub const KIND_LANDLORD: u64 = 11
+
+pub struct EnemyKind {
+    pub name: str
+    pub health: f32
+    pub speed: f32
+    pub radius: f32
+    pub damage: f32
+    pub xp: f32
+    pub from_minute: f32
+    /// Share among the kinds that are already open.
+    pub weight: f32
+    pub sprite: u32
+    pub size: f32
+    /// Number from docs/figures.md.
+    pub figure: u64
+}
+
+pub const ENEMIES: [EnemyKind; 12] = [
+    EnemyKind { name: "Debtor", health: 20.0, speed: 46.0, radius: 10.0, damage: 7.0, xp: 1.0, from_minute: 0.0, weight: 10.0, sprite: 2, size: 32.0, figure: 10 },
+    EnemyKind { name: "Runaway", health: 13.0, speed: 84.0, radius: 8.0, damage: 5.0, xp: 1.0, from_minute: 1.0, weight: 5.0, sprite: 3, size: 26.0, figure: 11 },
+    EnemyKind { name: "Walking Safe", health: 70.0, speed: 34.0, radius: 14.0, damage: 12.0, xp: 4.0, from_minute: 3.0, weight: 2.5, sprite: 4, size: 42.0, figure: 12 },
+    EnemyKind { name: "Lawyer", health: 32.0, speed: 44.0, radius: 10.0, damage: 7.0, xp: 2.0, from_minute: 5.0, weight: 0.8, sprite: 5, size: 34.0, figure: 13 },
+    EnemyKind { name: "Old Debt", health: 48.0, speed: 68.0, radius: 10.0, damage: 10.0, xp: 2.0, from_minute: 8.0, weight: 6.0, sprite: 6, size: 34.0, figure: 14 },
+    EnemyKind { name: "Mimic Box", health: 130.0, speed: 78.0, radius: 14.0, damage: 13.0, xp: 12.0, from_minute: 999.0, weight: 0.0, sprite: 4, size: 40.0, figure: 15 },
+    EnemyKind { name: "Brute", health: 190.0, speed: 30.0, radius: 18.0, damage: 12.0, xp: 9.0, from_minute: 6.0, weight: 0.32, sprite: 2, size: 58.0, figure: 16 },
+    EnemyKind { name: "Candle Monk", health: 44.0, speed: 40.0, radius: 10.0, damage: 8.0, xp: 4.0, from_minute: 7.0, weight: 0.45, sprite: 5, size: 36.0, figure: 17 },
+    EnemyKind { name: "Loan Shark", health: 600.0, speed: 54.0, radius: 30.0, damage: 16.0, xp: 40.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 92.0, figure: 20 },
+    EnemyKind { name: "The Auditor", health: 4200.0, speed: 52.0, radius: 38.0, damage: 22.0, xp: 150.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 120.0, figure: 21 },
+    EnemyKind { name: "The Notary", health: 1100.0, speed: 50.0, radius: 34.0, damage: 18.0, xp: 45.0, from_minute: 999.0, weight: 0.0, sprite: 7, size: 100.0, figure: 22 },
+    EnemyKind { name: "The Landlord", health: 900.0, speed: 44.0, radius: 36.0, damage: 17.0, xp: 50.0, from_minute: 999.0, weight: 0.0, sprite: 8, size: 108.0, figure: 23 },
+]
+
+pub struct OfficeKind { pub name: str, pub about: str, pub stat: u64, pub value: f32, pub price: f32 }
+
+/// What a settled debtor, an elite and a boss pay.
+pub const FEE_DEBTOR: f32 = 0.02
+pub const FEE_ELITE: f32 = 5.0
+pub const FEE_BOSS: f32 = 60.0
+
+/// Permanent upgrades without a maximum.
+pub const OFFICE: [OfficeKind; 6] = [
+    OfficeKind { name: "Sharper Pens", about: "+5% damage", stat: 0, value: 0.05, price: 180.0 },
+    OfficeKind { name: "Canteen", about: "+8 health", stat: 9, value: 8.0, price: 150.0 },
+    OfficeKind { name: "Padded Coats", about: "+0.5 armor", stat: 10, value: 0.5, price: 210.0 },
+    OfficeKind { name: "Training", about: "+3% experience", stat: 14, value: 0.03, price: 240.0 },
+    OfficeKind { name: "Coffee Machine", about: "+2% attack speed", stat: 1, value: 0.02, price: 270.0 },
+    OfficeKind { name: "Stamp Supplies", about: "+1 stamp of one kind", stat: 15, value: 1.0, price: 450.0 },
+]
+pub const OFFICE_GROWTH: f32 = 1.22
+
+/// Seals sit in the three sockets of a tool and only work there. Equal seals raise the level.
+pub const SOCKETS: u64 = 3
+pub struct SealKind { pub name: str, pub stat: u64, pub value: f32, pub color: u32 }
+pub const SEALS: [SealKind; 8] = [
+    SealKind { name: "Wax", stat: 0, value: 0.25, color: 0xe5484d },
+    SealKind { name: "Ink", stat: 1, value: 0.18, color: 0x5b8def },
+    SealKind { name: "Ash", stat: 8, value: 0.20, color: 0xff7a33 },
+    SealKind { name: "Salt", stat: 16, value: 0.20, color: 0xbfeaf5 },
+    SealKind { name: "Ribbon", stat: 2, value: 0.20, color: 0xff8ad8 },
+    SealKind { name: "Thorn", stat: 3, value: 0.10, color: 0x9be564 },
+    SealKind { name: "Mirror", stat: 5, value: 0.22, color: 0xd8cbe0 },
+    SealKind { name: "Crown", stat: 4, value: 0.35, color: 0xffd75e },
+]
+
+pub const CLAUSE_SCORCHED: u64 = 0
+pub const CLAUSE_FROZEN: u64 = 1
+pub const CLAUSE_PRINT: u64 = 2
+pub const CLAUSE_BLOOD: u64 = 3
+pub const CLAUSE_FORECLOSURE: u64 = 4
+pub const CLAUSE_FEE: u64 = 5
+pub const CLAUSE_HOUSE: u64 = 6
+pub const CLAUSE_RUSH: u64 = 7
+pub const CLAUSE_MORE: f32 = 1.3
+
+/// Three seals in this order form a clause: 30% more damage for the tool and a rule of its own.
+pub struct ClauseKind { pub name: str, pub seals: [u64; 3], pub about: str }
+pub const CLAUSES: [ClauseKind; 8] = [
+    ClauseKind { name: "Scorched Earth", seals: [2, 2, 0], about: "10% of hits explode" },
+    ClauseKind { name: "Frozen Assets", seals: [3, 3, 5], about: "Double damage to slowed debtors" },
+    ClauseKind { name: "Fine Print", seals: [1, 6, 1], about: "+2 amount" },
+    ClauseKind { name: "Blood Money", seals: [7, 0, 5], about: "Kills heal 0.4" },
+    ClauseKind { name: "Foreclosure", seals: [0, 3, 7], about: "Settles anyone below 15% health" },
+    ClauseKind { name: "Compound Fee", seals: [4, 7, 6], about: "+0.02% damage per kill, no limit" },
+    ClauseKind { name: "Open House", seals: [4, 4, 1], about: "60% more area" },
+    ClauseKind { name: "Rush Order", seals: [1, 1, 5], about: "35% shorter cooldown" },
+]
+
+/// Runes change how a tool works. Every tool has one socket for them. Equal runes raise the level.
+pub const RUNE_RICOCHET: u64 = 0
+pub const RUNE_FROST: u64 = 1
+pub const RUNE_VAMPIRE: u64 = 2
+pub const RUNE_GIANT: u64 = 3
+pub const RUNE_SWARM: u64 = 4
+pub const RUNE_ECHO: u64 = 5
+pub const RUNE_MIDAS: u64 = 6
+pub const RUNE_MAGNET: u64 = 7
+pub const RUNE_THUNDER: u64 = 8
+pub const RUNE_GLASS: u64 = 9
+pub struct RuneKind { pub name: str, pub about: str, pub growth: str, pub color: u32 }
+pub const RUNES: [RuneKind; 10] = [
+    RuneKind { name: "Ricochet", about: "Hits jump to another debtor", growth: "+1 jump", color: 0xffb14a },
+    RuneKind { name: "Frost", about: "Slows, freezes and shatters", growth: "+8% freeze", color: 0x9fe4ff },
+    RuneKind { name: "Vampire", about: "Hits heal you a little", growth: "+100% healing", color: 0xe5484d },
+    RuneKind { name: "Giant", about: "Huge and heavy, but slower", growth: "more of both", color: 0xc08552 },
+    RuneKind { name: "Swarm", about: "Many more, each one weaker", growth: "+1 amount", color: 0x9be564 },
+    RuneKind { name: "Echo", about: "Every 3rd attack comes three times", growth: "+1 repeat", color: 0xc9a7ff },
+    RuneKind { name: "Midas", about: "Settled debtors drop coins", growth: "+100% coins", color: 0xffd75e },
+    RuneKind { name: "Magnet", about: "Pulls together, 30% more damage", growth: "+15% damage", color: 0xff6f91 },
+    RuneKind { name: "Thunder", about: "Critical hits call lightning", growth: "+50% lightning", color: 0x7fd1ff },
+    RuneKind { name: "Glass", about: "Double damage, you break easier", growth: "+50% damage", color: 0xd8f4ff },
+]
+
+pub const SLOT_COUNT: u64 = 5
+pub const SLOT_NAMES: [str; 5] = ["Hat", "Coat", "Gloves", "Trousers", "Shoes"]
+pub const RARITY_NAMES: [str; 4] = ["Plain", "Certified", "Notarized", "Cursed"]
+pub const RARITY_COLORS: [u32; 4] = [0xb9adc0, 0x66c7f4, 0xffd75e, 0xff5fa2]
+pub const LOCKER_LIMIT: u64 = 28
+/// Growth of every stat per merge, times rarity rank. Every earlier merge counts as two ranks and
+/// makes the next one smaller, otherwise a kept piece would double with every shift.
+pub const MERGE_GROWTH: f32 = 0.08
+
+/// Stats that equipment can carry, with the value of a plain piece at minute 0.
+@derive(Copy) pub struct GearStat { pub stat: u64, pub value: f32 }
+pub const GEAR_STATS: [GearStat; 14] = [
+    GearStat { stat: 0, value: 0.10 },
+    GearStat { stat: 1, value: 0.07 },
+    GearStat { stat: 2, value: 0.08 },
+    GearStat { stat: 3, value: 0.05 },
+    GearStat { stat: 4, value: 0.14 },
+    GearStat { stat: 5, value: 0.07 },
+    GearStat { stat: 6, value: 2.0 },
+    GearStat { stat: 8, value: 0.06 },
+    GearStat { stat: 16, value: 0.06 },
+    GearStat { stat: 9, value: 16.0 },
+    GearStat { stat: 10, value: 1.2 },
+    GearStat { stat: 11, value: 0.4 },
+    GearStat { stat: 12, value: 0.05 },
+    GearStat { stat: 14, value: 0.06 },
+]
+
+/// Bonuses for two and four worn pieces of the same office.
+pub struct SetKind { pub name: str, pub two_stat: u64, pub two_value: f32, pub four_stat: u64, pub four_value: f32 }
+pub const SETS: [SetKind; 5] = [
+    SetKind { name: "Municipal", two_stat: 10, two_value: 4.0, four_stat: 9, four_value: 120.0 },
+    SetKind { name: "Collector", two_stat: 0, two_value: 0.20, four_stat: 4, four_value: 1.0 },
+    SetKind { name: "Courier", two_stat: 1, two_value: 0.15, four_stat: 5, four_value: 0.50 },
+    SetKind { name: "Archive", two_stat: 2, two_value: 0.20, four_stat: 8, four_value: 0.50 },
+    SetKind { name: "Cold Case", two_stat: 16, two_value: 0.15, four_stat: 3, four_value: 0.30 },
+]
+
+pub struct HeroKind {
+    pub name: str
+    pub about: str
+    pub tool: u64
+    pub sprite: u32
+    pub stat_a: u64
+    pub value_a: f32
+    pub stat_b: u64
+    pub value_b: f32
+    pub stat_c: u64
+    pub value_c: f32
+    pub need_level: u64
+    pub need_minutes: u64
+}
+pub const HEROES: [HeroKind; 4] = [
+    HeroKind { name: "Bailiff", about: "Gavel. Good at nothing, bad at nothing", tool: 0, sprite: 0, stat_a: 15, value_a: 0.0, stat_b: 15, value_b: 0.0, stat_c: 15, value_c: 0.0, need_level: 0, need_minutes: 0 },
+    HeroKind { name: "Postwoman", about: "Red Letter. Fast but fragile", tool: 1, sprite: 13, stat_a: 12, value_a: 0.15, stat_b: 1, value_b: 0.12, stat_c: 9, value_c: -20.0, need_level: 15, need_minutes: 0 },
+    HeroKind { name: "Night Watchman", about: "Guard Dog. Sturdy and calm", tool: 7, sprite: 14, stat_a: 9, value_a: 40.0, stat_b: 10, value_b: 3.0, stat_c: 0, value_c: -0.08, need_level: 0, need_minutes: 10 },
+    HeroKind { name: "Archivist", about: "Burning Files. Likes it warm", tool: 4, sprite: 15, stat_a: 8, value_a: 0.20, stat_b: 2, value_b: 0.15, stat_c: 9, value_c: -15.0, need_level: 0, need_minutes: 15 },
+]
+
+/// Preferences for auto sign, as factors for damage, reach and status, survival, and growth.
+pub struct FocusKind { pub name: str, pub damage: f32, pub reach: f32, pub survival: f32, pub growth: f32 }
+pub const FOCUSES: [FocusKind; 5] = [
+    FocusKind { name: "balanced", damage: 1.0, reach: 1.0, survival: 1.0, growth: 1.0 },
+    FocusKind { name: "damage", damage: 1.7, reach: 0.9, survival: 0.5, growth: 0.6 },
+    FocusKind { name: "area and status", damage: 0.9, reach: 2.2, survival: 0.7, growth: 0.8 },
+    FocusKind { name: "survival", damage: 0.8, reach: 0.9, survival: 2.4, growth: 0.8 },
+    FocusKind { name: "experience", damage: 0.9, reach: 0.9, survival: 0.9, growth: 2.6 },
+]
+
+/// Keeps numbers finite in shifts that last for hours. Infinite health could never be settled.
+pub const STRENGTH_LIMIT: f32 = 1000000000000000000000000.0
+
+/// Factors on health and damage of enemies per case level.
+pub const CASE_HEALTH: f32 = 1.4
+pub const CASE_DAMAGE: f32 = 1.3
+
+/// Health factor of enemies after `minutes`.
+pub fn toughness(minutes: f32) -> f32 {
+    let early = 1.0 + 0.2 * minutes + 0.045 * minutes * minutes * minutes
+    if minutes > RUN_MINUTES { std.f32.min(early * std.f32.pow(1.10, minutes - RUN_MINUTES), STRENGTH_LIMIT) } else { early }
+}
+
+/// Damage factor of enemies after `minutes`.
+pub fn menace(minutes: f32) -> f32 {
+    let early = 1.0 + 0.2 * minutes + 0.012 * minutes * minutes
+    if minutes > RUN_MINUTES { std.f32.min(early * std.f32.pow(1.07, minutes - RUN_MINUTES), STRENGTH_LIMIT) } else { early }
+}
+
+/// Number of living enemies the crowd aims for.
+pub fn crowd_target(minutes: f32) -> f32 {
+    std.f32.min(14.0 + 14.0 * minutes + 1.25 * minutes * minutes, CROWD_LIMIT)
+}
+
+pub fn xp_for(level: u64) -> f32 {
+    let step = level.to_f32()
+    4.0 + 3.6 * step + 0.6 * step * step
+}
+
+pub fn is_payday(tier: u64) -> bool { tier % PAYDAY_EVERY == 0 }
+
+pub fn line_open(line: u64, tier: u64) -> bool {
+    LINES[line].tiers & (1u32 << ((tier - 1) % 10).to_u32()) != 0
+}
+
+pub const PLACE_COUNT: u64 = 4
+pub const PLACE_ARENA: u64 = 4
+pub const PLACE_BOSS: u64 = 5
+
+/// Departments. `prize` is what elites leave there most often: 1 stamp, 2 seal, 3 equipment.
+pub struct PlaceKind {
+    pub name: str
+    pub about: str
+    pub detail: str
+    pub crowd: f32
+    pub health: f32
+    pub speed: f32
+    pub xp: f32
+    pub vents: bool
+    pub prize: u64
+    pub need_minutes: u64
+    pub need_wins: u64
+    pub floor: [u32; 3]
+    /// Factor on the share of the first eight kinds of rivals.
+    pub mix: [f32; 8] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    /// Bosses at 5, 10 and 15 minutes.
+    pub bosses: [u64; 3] = [8, 10, 11]
+    /// Things that stand around, numbers from docs/figures.md.
+    pub props: [u64; 6] = [69, 72, 63, 70, 65, 64]
+}
+pub const PLACES: [PlaceKind; 6] = [
+    PlaceKind { name: "Front Office", about: "Where every case begins", detail: "No special rules", crowd: 1.0, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x2b2136, 0x2e243a, 0x281f33], mix: [1.0, 1.0, 1.0, 1.2, 0.8, 1.0, 0.8, 0.6], bosses: [8, 10, 11], props: [60, 62, 61, 69, 73, 68] },
+    PlaceKind { name: "Cold Cellar", about: "Slow and tough debtors", detail: "+40% experience, more seals", crowd: 1.0, health: 1.45, speed: 0.85, xp: 1.4, vents: false, prize: 2, need_minutes: 8, need_wins: 0, floor: [0x1c2c40, 0x1f3046, 0x192739], mix: [1.0, 0.5, 1.8, 0.8, 1.6, 1.0, 1.6, 0.6], bosses: [10, 8, 11], props: [67, 64, 69, 70, 63, 72] },
+    PlaceKind { name: "Boiler Room", about: "Fast debtors, hot steam", detail: "+45% experience, more equipment", crowd: 1.0, health: 1.1, speed: 1.15, xp: 1.45, vents: true, prize: 3, need_minutes: 14, need_wins: 0, floor: [0x3a201f, 0x3f2422, 0x341c1c], mix: [0.8, 1.9, 0.8, 0.6, 0.7, 1.0, 1.0, 2.6], bosses: [11, 8, 10], props: [66, 72, 65, 69, 71, 66] },
+    PlaceKind { name: "Endless Archive", about: "A mass from the start", detail: "Weaker debtors, more stamps", crowd: 1.6, health: 0.8, speed: 1.0, xp: 0.85, vents: false, prize: 1, need_minutes: 0, need_wins: 1, floor: [0x2c2a1f, 0x302e22, 0x27251b], mix: [1.4, 0.8, 0.6, 1.8, 1.2, 2.0, 0.6, 1.2], bosses: [10, 11, 8], props: [68, 60, 61, 69, 73, 65] },
+    PlaceKind { name: "Arena", about: "", detail: "", crowd: 0.8, health: 0.5, speed: 1.05, xp: 2.4, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x35281f, 0x3a2c22, 0x30241c] },
+    PlaceKind { name: "Boss Hunt", about: "", detail: "", crowd: 0.24, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x271c3a, 0x2b1f40, 0x231934] },
+]
+
+pub const ARENA_RADIUS: f32 = 360.0
+pub const ARENA_TEMPO: f32 = 2.0
+pub const ARENA_LEVELS: u64 = 6
+pub const WAVE_SECONDS: f32 = 30.0
+pub const HUNT_LEVELS: u64 = 18
+pub const HUNT_HEALTH: f32 = 2.0
+pub const VENT_SECONDS: f32 = 1.2
+pub const VENT_RADIUS: f32 = 52.0
+
+pub struct PylonKind { pub name: str, pub stat: u64, pub value: f32, pub color: u32 }
+/// What a charged pylon gives until the end of the shift.
+pub const PYLONS: [PylonKind; 5] = [
+    PylonKind { name: "Power Pylon", stat: 0, value: 0.08, color: 0xff6f91 },
+    PylonKind { name: "Tempo Pylon", stat: 1, value: 0.05, color: 0xffd75e },
+    PylonKind { name: "Reach Pylon", stat: 2, value: 0.06, color: 0x66c7f4 },
+    PylonKind { name: "Shelter Pylon", stat: 10, value: 1.5, color: 0x9be564 },
+    PylonKind { name: "Study Pylon", stat: 14, value: 0.08, color: 0xc9a7ff },
+]
+
+pub const RITUAL_PAWN: u64 = 0
+pub const RITUAL_RUSH: u64 = 1
+pub const RITUAL_CUTS: u64 = 2
+pub const RITUAL_DARK: u64 = 3
+pub const RITUAL_MOON: u64 = 4
+pub const RITUAL_SILENT: u64 = 5
+pub struct RitualKind { pub name: str, pub price: str, pub gain: str, pub fees: f32, pub price_icon: u64, pub price_short: str, pub gain_icon: u64, pub gain_short: str }
+/// Voluntary difficulties. `fees` is added to the fee factor.
+pub const RITUALS: [RitualKind; 6] = [
+    RitualKind { name: "Pawned Uniform", price: "Half health, boxer shorts", gain: "35% more damage", fees: 0.1, price_icon: 9, price_short: "-50%", gain_icon: 0, gain_short: "+35%" },
+    RitualKind { name: "Rush Hour", price: "50% larger crowd", gain: "+15% experience", fees: 0.25, price_icon: 122, price_short: "+50%", gain_icon: 14, gain_short: "+15%" },
+    RitualKind { name: "Paper Cuts", price: "Debtors hit 40% harder", gain: "+1 of every stamp", fees: 0.2, price_icon: 37, price_short: "+40%", gain_icon: 41, gain_short: "+1 each" },
+    RitualKind { name: "Lights Out", price: "No sandwiches, no healing", gain: "Two seals at the start", fees: 0.25, price_icon: 141, price_short: "none", gain_icon: 50, gain_short: "+2" },
+    RitualKind { name: "Red Moon", price: "Twice the elites, 10% faster", gain: "Twice the prizes", fees: 0.15, price_icon: 145, price_short: "x2", gain_icon: 136, gain_short: "x2" },
+    RitualKind { name: "Silent Office", price: "Only three tools", gain: "40% more damage", fees: 0.15, price_icon: 20, price_short: "only 3", gain_icon: 0, gain_short: "+40%" },
+]

@@ -1,0 +1,67 @@
+/// Walk cycle, attack and simple limbs shared by all figures.
+namespace art
+
+/// State of a figure in one frame. Angles are in radians, times from 0 to 1.
+@derive(Copy) pub struct Pose {
+    frame: u64
+    striking: bool
+    /// Position in the walk cycle from 0 to TAU.
+    walk: f32
+    /// 1 while drawing back before the blow, 1 at the hit.
+    wind: f32
+    strike: f32
+}
+
+pub fn Pose.new(frame: u64, frames: u64) -> Pose {
+    if frame < frames {
+        return Pose { frame: frame, striking: false, walk: frame.to_f32() / frames.to_f32() * std.f32.TAU, wind: 0.0, strike: 0.0 }
+    }
+    let step = frame - frames
+    let wind: f32 = if step == 0 { 1.0 } else if step == 1 { 0.35 } else { 0.0 }
+    let strike: f32 = if step == 0 { 0.0 } else if step == 1 { 0.55 } else if step == 2 { 1.0 } else { 0.45 }
+    Pose { frame: frame, striking: true, walk: 0.0, wind: wind, strike: strike }
+}
+
+/// Forward swing of the leg on a side (-1 or 1), from -1 to 1. Standing while striking.
+pub fn Pose.swing(pose: Pose, side: f32) -> f32 { if pose.striking { side * 0.35 } else { pose.walk.sin() * side } }
+/// How much the foot is lifted, from 0 to 1.
+pub fn Pose.lift(pose: Pose, side: f32) -> f32 { if pose.striking { 0.0 } else { std.f32.max(0.0, pose.walk.cos() * side) } }
+/// Up and down of the body, two times per cycle, from 0 to 1.
+pub fn Pose.bob(pose: Pose) -> f32 { if pose.striking { 0.3 } else { 0.5 + 0.5 * (pose.walk * 2.0).cos() } }
+/// Slow sway of cloth and tails, from -1 to 1.
+pub fn Pose.sway(pose: Pose, delay: f32) -> f32 { (pose.walk - delay).sin() }
+
+/// Leg with a knee. Returns the joint of the ankle.
+pub fn Scene.leg(mut scene: Scene, hip: Joint, pose: Pose, side: f32, length: f32, thick: f32, ink: u32) -> Joint {
+    let lift = pose.lift(side)
+    let upper = hip.pitch(0.0 - pose.swing(side) * 0.55 - lift * 0.35)
+    let knee = upper.go(0.0, 0.0 - length * 0.5, 0.0).pitch(0.12 + lift * 1.0 + std.f32.max(0.0, 0.0 - pose.swing(side)) * 0.35)
+    scene.limb(upper, vec(0.0, 0.0, 0.0), vec(0.0, 0.0 - length * 0.5, 0.0), thick * 1.15, thick * 0.95, ink)
+    scene.limb(knee, vec(0.0, 0.0, 0.0), vec(0.0, 0.0 - length * 0.5, 0.0), thick * 0.95, thick * 0.8, ink)
+    knee.go(0.0, 0.0 - length * 0.5, 0.0).pitch(0.0 - lift * 0.35 + pose.swing(side) * 0.15)
+}
+
+/// Shoe at an ankle.
+pub fn Scene.shoe(mut scene: Scene, ankle: Joint, size: f32, ink: u32, sole: u32) {
+    scene.body(size * 0.3)
+    scene.egg(ankle.go(0.0, 0.0 - size * 0.1, size * 0.55), size * 0.62, size * 0.55, size * 1.1, ink)
+    scene.limb(ankle, vec(0.0, size * 0.5, 0.0), vec(0.0, 0.0 - size * 0.2, 0.0), size * 0.55, size * 0.5, ink)
+    scene.body(0.0)
+    scene.crate(ankle.go(0.0, 0.0 - size * 0.55, size * 0.5), size * 0.6, size * 0.14, size * 1.05, size * 0.12, sole)
+}
+
+/// Arm: `raise` lifts it forward, `spread` to the side, `bend` is the elbow. Returns the joint of the hand (up axis points out of the fist).
+pub fn Scene.arm(mut scene: Scene, shoulder: Joint, side: f32, raise: f32, spread: f32, bend: f32, length: f32, thick: f32, ink: u32) -> Joint {
+    let upper = shoulder.roll(0.0 - side * spread).pitch(0.0 - raise)
+    let elbow = upper.go(0.0, 0.0 - length * 0.5, 0.0).pitch(0.0 - bend)
+    scene.limb(upper, vec(0.0, 0.0, 0.0), vec(0.0, 0.0 - length * 0.5, 0.0), thick * 1.1, thick, ink)
+    scene.limb(elbow, vec(0.0, 0.0, 0.0), vec(0.0, 0.0 - length * 0.45, 0.0), thick, thick * 0.95, ink)
+    elbow.go(0.0, 0.0 - length * 0.58, 0.0)
+}
+
+/// Mitten with a thumb.
+pub fn Scene.hand(mut scene: Scene, hand: Joint, side: f32, size: f32, ink: u32) {
+    scene.body(size * 0.5)
+    scene.egg(hand, size * 0.8, size, size * 0.9, ink)
+    scene.limb(hand, vec(0.0 - side * size * 0.4, 0.0, size * 0.4), vec(0.0 - side * size * 0.7, 0.0 - size * 0.5, size * 0.9), size * 0.36, size * 0.3, ink)
+}

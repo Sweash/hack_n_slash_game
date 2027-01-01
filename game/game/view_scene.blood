@@ -1,0 +1,277 @@
+/// The plaza of the registry at night and the picture behind the start menu.
+namespace game
+
+pub const GOSSIP: [str; 6] = [
+    "Number 7,341,902 please.",
+    "I paid. Probably. In 1642.",
+    "Is this the line for the line?",
+    "They only take exact change.",
+    "The dog ate my interest.",
+    "Come back with form 27B.",
+]
+
+/// Distance from the middle of a building to its foot.
+const FOOT: f32 = 46.0
+
+/// Floor of the plaza with its lamps far away, as a calm background for menus.
+fn World.draw_plaza_backdrop(mut world: World) {
+    world.stage.lamps = 0
+    world.drawing.ground(6, 480.0, 270.0, 0.2, world.blink, 0x8f9cf0)
+    world.lamp(480.0, 40.0, 460.0, 0.9, true, 0xffb060)
+    world.lamp(60.0, 500.0, 340.0, 0.6, true, 0xff8a48)
+    world.lamp(900.0, 500.0, 340.0, 0.6, true, 0xff8a48)
+    world.drawing.layer(LAYER_INTERFACE)
+}
+
+/// Decoration of the plaza: figure, place, and whether it is mirrored light.
+@derive(Copy) struct Furniture { figure: u32, x: f32, y: f32, scale: f32 }
+const FURNITURE: [Furniture; 18] = [
+    Furniture { figure: 71, x: 385.0, y: 214.0, scale: 1.0 },
+    Furniture { figure: 71, x: 575.0, y: 214.0, scale: 1.0 },
+    Furniture { figure: 71, x: 206.0, y: 364.0, scale: 1.0 },
+    Furniture { figure: 71, x: 754.0, y: 364.0, scale: 1.0 },
+    Furniture { figure: 105, x: 412.0, y: 188.0, scale: 1.0 },
+    Furniture { figure: 105, x: 548.0, y: 188.0, scale: 1.0 },
+    Furniture { figure: 101, x: 22.0, y: 262.0, scale: 1.1 },
+    Furniture { figure: 101, x: 944.0, y: 270.0, scale: 1.1 },
+    Furniture { figure: 101, x: 480.0, y: 502.0, scale: 0.9 },
+    Furniture { figure: 102, x: 392.0, y: 342.0, scale: 1.0 },
+    Furniture { figure: 102, x: 568.0, y: 342.0, scale: 1.0 },
+    Furniture { figure: 103, x: 640.0, y: 226.0, scale: 1.0 },
+    Furniture { figure: 104, x: 30.0, y: 508.0, scale: 1.0 },
+    Furniture { figure: 104, x: 250.0, y: 512.0, scale: 1.0 },
+    Furniture { figure: 104, x: 710.0, y: 512.0, scale: 1.0 },
+    Furniture { figure: 104, x: 930.0, y: 508.0, scale: 1.0 },
+    Furniture { figure: 100, x: 480.0, y: 330.0, scale: 1.0 },
+    Furniture { figure: 73, x: 200.0, y: 226.0, scale: 0.8 },
+]
+
+const PLAZA_BUILDING: u64 = 0
+const PLAZA_FURNITURE: u64 = 1
+const PLAZA_QUEUE: u64 = 2
+const PLAZA_HERO: u64 = 3
+const QUEUE_LENGTH: u64 = 7
+
+fn queue_place(number: u64) -> (f32, f32) {
+    let step = number.to_f32()
+    (376.0 - step * 33.0, 290.0 + std.f32.sin(step * 1.3) * 5.0 + step * 2.0)
+}
+
+fn World.draw_lobby(mut world: World) {
+    let near = world.near_building()
+    world.stage.lamps = 0
+    world.drawing.ground(6, 480.0, 270.0, 0.42, world.blink, 0x8b9af4)
+    world.lamp(world.lobby_x, world.lobby_y - 4.0, 190.0, 1.3, true, 0xffca90)
+    // Moon light from the upper right.
+    world.lamp(860.0, 20.0, 620.0, 0.75, false, 0x7f9cff)
+    if near < BUILDINGS.len() { world.lamp(BUILDINGS[near].x, BUILDINGS[near].y + 60.0, 170.0, 1.5, false, BUILDINGS[near].color) }
+    for index in 0..BUILDINGS.len() { world.lamp(BUILDINGS[index].x, BUILDINGS[index].y + FOOT + 12.0, 120.0, 1.0, index % 2 == 0, BUILDINGS[index].color) }
+    for piece in FURNITURE {
+        if piece.figure == 71 { world.lamp(piece.x, piece.y - 6.0, 200.0, 1.7, true, 0xffbe70) }
+        if piece.figure == 105 { world.lamp(piece.x, piece.y - 10.0, 150.0, 1.8, true, 0xff8838) }
+        if piece.figure == 100 { world.lamp(piece.x, piece.y - 20.0, 170.0, 1.0, false, 0x6fb8ff) }
+    }
+    world.drawing.layer(LAYER_GROUND)
+    world.drawing.decal(83, 480.0, 318.0, 1.05, 0.0, 0x8f7ad0, 0.26)
+    for paper in 0..9 { world.drawing.decal(if paper % 3 == 0 { 81 } else { 82 }, 60.0 + (paper * 217 % 850).to_f32(), 214.0 + (paper * 131 % 270).to_f32(), 0.7, paper.to_f32() * 1.7, 0, 0.6) }
+    world.drawing.patch(PATCH_RING, world.lobby_x, world.lobby_y + 20.0, 22.0, 1.0, 0.0, 0x8ff0a0, 0.6)
+    world.drawing.layer(LAYER_WORLD)
+    world.clear_rows()
+    for index in 0..BUILDINGS.len() { world.add_item(PLAZA_BUILDING, index, BUILDINGS[index].y + FOOT) }
+    for index in 0..FURNITURE.len() { world.add_item(PLAZA_FURNITURE, index, FURNITURE[index].y) }
+    for index in 0..QUEUE_LENGTH {
+        let (_, y) = queue_place(index)
+        world.add_item(PLAZA_QUEUE, index, y)
+    }
+    world.add_item(PLAZA_HERO, 0, world.lobby_y + 20.0)
+    for row in 0..ROW_COUNT {
+        let spot = world.stage.rows[row]
+        while spot != NOBODY {
+            let item = world.stage.items[spot]
+            world.draw_plaza_item(item / 65536, item % 65536, near)
+            spot = world.stage.chain[spot]
+        }
+    }
+    world.drawing.layer(LAYER_EFFECTS)
+    world.draw_drift(34, 0.6)
+    world.drawing.layer(LAYER_INTERFACE)
+    // Behind the menu nobody talks and no name answers the pointer.
+    if world.phase != .Lobby { return }
+    for index in 0..BUILDINGS.len() { if index != near { world.draw_nameplate(index, false) } }
+    if near >= BUILDINGS.len() { world.draw_lobby_help() }
+    if near < BUILDINGS.len() { world.draw_nameplate(near, true) }
+    // Once more above plates and statues, the player must always find himself.
+    if near < BUILDINGS.len() || world.lobby_y < 300.0 { world.draw_plaza_item(PLAZA_HERO, 0, near) }
+    // The queue does not move, that is the punishment. It talks instead.
+    let turn = (world.blink / 5.0).to_u64()
+    let moment = world.blink - turn.to_f32() * 5.0
+    if moment < 3.6 {
+        let (spot_x, spot_y) = queue_place(turn % QUEUE_LENGTH)
+        let alpha = std.f32.min(std.f32.min(moment * 5.0, (3.6 - moment) * 3.0), 1.0)
+        world.drawing.panel(spot_x - 60.0, spot_y + 24.0, 212.0, 26.0, PANEL_PAPER, 0, alpha)
+        world.drawing.text_within(GOSSIP[turn % GOSSIP.len()], spot_x - 60.0, spot_y + 24.5, 13.5, ALIGN_CENTER, 194.0, 0x2a2030, alpha)
+    }
+    world.draw_top_bar()
+}
+
+fn World.draw_top_bar(mut world: World) {
+    world.drawing.panel(112.0, 24.0, 212.0, 38.0, PANEL_GLASS, 0xb08a48, 1.0)
+    world.drawing.icon(160 + world.progress.hero.to_u32(), 26.0, 24.0, 33.0, 1.0)
+    world.drawing.heading(HEROES[world.progress.hero].name, 48.0, 25.0, 18.0, ALIGN_LEFT, 160.0, HUD_TEXT, 1.0)
+    world.drawing.panel(852.0, 24.0, 204.0, 38.0, PANEL_GLASS, 0xb08a48, 1.0)
+    world.drawing.icon(120, 770.0, 24.0, 28.0, 1.0)
+    world.drawing.heading(short_number(world.progress.fees.to_f32()), 788.0, 25.0, 20.0, ALIGN_LEFT, 74.0, 0xffd870, 1.0)
+    world.drawing.icon(144, 878.0, 24.0, 26.0, 1.0)
+    world.drawing.heading("${world.progress.cases.len()}/${CASES.len()}", 895.0, 25.0, 17.0, ALIGN_LEFT, 56.0, HUD_TEXT, 1.0)
+}
+
+/// How to get around, and for a new player where to go.
+fn World.draw_lobby_help(mut world: World) {
+    let fresh = world.progress.runs == 0
+    world.drawing.panel(480.0, 512.0, 344.0, 42.0, PANEL_TOOLTIP, if fresh { 0xffd75e } else { 0 }, 1.0)
+    if !fresh {
+        world.draw_hints(330.0, 512.0, [("WASD", "walk"), ("G", "wardrobe"), ("Esc", "menu")])
+        return
+    }
+    let door = BUILDINGS[BUILDING_DUNGEONS]
+    let spot_y = 38.0 + 5.0 * std.f32.sin(world.blink * 5.0)
+    world.drawing.glow(door.x, spot_y, 60.0, GOLD, 0.5)
+    world.draw_chevron(door.x, spot_y, 34.0, false, 0x1a1020)
+    world.draw_chevron(door.x, spot_y, 28.0, false, GOLD)
+    world.draw_hints(326.0, 512.0, [("WASD", "walk")])
+    world.drawing.icon(153, 434.0, 512.0, 24.0, 1.0)
+    world.drawing.text("click", 450.0, 512.0, 14.0, ALIGN_LEFT, QUIET, 1.0)
+    world.drawing.icon(155, 512.0, 512.0, 28.0, 1.0)
+    world.drawing.heading("Dungeons first", 532.0, 512.5, 16.0, ALIGN_LEFT, 112.0, GOLD, 1.0)
+}
+
+/// Name plate in front of a building. The near one also says what waits inside.
+fn World.draw_nameplate(mut world: World, index: u64, near: bool) {
+    let building = BUILDINGS[index]
+    let spot_y = building.y + FOOT + 16.0
+    let lit = near || world.points(lobby_area(index))
+    let width: f32 = if lit { 158.0 } else { 124.0 }
+    world.drawing.panel(building.x, spot_y, width, if lit { 34.0 } else { 26.0 }, if lit { PANEL_BUTTON_CHOSEN } else { PANEL_GLASS }, if lit { 0 } else { building.color }, 1.0)
+    world.drawing.icon(building_icon(index).to_u32(), building.x - width * 0.5 + 16.0, spot_y, if lit { 29.0 } else { 22.0 }, 1.0)
+    world.drawing.heading(building.name, building.x + 13.0, spot_y + 0.5, if lit { 18.0 } else { 15.0 }, ALIGN_CENTER, width - 38.0, if lit { 0xfff2d8 } else { HUD_TEXT }, 1.0)
+    if !near { return }
+    world.drawing.panel(480.0, 512.0, 344.0, 42.0, PANEL_TOOLTIP, building.color, 1.0)
+    world.drawing.icon(building_icon(index).to_u32(), 332.0, 512.0, 32.0, 1.0)
+    world.drawing.text_within(building.about, 356.0, 512.5, 15.0, ALIGN_LEFT, 214.0, HUD_TEXT, 1.0)
+    world.drawing.panel(612.0, 512.0, 58.0, 24.0, PANEL_BUTTON_CHOSEN, 0, 1.0)
+    world.drawing.text(world.key_name("Enter"), 612.0, 512.5, 14.0, ALIGN_CENTER, 0xfff2d8, 1.0)
+}
+
+fn World.draw_plaza_item(mut world: World, kind: u64, index: u64, near: u64) {
+    match kind {
+        PLAZA_BUILDING => {
+            let building = BUILDINGS[index]
+            let foot = building.y + FOOT
+            world.drawing.model(90 + index.to_u32(), building.x, foot, 1.0, 0, 0, if near == index { MODEL_ELITE } else { 0 }, 1.0)
+            if index == BUILDING_PYLON { world.drawing.beam(building.x, foot - 112.0, 150.0, 10.0, -std.f32.PI * 0.5, PYLONS[world.progress.pylon].color, 0.5) }
+        }
+        PLAZA_FURNITURE => {
+            let piece = FURNITURE[index]
+            world.drawing.model(piece.figure, piece.x, piece.y, piece.scale, 0, 0, 0, 1.0)
+            if piece.figure == 105 { world.drawing.flame(piece.x, piece.y - 28.0, 34.0, 24.0, piece.x * 0.01, 0xff9028, 1.0) }
+            if piece.figure == 71 { for side in 0..2 { world.drawing.glow(piece.x - 19.0 + side.to_f32() * 38.0, piece.y - 47.0, 24.0, 0xffc070, 0.75) } }
+        }
+        PLAZA_QUEUE => {
+            let (spot_x, spot_y) = queue_place(index)
+            let step = (world.blink * 1.1 + index.to_f32() * 1.7).to_u32() % 16
+            let figures: [u32; 7] = [13, 10, 10, 14, 10, 12, 11]
+            world.drawing.model(figures[index], spot_x, spot_y, 1.0, if step == 5 { 0 } else { 6 }, if step == 9 { 1 } else { 0 }, 0, if index == 3 { 0.85 } else { 1.0 })
+        }
+        _ => {
+            let frame = if world.moving { world.walk_phase.to_u32() % 8 } else { 0 }
+            world.drawing.model(hero_figure(world.progress.hero, world.progress.pawned).to_u32(), world.lobby_x, world.lobby_y + 20.0, 1.08, world.aim.to_u32(), frame, 0, 1.0)
+        }
+    }
+}
+
+/// Embers and dust that float through a scene without any memory.
+fn World.draw_drift(mut world: World, count: u64, alpha: f32) {
+    for number in 0..count {
+        let mixed = std.rand.splitmix_mix(number * 7919 + 17)
+        let speed = 9.0 + (mixed % 100).to_f32() * 0.16
+        let life = std.f32.fract(world.blink * speed / 620.0 + (mixed / 100 % 1000).to_f32() * 0.001)
+        let spot_x = (mixed / 100000 % 960).to_f32() + std.f32.sin(world.blink * 0.6 + number.to_f32()) * 26.0 + life * 50.0
+        let spot_y = 560.0 - life * 600.0
+        let fade = std.f32.min(std.f32.min(life * 6.0, (1.0 - life) * 4.0), 1.0) * alpha
+        if number % 5 == 0 { world.drawing.particle(PARTICLE_PAPER, spot_x, spot_y, 7.0, number.to_f32(), 0xcfc4b0, 0.7 * fade) }
+        else { world.drawing.particle(PARTICLE_EMBER, spot_x, spot_y, 4.0 + (mixed % 4).to_f32(), number.to_f32(), 0xff9a48, fade) }
+    }
+}
+
+fn World.draw_logo(mut world: World, y: f32) {
+    let shine = 0.5 + 0.12 * std.f32.sin(world.blink * 1.3)
+    world.drawing.glow(480.0, y, 340.0, 0xff5a28, 0.3 * shine)
+    world.drawing.panel(480.0, y + 4.0, 500.0, 92.0, PANEL_BANNER, 0, 1.0)
+    world.drawing.heading("OVERDUE", 480.0, y + 6.0, 76.0, ALIGN_CENTER, 440.0, 0xffeccd, 1.0)
+}
+
+/// Rivals that wait in the dark around the start menu: figure, place, scale and direction.
+@derive(Copy) struct Lurker { figure: u32, x: f32, y: f32, scale: f32, face: u32 }
+const LURKERS: [Lurker; 12] = [
+    Lurker { figure: 14, x: 60.0, y: 214.0, scale: 1.7, face: 7 },
+    Lurker { figure: 10, x: 716.0, y: 236.0, scale: 1.5, face: 1 },
+    Lurker { figure: 17, x: 916.0, y: 262.0, scale: 1.8, face: 1 },
+    Lurker { figure: 10, x: 30.0, y: 316.0, scale: 2.0, face: 7 },
+    Lurker { figure: 20, x: 800.0, y: 392.0, scale: 1.75, face: 1 },
+    Lurker { figure: 12, x: 940.0, y: 420.0, scale: 1.9, face: 1 },
+    Lurker { figure: 11, x: 690.0, y: 440.0, scale: 2.0, face: 1 },
+    Lurker { figure: 13, x: 38.0, y: 440.0, scale: 2.1, face: 7 },
+    Lurker { figure: 15, x: 880.0, y: 500.0, scale: 2.2, face: 1 },
+    Lurker { figure: 10, x: 764.0, y: 520.0, scale: 2.4, face: 1 },
+    Lurker { figure: 11, x: 96.0, y: 528.0, scale: 2.4, face: 7 },
+    Lurker { figure: 16, x: 960.0, y: 548.0, scale: 2.0, face: 2 },
+]
+
+fn World.draw_title(mut world: World) {
+    world.stage.lamps = 0
+    world.drawing.ground(6, 1700.0, 900.0, 0.055, world.blink, 0x7f8cf0)
+    world.lamp(206.0, 400.0, 330.0, 2.4, true, 0xffb868)
+    world.lamp(240.0, 372.0, 110.0, 1.3, true, 0xffe0a8)
+    world.lamp(480.0, 90.0, 330.0, 0.7, true, 0xff6a38)
+    world.lamp(900.0, 150.0, 420.0, 0.55, false, 0x6f86ff)
+    world.lamp(800.0, 330.0, 190.0, 0.5, false, 0xff4a38)
+    world.drawing.layer(LAYER_GROUND)
+    world.drawing.decal(83, 206.0, 440.0, 1.0, 0.0, 0xffc080, 0.5)
+    world.drawing.decal(82, 330.0, 470.0, 1.6, 0.4, 0, 0.8)
+    world.drawing.decal(82, 110.0, 380.0, 1.5, 2.1, 0, 0.8)
+    world.drawing.decal(81, 640.0, 420.0, 1.6, 1.1, 0, 0.8)
+    world.drawing.layer(LAYER_WORLD)
+    let shown = false
+    for lurker in LURKERS {
+        if !shown && lurker.y > 440.0 {
+            world.draw_title_hero()
+            shown = true
+        }
+        // One still picture that breathes and sways. Slow steps of the walk would look like a stutter.
+        let sway = std.f32.sin(world.blink * 0.7 + lurker.x) * 4.0
+        let breath = 1.0 + 0.022 * std.f32.sin(world.blink * 1.7 + lurker.x * 0.7)
+        world.drawing.model(lurker.figure, lurker.x + sway, lurker.y, lurker.scale * breath, lurker.face, (lurker.x * 0.13).to_u32() % 8, 0, 1.0)
+    }
+    world.drawing.layer(LAYER_EFFECTS)
+    world.draw_drift(46, 0.8)
+    world.drawing.layer(LAYER_INTERFACE)
+    world.draw_logo(96.0)
+    world.draw_entries()
+    world.draw_bests()
+}
+
+fn World.draw_title_hero(mut world: World) {
+    world.drawing.model(hero_figure(world.progress.hero, world.progress.pawned).to_u32(), 206.0, 446.0, 3.0 + 0.036 * std.f32.sin(world.blink * 1.9), 7, 0, 0, 1.0)
+}
+
+/// Records as pictures with numbers.
+fn World.draw_bests(mut world: World) {
+    let icons: [u32; 4] = [121, 144, 149, 145]
+    let values: [str; 4] = [clock(world.progress.best_seconds.to_f32()), "${world.progress.wins}", "${world.progress.wave_best}", "${world.progress.boss_best}"]
+    world.drawing.panel(166.0, 517.0, 316.0, 34.0, PANEL_GLASS, 0, 0.85)
+    for index in 0..4 {
+        let spot_x = 28.0 + index.to_f32() * 76.0 + (if index > 0 { 14.0 } else { 0.0 })
+        world.drawing.icon(icons[index], spot_x, 517.0, 23.0, 1.0)
+        world.drawing.heading(values[index], spot_x + 15.0, 517.5, 16.0, ALIGN_LEFT, 56.0, HUD_TEXT, 1.0)
+    }
+}

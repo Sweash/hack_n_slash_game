@@ -1,0 +1,432 @@
+/// Choices during a shift: forms, writs, equipment, seals and runes.
+namespace game
+
+/// Row of the current tools with their tiers, so that everybody sees what grows.
+fn World.draw_build(mut world: World, x: f32, y: f32) {
+    let places = world.tools.len() + 1
+    world.drawing.panel(x + places.to_f32() * 23.0, y, places.to_f32() * 46.0 + 8.0, 44.0, PANEL_GLASS, 0, 1.0)
+    for index in 0..places {
+        let owner = if index == 0 { OWNER_HERO } else { world.tools[index - 1] }
+        let middle = x + 23.0 + index.to_f32() * 46.0
+        world.drawing.icon(if index == 0 { 160 + world.progress.hero.to_u32() } else { tool_icon(owner).to_u32() }, middle - 5.0, y, 32.0, 1.0)
+        world.draw_tier(world.tiers[owner], middle + 12.0, y + 9.0, 22.0)
+    }
+}
+
+fn World.draw_forms(mut world: World) {
+    let count = world.offers.len()
+    let hiring = count > 0 && world.offers[0].tool
+    world.draw_backdrop(if hiring { 0x66c7f4 } else { STAMP_RED }, 0.8)
+    world.draw_build(14.0, 30.0)
+    let level = world.level + 1 - world.levels_open
+    world.drawing.panel(510.0, 31.0, 340.0, 44.0, PANEL_BANNER, 0, 1.0)
+    world.drawing.heading(if hiring { "Hire a tool" } else { "Sign one form" }, 526.0, 30.0, 25.0, ALIGN_CENTER, 230.0, 0xffe9c9, 1.0)
+    world.draw_tier(level, 376.0, 30.0, 46.0)
+    if count == 0 { world.drawing.heading("Out of paper. Use the shelf or have a snack.", 480.0, 180.0, 22.0, ALIGN_CENTER, 600.0, QUIET, 1.0) }
+    for index in 0..count {
+        let form = world.offers[index]
+        let area = offer_area(index, count)
+        let chosen = world.selected == index
+        if form.tool { world.draw_hire(form.line, area, index + 1, chosen) } else { world.draw_form(form, area, index + 1, chosen) }
+        if form.tool { continue }
+        for action in 0..3 {
+            let open = world.stamps[action] > 0 && (action != STAMP_SHELVE || world.shelf.len() < world.shelf_slots())
+            world.draw_stamp(action_area(index, count, action), action, if !chosen { "" } else { match action { 0 => "H", 1 => "T", _ => "X" } }, open)
+        }
+    }
+    world.draw_shelf(count)
+    let redraws = world.stamps[STAMP_REDRAW]
+    world.draw_button(REDRAW_AREA, stamp_icon(STAMP_REDRAW), "Redraw $redraws", "R", mood(redraws > 0), 0)
+    world.draw_button(SKIP_AREA, 141, "Skip", "C", .Plain, 0)
+    world.draw_hints(400.0, 514.0, [("Arrows", "choose"), ("Enter", "sign")])
+    for index in 0..count {
+        if world.offers[index].tool { continue }
+        for action in 0..3 {
+            let area = action_area(index, count, action)
+            if world.points(area) { world.draw_tip(area, STAMP_NAMES[action], match action { 0 => "Keep it on the shelf and sign another one", 1 => "Sign it with double effect", _ => "Never see this form again" }) }
+        }
+    }
+    if world.points(REDRAW_AREA) { world.draw_tip(REDRAW_AREA, "Redraw", "Four other forms, same tier") }
+    if world.points(SKIP_AREA) { world.draw_tip(SKIP_AREA, "Lunch break", "No form, but a snack: 25% health") }
+}
+
+/// Stamp button: icon, how many are left, and its key.
+fn World.draw_stamp(mut world: World, area: Area, stamp: u64, key: str, open: bool) {
+    let lit = open && world.points(area)
+    world.drawing.panel(area.x, area.y, area.width, area.height, if !open { PANEL_BUTTON_OFF } else if lit { PANEL_BUTTON_CHOSEN } else { PANEL_BUTTON }, 0, 1.0)
+    world.drawing.icon(stamp_icon(stamp).to_u32(), area.x - 16.0, area.y, 30.0, if open { 1.0 } else { 0.35 })
+    world.drawing.heading("${world.stamps[stamp]}", area.x + 8.0, area.y, 18.0, ALIGN_CENTER, 20.0, if open { 0xfff0d6 } else { 0x9a8fa0 }, 1.0)
+    if key.len() > 0 { world.drawing.text(world.key_name(key), area.x + 24.0, area.y, 13.0, ALIGN_CENTER, GOLD, 1.0) }
+}
+
+fn World.draw_corner(mut world: World, area: Area, number: u64) {
+    let spot_x = area.left() + 21.0
+    let spot_y = area.top() + 21.0
+    world.drawing.circle(spot_x, spot_y, 11.0, 0x3a2430, 0.92)
+    world.drawing.heading("$number", spot_x, spot_y, 15.0, ALIGN_CENTER, 18.0, 0xffe2b8, 1.0)
+}
+
+fn World.draw_form(mut world: World, form: Form, area: Area, number: u64, chosen: bool) {
+    let line = LINES[form.line]
+    let color = TOOLS[line.owner].color
+    let payday = is_payday(form.tier)
+    if payday { world.drawing.glow(area.x, area.y, 170.0 + 12.0 * world.pulse(2.4), GOLD, 0.3) }
+    world.draw_parchment(area, chosen, if payday { 0xc99a2e } else { 0 })
+    let top = area.top()
+    world.draw_medallion(if line.owner == OWNER_HERO { 160 + world.progress.hero } else { tool_icon(line.owner) }, area.x, top + 57.0, 40.0, color, chosen)
+    world.draw_corner(area, number)
+    world.draw_tier(form.tier, area.right() - 27.0, top + 27.0, 38.0)
+    world.drawing.heading(line.name, area.x, top + 119.0, 20.0, ALIGN_CENTER, area.width - 28.0, INK, 1.0)
+    let single = line.stat_b == STAT_NONE
+    let start = top + (if single { 164.0 } else { 151.0 })
+    world.draw_value(line.stat_a, world.form_value(form, line.value_a), area.left() + 18.0, start, if single { 25.0 } else { 23.0 }, area.width - 36.0, true)
+    if !single { world.draw_value(line.stat_b, world.form_value(form, line.value_b), area.left() + 18.0, start + 34.0, 23.0, area.width - 36.0, true) }
+    if payday {
+        world.drawing.panel(area.x + 66.0, top + 84.0, 54.0, 30.0, PANEL_BANNER, 0xd59a1c, 1.0)
+        world.drawing.heading("x2", area.x + 66.0, top + 84.0, 21.0, ALIGN_CENTER, 46.0, 0xfff6da, 1.0)
+    }
+}
+
+fn World.draw_hire(mut world: World, tool: u64, area: Area, number: u64, chosen: bool) {
+    let kind = TOOLS[tool]
+    world.draw_parchment(area, chosen, kind.color)
+    let top = area.top()
+    world.draw_medallion(tool_icon(tool), area.x, top + 58.0, 44.0, kind.color, chosen)
+    world.draw_corner(area, number)
+    world.drawing.heading(kind.name, area.x, top + 122.0, 22.0, ALIGN_CENTER, area.width - 28.0, INK, 1.0)
+    world.drawing.icon(0, area.x - 68.0, top + 157.0, 28.0, 1.0)
+    world.drawing.heading(one_digit(kind.damage), area.x - 48.0, top + 157.0, 23.0, ALIGN_LEFT, 44.0, INK, 1.0)
+    world.drawing.icon(121, area.x + 20.0, top + 157.0, 28.0, 1.0)
+    world.drawing.heading("${two_digits(kind.cooldown)} s", area.x + 38.0, top + 157.0, 21.0, ALIGN_LEFT, 56.0, INK, 1.0)
+    world.drawing.text_within(kind.about, area.x, top + 192.0, 14.0, ALIGN_CENTER, area.width - 24.0, INK_SOFT, 1.0)
+}
+
+pub fn two_digits(value: f32) -> str {
+    let whole = std.f32.round(value * 100.0).to_u64()
+    if whole % 10 == 0 { return one_digit(value) }
+    let rest = whole % 100
+    if rest < 10 { "${whole / 100}.0$rest" } else { "${whole / 100}.$rest" }
+}
+
+/// Forms that wait and grow.
+fn World.draw_shelf(mut world: World, count: u64) {
+    let slots = world.shelf_slots()
+    world.drawing.icon(140, 40.0, 347.0, 30.0, 1.0)
+    world.drawing.heading("${world.shelf.len()} / $slots", 62.0, 347.0, 19.0, ALIGN_LEFT, 80.0, 0xffe2b8, 1.0)
+    world.draw_chevron(134.0, 347.0, 12.0, true, GOOD_ON_DARK)
+    world.drawing.heading("+${one_digit(world.interest_rate() * 100.0)}%", 146.0, 347.0, 19.0, ALIGN_LEFT, 80.0, GOOD_ON_DARK, 1.0)
+    world.drawing.text("per level", 214.0, 348.0, 14.0, ALIGN_LEFT, QUIET, 1.0)
+    for index in 0..slots {
+        let area = shelf_area(index)
+        if index >= world.shelf.len() {
+            world.drawing.panel(area.x, area.y, area.width, area.height, PANEL_SLOT, 0, 0.75)
+            world.drawing.icon(stamp_icon(STAMP_SHELVE).to_u32(), area.x, area.y, 40.0, 0.18)
+            continue
+        }
+        world.draw_shelved(world.shelf[index], area, count + index + 1, world.selected == count + index)
+        let open = world.stamps[STAMP_TWICE] > 0
+        let button = shelf_twice_area(index)
+        world.drawing.panel(button.x, button.y, button.width, button.height, if !open { PANEL_BUTTON_OFF } else if world.points(button) { PANEL_BUTTON_CHOSEN } else { PANEL_BUTTON }, 0, 1.0)
+        world.drawing.icon(stamp_icon(STAMP_TWICE).to_u32(), button.x - 26.0, button.y, 22.0, if open { 1.0 } else { 0.35 })
+        world.drawing.heading("x2", button.x, button.y, 16.0, ALIGN_CENTER, 30.0, if open { 0xfff0d6 } else { 0x9a8fa0 }, 1.0)
+        if world.selected == count + index { world.drawing.text(world.key_name("T"), button.x + 26.0, button.y, 13.0, ALIGN_CENTER, GOLD, if open { 1.0 } else { 0.4 }) }
+    }
+}
+
+fn World.draw_shelved(mut world: World, form: Form, area: Area, number: u64, chosen: bool) {
+    let line = LINES[form.line]
+    let top = area.top()
+    world.draw_parchment(area, chosen, if is_payday(form.tier) { 0xc99a2e } else { 0 })
+    world.draw_medallion(if line.owner == OWNER_HERO { 160 + world.progress.hero } else { tool_icon(line.owner) }, area.left() + 32.0, top + 34.0, 20.0, TOOLS[line.owner].color, false)
+    world.draw_tier(form.tier, area.left() + 51.0, top + 50.0, 24.0)
+    let single = line.stat_b == STAT_NONE
+    world.draw_value(line.stat_a, world.form_value(form, line.value_a), area.left() + 62.0, top + (if single { 34.0 } else { 23.0 }), 18.0, 92.0, true)
+    if !single { world.draw_value(line.stat_b, world.form_value(form, line.value_b), area.left() + 62.0, top + 48.0, 18.0, 92.0, true) }
+    let power = world.form_power(form)
+    world.drawing.bar(area.x - 26.0, top + 75.0, 100.0, 9.0, std.f32.min(world.interest_rate() * form.waited.to_f32() / 2.0, 1.0), 0x6fae3f, 1.0)
+    world.drawing.heading("x${one_digit(power)}", area.right() - 12.0, top + 75.0, 17.0, ALIGN_RIGHT, 52.0, INK, 1.0)
+    world.drawing.circle(area.right() - 13.0, top + 13.0, 8.5, 0x3a2430, 0.92)
+    world.drawing.text("$number", area.right() - 13.0, top + 13.0, 13.0, ALIGN_CENTER, 0xffe2b8, 1.0)
+}
+
+/// Icon, short value and name of what a writ changes, large enough to read in a fight.
+pub fn writ_short(writ: u64) -> (u64, str, str) {
+    match writ {
+        WRIT_ARSON => (8, "+20%", "burn chance")
+        WRIT_CHAIN => (58, "15%", "of kills explode")
+        WRIT_COMPOUND => (140, "+15%", "shelf interest")
+        WRIT_COLLAR => (10, "+1.5%", "damage per armor")
+        WRIT_NIGHT => (0, "+25%", "damage")
+        WRIT_STAFF => (7, "+1", "amount")
+        WRIT_SHELF => (140, "+1", "shelf slot")
+        _ => (0, "+50%", "damage")
+    }
+}
+
+fn World.draw_writs(mut world: World) {
+    world.draw_backdrop(GOLD, 0.8)
+    world.draw_build(14.0, 30.0)
+    world.drawing.panel(480.0, 78.0, 380.0, 52.0, PANEL_BANNER, 0, 1.0)
+    world.drawing.icon(145, 332.0, 76.0, 44.0, 1.0)
+    world.drawing.heading("Take one writ", 496.0, 77.0, 28.0, ALIGN_CENTER, 280.0, 0xffe9c9, 1.0)
+    for index in 0..world.writ_offers.len() {
+        let writ = world.writ_offers[index]
+        let kind = WRITS[writ]
+        let area = writ_area(index)
+        let chosen = world.selected == index
+        let top = area.top()
+        world.draw_parchment(area, chosen, 0)
+        world.draw_medallion(writ_icon(writ), area.x, top + 74.0, 52.0, 0xc4303b, chosen)
+        world.draw_corner(area, index + 1)
+        world.drawing.heading(kind.name, area.x, top + 148.0, 23.0, ALIGN_CENTER, area.width - 30.0, INK, 1.0)
+        let (icon, value, name) = writ_short(writ)
+        world.drawing.icon(icon.to_u32(), area.x - 52.0, top + 188.0, 40.0, 1.0)
+        world.drawing.heading(value, area.x - 26.0, top + 188.0, 34.0, ALIGN_LEFT, 110.0, GOOD_ON_PAPER, 1.0)
+        world.drawing.text_within(name, area.x, top + 226.0, 16.0, ALIGN_CENTER, area.width - 30.0, INK, 1.0)
+        world.drawing.text_within(kind.detail, area.x, top + 248.0, 14.0, ALIGN_CENTER, area.width - 30.0, INK_SOFT, 1.0)
+        let owned = world.writs[writ]
+        if owned > 0 { world.drawing.heading("x$owned owned", area.x, top + 274.0, 16.0, ALIGN_CENTER, 120.0, 0x7a2430, 1.0) }
+    }
+    world.draw_hints(340.0, 474.0, [("Arrows", "choose"), ("Enter", "take it")])
+}
+
+/// Card of a piece of equipment.
+fn World.draw_item(mut world: World, item: Item, area: Area, title: str, chosen: bool) {
+    let color = RARITY_COLORS[item.rarity]
+    let top = area.top()
+    world.draw_parchment(area, chosen, if item.real { shaded(color, 0.75) } else { 0 })
+    world.drawing.text(title, area.x, top + 22.0, 15.0, ALIGN_CENTER, INK_SOFT, 1.0)
+    if !item.real {
+        world.drawing.icon_tinted(slot_icon(item.slot).to_u32(), area.x, area.y - 6.0, 92.0, 0.0, 0x6b5648, 0.35)
+        world.drawing.heading("Nothing", area.x, area.bottom() - 38.0, 20.0, ALIGN_CENTER, 200.0, INK_SOFT, 1.0)
+        return
+    }
+    world.draw_medallion(slot_icon(item.slot), area.left() + 56.0, top + 66.0, 34.0, color, item.rarity >= 2)
+    world.drawing.heading("${SETS[item.office].name} ${SLOT_NAMES[item.slot]}", area.left() + 102.0, top + 56.0, 20.0, ALIGN_LEFT, area.width - 118.0, INK, 1.0)
+    world.drawing.text(RARITY_NAMES[item.rarity], area.left() + 102.0, top + 80.0, 15.0, ALIGN_LEFT, shaded(color, 0.42), 1.0)
+    if item.merges > 0 {
+        world.drawing.icon(137, area.right() - 62.0, top + 80.0, 22.0, 1.0)
+        world.drawing.heading("+${item.merges}", area.right() - 48.0, top + 80.0, 17.0, ALIGN_LEFT, 40.0, 0x7a4a10, 1.0)
+    }
+    world.draw_item_values(item, area.left() + 18.0, top + 128.0, area.width - 36.0, 32.0, 21.0, true)
+    let pieces = world.set_pieces(item.office)
+    world.draw_set(item.office, pieces, area.left() + 14.0, area.bottom() - 26.0)
+}
+
+fn World.draw_item_values(mut world: World, item: Item, x: f32, y: f32, room: f32, step: f32, size: f32, paper: bool) {
+    let line: f32 = 0.0
+    for index in 0..4 {
+        if item.stats[index] == STAT_NONE { continue }
+        world.draw_value(item.stats[index], item.values[index], x, y + line * step, size, room, paper)
+        line += 1.0
+    }
+}
+
+/// Bonus of a set with the pieces that count: both steps, grey while they are out of reach.
+fn World.draw_set(mut world: World, office: u64, pieces: u64, x: f32, y: f32) {
+    let kind = SETS[office]
+    world.drawing.icon(154, x + 13.0, y, 26.0, 1.0)
+    world.drawing.heading("$pieces", x + 34.0, y, 18.0, ALIGN_CENTER, 14.0, INK, 1.0)
+    for step in 0..2 {
+        let start = x + 52.0 + step.to_f32() * 98.0
+        let reached = pieces >= 2 + step * 2
+        let stat = if step == 0 { kind.two_stat } else { kind.four_stat }
+        let value = if step == 0 { kind.two_value } else { kind.four_value }
+        world.drawing.circle(start + 8.0, y, 9.0, if reached { GOOD_ON_PAPER } else { 0x8a7768 }, 1.0)
+        world.drawing.text("${2 + step * 2}", start + 8.0, y, 13.0, ALIGN_CENTER, 0xffffff, 1.0)
+        world.drawing.icon(stat_icon(stat).to_u32(), start + 31.0, y, 23.0, if reached { 1.0 } else { 0.5 })
+        world.drawing.heading(value_text(stat, value), start + 44.0, y, 16.0, ALIGN_LEFT, 48.0, if reached { GOOD_ON_PAPER } else { INK_SOFT }, 1.0)
+    }
+}
+
+/// Difference between two pieces, value by value.
+fn World.draw_difference(mut world: World, old: Item, fresh: Item, area: Area) {
+    world.drawing.panel(area.x, area.y, area.width, area.height, PANEL_GLASS, 0, 1.0)
+    world.drawing.icon(slot_icon(fresh.slot).to_u32(), area.x - 48.0, area.top() + 24.0, 30.0, 1.0)
+    world.drawing.icon_tinted(126, area.x, area.top() + 24.0, 24.0, 0.0, 0, 1.0)
+    world.drawing.icon(139, area.x + 48.0, area.top() + 24.0, 30.0, 1.0)
+    let line: f32 = 0.0
+    for stat in 0..STAT_WIDTH {
+        if stat == STAT_NONE { continue }
+        let change: f32 = 0.0
+        let listed = false
+        for index in 0..4 {
+            if fresh.stats[index] == stat {
+                change += fresh.values[index]
+                listed = true
+            }
+            if old.real && old.stats[index] == stat {
+                change -= old.values[index]
+                listed = true
+            }
+        }
+        if !listed || std.f32.abs(change) < 0.0001 { continue }
+        world.draw_value(stat, change, area.left() + 16.0, area.top() + 60.0 + line * 27.0, 18.0, area.width - 32.0, false)
+        line += 1.0
+    }
+}
+
+fn World.draw_gear(mut world: World) {
+    if world.found.len() == 0 { return }
+    let item = world.found[world.found.len() - 1]
+    let worn = world.worn[item.slot]
+    world.draw_backdrop(RARITY_COLORS[item.rarity], 0.82)
+    world.draw_build(14.0, 30.0)
+    world.drawing.panel(480.0, 78.0, 340.0, 46.0, PANEL_BANNER, 0, 1.0)
+    world.drawing.icon(136, 352.0, 77.0, 38.0, 1.0)
+    world.drawing.heading("Lost property", 496.0, 77.0, 25.0, ALIGN_CENTER, 250.0, 0xffe9c9, 1.0)
+    world.draw_item(worn, Area { x: 200.0, y: 254.0, width: 290.0, height: 284.0 }, "Worn", false)
+    world.draw_difference(worn, item, Area { x: 480.0, y: 254.0, width: 236.0, height: 284.0 })
+    world.draw_item(item, Area { x: 760.0, y: 254.0, width: 290.0, height: 284.0 }, "Found", true)
+    let growth = 8 * (item.rarity + 1)
+    let full = world.progress.item_count() >= LOCKER_LIMIT
+    for index in 0..4 {
+        let area = gear_area(index)
+        let open = match index { 1 => worn.real, 2 => world.parcels > 0 && !full, _ => true }
+        let lit = open && (world.selected == index || world.points(area))
+        let place = if lit { area.grown(2.0 + world.pulse(4.0)) } else { area }
+        world.drawing.panel(place.x, place.y, place.width, place.height, if !open { PANEL_BUTTON_OFF } else if lit { PANEL_BUTTON_CHOSEN } else { PANEL_BUTTON }, 0, 1.0)
+        let faded: f32 = if open { 1.0 } else { 0.4 }
+        let icon: u32 = match index { 0 => 139, 1 => 137, 2 => 136, _ => 138 }
+        world.drawing.icon(icon, area.left() + 32.0, area.y, 44.0, faded)
+        world.drawing.heading(match index { 0 => "Wear", 1 => "Merge", 2 => "Mail", _ => "Leave" }, area.left() + 62.0, area.y - 12.0, 20.0, ALIGN_LEFT, 90.0, if open { 0xfff0d6 } else { 0x9a8fa0 }, 1.0)
+        let label = match index { 0 => "swap", 1 => "+$growth%", 2 => if full { "full" } else { "${world.parcels} left" }, _ => "+3" }
+        if index == 3 { world.drawing.icon(120, area.left() + 71.0, area.y + 13.0, 19.0, 1.0) }
+        world.drawing.text(label, area.left() + (if index == 3 { 84.0 } else { 62.0 }), area.y + 13.0, 15.0, ALIGN_LEFT, if open { GOLD } else { 0x9a8fa0 }, 1.0)
+        world.draw_key("${index + 1}", area.right() - 32.0, area.y)
+    }
+    let tips = ["Swap the pieces", "Melt the find into the worn piece. No limit", "It waits in your wardrobe forever", "Three fees for the paperwork"]
+    world.drawing.text(tips[std.num.min(world.selected, 3)], 480.0, 494.0, 15.0, ALIGN_CENTER, LIGHT, 1.0)
+}
+
+/// Three small seals of a clause. Unknown ones stay a question mark.
+fn World.draw_clause_seals(mut world: World, clause: u64, x: f32, y: f32, size: f32, known: bool) {
+    for place in 0..SOCKETS {
+        let middle = x + place.to_f32() * size * 1.12
+        if known || place == 0 { world.drawing.icon(seal_icon(CLAUSES[clause].seals[place]).to_u32(), middle, y, size, 1.0) }
+        else {
+            world.drawing.circle(middle, y, size * 0.42, 0x1a1222, 1.0)
+            world.drawing.ring(middle, y, size * 0.42, 1.4, 0x7a6a84, 1.0)
+            world.drawing.heading("?", middle, y, size * 0.56, ALIGN_CENTER, 0.0, QUIET, 1.0)
+        }
+    }
+}
+
+fn World.draw_seals(mut world: World) {
+    if world.seal_offers.len() == 0 { return }
+    world.draw_backdrop(0xe5484d, 0.86)
+    world.draw_headline(50, "Press a seal", 22.0, 36.0, 25.0)
+    world.drawing.text("The right order forms a clause", 262.0, 38.0, 15.0, ALIGN_LEFT, QUIET, 1.0)
+    for index in 0..world.seal_offers.len() {
+        let number = world.seal_offers[index]
+        let seal = SEALS[number]
+        let area = seal_area(index)
+        let chosen = world.seal_chosen == index
+        world.draw_parchment(area, chosen || world.points(area), seal.color)
+        if chosen { world.drawing.glow(area.left() + 44.0, area.y, 50.0, seal.color, 0.5) }
+        world.drawing.icon(seal_icon(number).to_u32(), area.left() + 44.0, area.y, 62.0, 1.0)
+        world.drawing.heading(seal.name, area.left() + 82.0, area.y - 17.0, 20.0, ALIGN_LEFT, 76.0, INK, 1.0)
+        world.draw_value(seal.stat, seal.value, area.left() + 80.0, area.y + 15.0, 19.0, 104.0, true)
+        world.drawing.circle(area.right() - 17.0, area.top() + 17.0, 9.5, 0x3a2430, 0.92)
+        world.drawing.text("${index + 1}", area.right() - 17.0, area.top() + 17.0, 13.0, ALIGN_CENTER, 0xffe2b8, 1.0)
+    }
+    let offer = world.seal_offers[world.seal_chosen]
+    for row in 0..world.tools.len() {
+        let tool = world.tools[row]
+        let spot_y = socket_area(row, 0).y
+        world.drawing.panel(322.0, spot_y, 604.0, 56.0, PANEL_GLASS, 0, 1.0)
+        world.drawing.icon(tool_icon(tool).to_u32(), 54.0, spot_y, 44.0, 1.0)
+        world.draw_tier(world.tiers[tool], 74.0, spot_y + 14.0, 25.0)
+        world.drawing.heading(TOOLS[tool].name, 96.0, spot_y, 18.0, ALIGN_LEFT, 160.0, LIGHT, 1.0)
+        let clause = world.clause_of(tool)
+        if clause < CLAUSES.len() {
+            world.drawing.glow(590.0, spot_y, 34.0, GOLD, 0.35)
+            world.drawing.icon(clause_icon(clause).to_u32(), 590.0, spot_y, 42.0, 1.0)
+        }
+        for place in 0..SOCKETS {
+            let area = socket_area(row, place)
+            let socket = world.sockets[tool * SOCKETS + place]
+            let chosen = world.selected == row * SOCKETS + place
+            if chosen { world.drawing.glow(area.x, area.y - 3.0, 40.0, SEALS[offer].color, 0.6) }
+            world.draw_socket(socket, area.x, area.y - 3.0, 21.0)
+            if !chosen { continue }
+            world.drawing.ring(area.x, area.y - 3.0, 25.0, 2.0, GOLD, 1.0)
+            // What happens on Enter: a new seal, one level more, or another seal.
+            if socket.level == 0 { world.drawing.icon(seal_icon(offer).to_u32(), area.x, area.y - 3.0, 36.0, 0.35 + 0.4 * world.pulse(4.0)) }
+            else if socket.seal == offer {
+                world.drawing.heading("+1", area.x + 34.0, area.y - 12.0, 18.0, ALIGN_CENTER, 0.0, GOOD_ON_DARK, 1.0)
+            } else { world.drawing.icon(seal_icon(offer).to_u32(), area.x + 25.0, area.y - 17.0, 26.0, 0.5 + 0.5 * world.pulse(4.0)) }
+        }
+    }
+    let panel = Area { x: 794.0, y: 262.0, width: 308.0, height: 470.0 }
+    world.drawing.panel(panel.x, panel.y, panel.width, panel.height, PANEL_WINDOW, 0, 1.0)
+    world.draw_headline(58, "Clauses ${world.progress.clauses.len()} / ${CLAUSES.len()}", 662.0, 52.0, 20.0)
+    world.drawing.icon(0, 868.0, 52.0, 24.0, 1.0)
+    world.drawing.heading("+30%", 884.0, 52.0, 17.0, ALIGN_LEFT, 50.0, GOOD_ON_DARK, 1.0)
+    for clause in 0..CLAUSES.len() {
+        let known = world.progress.clauses.contains(clause)
+        let point_y = 96.0 + clause.to_f32() * 50.0
+        world.draw_clause_seals(clause, 676.0, point_y, 27.0, known)
+        if known {
+            world.drawing.heading(CLAUSES[clause].name, 758.0, point_y - 9.0, 16.0, ALIGN_LEFT, 172.0, 0xffd98a, 1.0)
+            world.drawing.text_within(CLAUSES[clause].about, 758.0, point_y + 11.0, 13.0, ALIGN_LEFT, 172.0, LIGHT, 1.0)
+        } else { world.drawing.text("Not found yet", 758.0, point_y, 14.0, ALIGN_LEFT, 0xa99bb0, 1.0) }
+        if clause > 0 { world.drawing.rect(794.0, point_y - 25.0, 268.0, 1.0, 0.0, 0x6a5a70, 0.5) }
+    }
+    world.draw_button(SEAL_SKIP_AREA, 138, "Leave it", "C", .Plain, 0)
+    world.draw_hints(206.0, 519.0, [("1 to 3", "seal"), ("Arrows", "socket"), ("Enter", "press")])
+}
+
+fn World.draw_rune(mut world: World, rune: u64, level: u64, x: f32, y: f32, size: f32) {
+    world.drawing.icon(rune_icon(rune).to_u32(), x, y, size, 1.0)
+    if level > 0 { world.draw_pips(level, x, y + size * 0.52, RUNES[rune].color) }
+}
+
+fn World.draw_runes(mut world: World) {
+    if world.rune_offers.len() == 0 { return }
+    let offer = world.rune_offers[world.rune_chosen]
+    world.draw_backdrop(RUNES[offer].color, 0.84)
+    world.draw_headline(105, "Carve a rune", 22.0, 32.0, 25.0)
+    world.drawing.text("One rune per tool", 262.0, 34.0, 15.0, ALIGN_LEFT, QUIET, 1.0)
+    for index in 0..world.rune_offers.len() {
+        let number = world.rune_offers[index]
+        let rune = RUNES[number]
+        let area = rune_area(index)
+        let chosen = world.rune_chosen == index
+        world.draw_parchment(area, chosen || world.points(area), shaded(rune.color, 0.7))
+        if chosen { world.drawing.glow(area.left() + 52.0, area.y, 62.0, rune.color, 0.5) }
+        world.drawing.icon(rune_icon(number).to_u32(), area.left() + 52.0, area.y, 78.0, 1.0)
+        world.drawing.heading(rune.name, area.left() + 98.0, area.y - 34.0, 22.0, ALIGN_LEFT, 116.0, INK, 1.0)
+        world.drawing.paragraph(rune.about, area.left() + 98.0, area.y - 7.0, 14.5, ALIGN_LEFT, 142.0, INK, 1.0)
+        world.draw_chevron(area.left() + 104.0, area.y + 42.0, 11.0, true, GOOD_ON_PAPER)
+        world.drawing.text_within(rune.growth, area.left() + 116.0, area.y + 42.0, 14.0, ALIGN_LEFT, 122.0, GOOD_ON_PAPER, 1.0)
+        world.drawing.circle(area.right() - 17.0, area.top() + 17.0, 9.5, 0x3a2430, 0.92)
+        world.drawing.text("${index + 1}", area.right() - 17.0, area.top() + 17.0, 13.0, ALIGN_CENTER, 0xffe2b8, 1.0)
+    }
+    for row in 0..world.tools.len() {
+        let area = rune_tool_area(row)
+        let tool = world.tools[row]
+        let held = world.runes[tool]
+        let chosen = world.selected == row
+        world.draw_plate(area, chosen, 0)
+        world.drawing.icon(tool_icon(tool).to_u32(), area.left() + 34.0, area.y, 42.0, 1.0)
+        world.draw_tier(world.tiers[tool], area.left() + 55.0, area.y + 12.0, 25.0)
+        world.drawing.heading(TOOLS[tool].name, area.left() + 80.0, area.y, 19.0, ALIGN_LEFT, 180.0, LIGHT, 1.0)
+        if held.level > 0 {
+            world.draw_rune(held.rune, held.level, area.left() + 300.0, area.y - 3.0, 38.0)
+            world.drawing.text(RUNES[held.rune].name, area.left() + 330.0, area.y, 15.0, ALIGN_LEFT, RUNES[held.rune].color, 1.0)
+        } else { world.drawing.ring(area.left() + 300.0, area.y, 16.0, 1.6, 0x6a5a70, 1.0) }
+        if !chosen { continue }
+        let same = held.level > 0 && held.rune == offer
+        world.drawing.icon(126, area.left() + 440.0, area.y, 26.0, 1.0)
+        world.drawing.glow(area.left() + 492.0, area.y, 34.0, RUNES[offer].color, 0.35 + 0.2 * world.pulse(3.0))
+        world.draw_rune(offer, if same { held.level + 1 } else { 1 }, area.left() + 492.0, area.y - 3.0, 40.0)
+        world.drawing.text_within(if same { RUNES[offer].growth } else { RUNES[offer].name }, area.left() + 522.0, area.y, 16.0, ALIGN_LEFT, 120.0, GOOD_ON_DARK, 1.0)
+        if held.level > 0 && !same {
+            world.drawing.icon(143, area.left() + 672.0, area.y, 24.0, 1.0)
+            world.drawing.text("replaces", area.left() + 688.0, area.y, 14.0, ALIGN_LEFT, BAD_ON_DARK, 1.0)
+        }
+    }
+    world.draw_button(RUNE_SKIP_AREA, 138, "Leave it", "C", .Plain, 0)
+    world.draw_hints(206.0, 519.0, [("Left Right", "rune"), ("Up Down", "tool"), ("Enter", "carve")])
+}

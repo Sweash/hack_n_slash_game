@@ -1,0 +1,177 @@
+/// Altars, pylons and ritual circles in the field, and the vents of the boiler room.
+namespace game
+
+pub const SITE_ALTAR: u64 = 0
+pub const SITE_PYLON: u64 = 1
+pub const SITE_RITUAL: u64 = 2
+pub const SITE_CHEST: u64 = 3
+pub const SITE_TRIAL: u64 = 4
+pub const SITE_LIMIT: u64 = 3
+
+pub struct SiteKind { pub name: str, pub about: str, pub radius: f32, pub seconds: f32, pub color: u32 }
+pub const SITES: [SiteKind; 5] = [
+    SiteKind { name: "Altar", about: "30% health for a seal", radius: 46.0, seconds: 1.5, color: 0xffd75e },
+    SiteKind { name: "Pylon", about: "Stay close to charge it", radius: 96.0, seconds: 6.0, color: 0x66c7f4 },
+    SiteKind { name: "Ritual", about: "Hold the circle for equipment", radius: 135.0, seconds: 18.0, color: 0xff5fa2 },
+    SiteKind { name: "Chest", about: "Settle the guards, then open it", radius: 44.0, seconds: 0.8, color: 0xffb14a },
+    SiteKind { name: "Rune Stone", about: "Settle debtors in the ring", radius: 150.0, seconds: 25.0, color: 0xc9a7ff },
+]
+
+/// `charge` counts seconds spent inside, at a rune stone the settled debtors. `need` replaces the
+/// seconds of the table when it is above 0. `call` is the time until a ritual calls more guests.
+@derive(Copy) pub struct Site { pub kind: u64, pub x: f32, pub y: f32, pub charge: f32 = 0.0, pub call: f32 = 0.0, pub done: bool = false, pub need: f32 = 0.0 }
+@derive(Copy) pub struct Vent { pub x: f32, pub y: f32, pub left: f32 }
+
+pub fn Site.goal(site: Site) -> f32 { if site.need > 0.0 { site.need } else { SITES[site.kind].seconds } }
+/// Progress from 0 to 1.
+pub fn Site.share(site: Site) -> f32 { std.f32.min(site.charge / site.goal(), 1.0) }
+
+/// Rune stones count debtors that are settled inside while the hero stands inside.
+fn World.feed_trials(mut world: World, x: f32, y: f32) {
+    for site in mut world.sites {
+        if site.kind != SITE_TRIAL { continue }
+        let radius = SITES[SITE_TRIAL].radius
+        if std.f32.hypot(site.x - x, site.y - y) < radius + 20.0 && std.f32.hypot(site.x - world.hero_x, site.y - world.hero_y) < radius { site.charge += 1.0 }
+    }
+}
+
+fn World.guards_near(world: World, x: f32, y: f32) -> bool {
+    for enemy in world.enemies { if enemy.elite && enemy.health > 0.0 && std.f32.hypot(enemy.x - x, enemy.y - y) < 150.0 { return true } }
+    false
+}
+
+/// Elites that watch over a chest.
+fn World.post_guards(mut world: World, x: f32, y: f32) {
+    let count = 1 + std.num.min((world.minutes() / 6.0).to_u64(), 3)
+    for number in 0..count {
+        let kind = world.pick_kind()
+        let angle = number.to_f32() * std.f32.TAU / count.to_f32()
+        if !world.guest(kind, x + std.f32.cos(angle) * 58.0, y + std.f32.sin(angle) * 58.0) { return }
+        let last = world.enemies.len() - 1
+        world.enemies[last].elite = true
+        world.enemies[last].guard = true
+        world.enemies[last].health = world.enemies[last].health * 7.0
+        world.enemies[last].health_full = world.enemies[last].health
+        world.enemies[last].damage = world.enemies[last].damage * 1.4
+    }
+}
+
+pub fn World.run_sites(mut world: World) {
+    if world.mode == MODE_BOSS { return }
+    world.site_left -= STEP_SECONDS
+    if world.site_left <= 0.0 && world.sites.len() < SITE_LIMIT {
+        world.site_left = 38.0
+        let angle = world.rng.range_f32(0.0, std.f32.TAU)
+        let distance = world.rng.range_f32(330.0, 560.0)
+        let spot_x = world.hero_x + std.f32.cos(angle) * distance
+        let spot_y = world.hero_y + std.f32.sin(angle) * distance
+        if world.mode == MODE_ARENA {
+            distance = world.rng.range_f32(80.0, ARENA_RADIUS - 100.0)
+            spot_x = std.f32.cos(angle) * distance
+            spot_y = std.f32.sin(angle) * distance
+        }
+        let kind = world.site_count % SITES.len()
+        let need: f32 = if kind == SITE_TRIAL { std.f32.min(14.0 + world.minutes() * 5.0, 90.0) } else { 0.0 }
+        world.sites.push(Site { kind, x: spot_x, y: spot_y, need })
+        if kind == SITE_CHEST { world.post_guards(spot_x, spot_y) }
+        world.site_count += 1
+    }
+    for index in 0..world.sites.len() {
+        let site = world.sites[index]
+        let kind = site.kind
+        let distance = std.f32.hypot(world.hero_x - site.x, world.hero_y - site.y)
+        if distance > 1500.0 {
+            site.done = true
+            world.sites[index] = site
+            continue
+        }
+        if distance > SITES[kind].radius { continue }
+        // Nobody opens a chest while its guards still stand.
+        if kind == SITE_CHEST && world.guards_near(site.x, site.y) { continue }
+        if kind != SITE_TRIAL { site.charge += STEP_SECONDS }
+        if kind == SITE_RITUAL || kind == SITE_TRIAL {
+            site.call -= STEP_SECONDS
+            if site.call <= 0.0 {
+                site.call = 3.0
+                let guests = 3 + (world.minutes() * 0.8).to_u64()
+                for _ in 0..std.num.min(guests, 24) {
+                    let guest = world.pick_kind()
+                    if world.has_room() { world.add_enemy(guest, false) }
+                }
+                let leader = world.pick_kind()
+                if kind == SITE_RITUAL && site.charge > 5.0 && world.has_room() { world.add_enemy(leader, true) }
+            }
+        }
+        if site.charge >= site.goal() {
+            site.done = true
+            world.finish_site(site)
+        }
+        world.sites[index] = site
+    }
+    world.sites.retain { site => !site.done }
+}
+
+pub fn World.finish_site(mut world: World, site: Site) {
+    world.sites_done += 1
+    world.count(COUNT_SITES, 1)
+    world.scatter(PARTICLE_MAGIC, site.x, site.y, 60.0, 30, SITES[site.kind].color)
+    world.sounds.push(SOUND_BELL)
+    world.marks.push(Mark { kind: MARK_BELL, x: site.x, y: site.y, size: 180.0, angle: 0.0, left: 0.5, life: 0.5 })
+    match site.kind {
+        SITE_ALTAR => {
+            world.health = world.health * 0.7
+            world.seals_open += 1
+            world.tell("The altar takes health and gives a seal")
+        }
+        SITE_PYLON => {
+            let pylon = world.progress.pylon
+            let value = world.progress.pylon_value(pylon)
+            world.bonus[OWNER_HERO * STAT_WIDTH + PYLONS[pylon].stat] += value
+            if world.progress.pylons.len() < PYLONS.len() {
+                let levels: Vec<u64> = Vec.filled(PYLONS.len(), 0)
+                for index in 0..world.progress.pylons.len() { levels[index] = world.progress.pylons[index] }
+                world.progress.pylons = levels
+            }
+            world.progress.pylons[pylon] += 1
+            world.save_pending = true
+            world.refresh_sheets()
+            world.tell("${PYLONS[pylon].name} charged: ${effect_text(PYLONS[pylon].stat, value)}")
+        }
+        SITE_CHEST => world.open_chest(site.x, site.y)
+        SITE_TRIAL => {
+            world.hear(SOUND_RUNE)
+            world.runes_open += 1
+            world.hint(HINT_RUNE)
+            world.tell("The stone gives up a rune")
+        }
+        _ => {
+            let item = world.roll_item(1)
+            world.found.push(item)
+            world.tell("The circle is satisfied")
+        }
+    }
+}
+
+/// Boiler room: steam bursts out of the floor and hurts everybody.
+pub fn World.run_vents(mut world: World) {
+    if !PLACES[world.place()].vents { return }
+    world.vent_left -= STEP_SECONDS
+    if world.vent_left <= 0.0 {
+        world.vent_left = std.f32.max(1.5 - 0.03 * world.minutes(), 0.8)
+        let spot_x = world.hero_x + world.rng.range_f32(-300.0, 300.0)
+        let spot_y = world.hero_y + world.rng.range_f32(-190.0, 190.0)
+        world.vents.push(Vent { x: spot_x, y: spot_y, left: VENT_SECONDS })
+    }
+    let bursts: Vec<Vent> = []
+    for vent in mut world.vents {
+        vent.left -= STEP_SECONDS
+        if vent.left <= 0.0 { bursts.push(vent) }
+    }
+    world.vents.retain { vent => vent.left > 0.0 }
+    for vent in bursts {
+        world.marks.push(Mark { kind: MARK_BLAST, x: vent.x, y: vent.y, size: VENT_RADIUS, angle: 0.0, left: 0.35, life: 0.35 })
+        world.hear(SOUND_STEAM)
+        for index in world.enemies_near(vent.x, vent.y, VENT_RADIUS) { world.enemies[index].health -= 45.0 * toughness(world.minutes()) }
+        if std.f32.hypot(vent.x - world.hero_x, vent.y - world.hero_y) < VENT_RADIUS { world.hurt(14.0 * menace(world.minutes()), 400) }
+    }
+}

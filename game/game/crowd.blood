@@ -1,0 +1,456 @@
+/// Enemies: arrival, movement, death, and the grid that keeps large crowds fast.
+namespace game
+
+pub const CELL_SIZE: f32 = 32.0
+pub const CELL_COLUMNS: i64 = 56
+pub const CELL_ROWS: i64 = 40
+pub const NOBODY: u64 = 18446744073709551615
+
+fn World.cell_column(world: World, x: f32) -> i64 {
+    std.f32.floor((x - world.hero_x) / CELL_SIZE).to_i64() + CELL_COLUMNS / 2
+}
+
+fn World.cell_row(world: World, y: f32) -> i64 {
+    std.f32.floor((y - world.hero_y) / CELL_SIZE).to_i64() + CELL_ROWS / 2
+}
+
+/// Sorts all enemies into cells around the bailiff. Each cell is a chain through `links`.
+pub fn World.sort_cells(mut world: World) {
+    let cell_count = (CELL_COLUMNS * CELL_ROWS).to_u64()
+    if world.cells.len() != cell_count { world.cells = Vec.filled(cell_count, NOBODY) }
+    for index in 0..cell_count { world.cells[index] = NOBODY }
+    world.links.clear()
+    for index in 0..world.enemies.len() {
+        let column = world.cell_column(world.enemies[index].x)
+        let row = world.cell_row(world.enemies[index].y)
+        if column < 0 || row < 0 || column >= CELL_COLUMNS || row >= CELL_ROWS {
+            world.links.push(NOBODY)
+            continue
+        }
+        let cell = (row * CELL_COLUMNS + column).to_u64()
+        world.links.push(world.cells[cell])
+        world.cells[cell] = index
+    }
+}
+
+/// Numbers of all living enemies whose body touches the circle.
+pub fn World.enemies_near(world: World, x: f32, y: f32, radius: f32) -> Vec<u64> {
+    let found: Vec<u64> = []
+    let reach = radius + 40.0
+    let first_column = std.num.max(world.cell_column(x - reach), 0)
+    let last_column = std.num.min(world.cell_column(x + reach), CELL_COLUMNS - 1)
+    let first_row = std.num.max(world.cell_row(y - reach), 0)
+    let last_row = std.num.min(world.cell_row(y + reach), CELL_ROWS - 1)
+    let row = first_row
+    while row <= last_row {
+        let column = first_column
+        while column <= last_column {
+            let index = world.cells[(row * CELL_COLUMNS + column).to_u64()]
+            while index != NOBODY {
+                let enemy = world.enemies[index]
+                let limit = radius + enemy.radius()
+                let away_x = enemy.x - x
+                let away_y = enemy.y - y
+                if enemy.health > 0.0 && !enemy.hidden && away_x * away_x + away_y * away_y <= limit * limit { found.push(index) }
+                index = world.links[index]
+            }
+            column += 1
+        }
+        row += 1
+    }
+    found
+}
+
+pub fn Enemy.radius(enemy: Enemy) -> f32 {
+    let radius = ENEMIES[enemy.kind].radius
+    if enemy.elite { radius * 1.5 } else { radius }
+}
+
+fn World.edge_place(mut world: World) -> (f32, f32) {
+    let side = world.rng.below(4)
+    let along = world.rng.range_f32(-1.0, 1.0)
+    let far = world.rng.range_f32(0.0, 60.0)
+    if side == 0 { return (world.hero_x - 510.0 - far, world.hero_y + along * 330.0) }
+    if side == 1 { return (world.hero_x + 510.0 + far, world.hero_y + along * 330.0) }
+    if side == 2 { return (world.hero_x + along * 540.0, world.hero_y - 300.0 - far) }
+    (world.hero_x + along * 540.0, world.hero_y + 300.0 + far)
+}
+
+pub fn World.add_enemy(mut world: World, kind: u64, elite: bool) {
+    let (spot_x, spot_y) = world.edge_place()
+    let minutes = world.minutes()
+    let factor: f32 = if elite { 9.0 } else { 1.0 }
+    let health = std.f32.min(ENEMIES[kind].health * toughness(minutes) * factor * std.f32.pow(CASE_HEALTH, world.case_level.to_f32()) * world.health_factor, STRENGTH_LIMIT * 1000000.0)
+    let damage = std.f32.min(ENEMIES[kind].damage * menace(minutes) * std.f32.pow(CASE_DAMAGE, world.case_level.to_f32()) * world.damage_factor * (if elite { 1.4 } else { 1.0 }), STRENGTH_LIMIT * 1000000.0)
+    world.serial += 1
+    let wait = world.rng.range_f32(1.0, 4.0)
+    world.enemies.push(Enemy { serial: world.serial, kind, x: spot_x, y: spot_y, health, health_full: health, damage, elite, wait })
+}
+
+fn World.pick_kind(mut world: World) -> u64 {
+    let minutes = world.minutes()
+    let total: f32 = 0.0
+    let mix = PLACES[world.place()].mix
+    for index in 0..KIND_BOSS { if ENEMIES[index].from_minute <= minutes { total += ENEMIES[index].weight * mix[index] } }
+    let roll = world.rng.range_f32(0.0, total)
+    for index in 0..KIND_BOSS {
+        if ENEMIES[index].from_minute > minutes { continue }
+        roll -= ENEMIES[index].weight * mix[index]
+        if roll > 0.0 { continue }
+        // Lawyers keep out of reach. Without a limit they would outlive everybody else and fill the hall.
+        if index == KIND_CLERK && world.count_kind(KIND_CLERK).to_f32() > LAWYERS + minutes { return KIND_DEBTOR }
+        return index
+    }
+    KIND_DEBTOR
+}
+
+fn World.count_kind(world: World, kind: u64) -> u64 {
+    let count: u64 = 0
+    for enemy in world.enemies { if enemy.kind == kind { count += 1 } }
+    count
+}
+
+fn World.boss_alive(world: World) -> bool {
+    for enemy in world.enemies { if enemy.kind >= KIND_BOSS { return true } }
+    false
+}
+
+pub fn World.fill_crowd(mut world: World) {
+    let minutes = world.minutes()
+    let due = (minutes / 5.0).to_u64()
+    if due > world.bosses && world.mode != MODE_BOSS {
+        world.bosses = due
+        // The department decides who comes first. In overtime they take turns.
+        let kind = if due % 4 == 0 { KIND_AUDITOR } else { PLACES[world.place()].bosses[(due - 1) % 4] }
+        world.add_enemy(kind, false)
+        world.tell("${ENEMIES[kind].name} wants a word with you.")
+        world.sounds.push(SOUND_BOSS)
+    }
+    world.elite_left -= STEP_SECONDS
+    if world.elite_left <= 0.0 {
+        world.elite_left = std.f32.max(40.0 - minutes, 18.0) * world.elite_factor / (if world.mode == MODE_ARENA { 2.0 } else { 1.0 })
+        let kind = world.pick_kind()
+        if world.has_room() { world.add_enemy(kind, true) }
+    }
+    world.spawn_left -= STEP_SECONDS
+    if world.spawn_left > 0.0 { return }
+    world.spawn_left = 0.25
+    let target = std.f32.min(crowd_target(minutes) * world.crowd_factor, CROWD_LIMIT * 1.25).to_u64()
+    let batch = ((2.0 + minutes * 2.6) * world.crowd_factor + 0.99).to_u64()
+    for _ in 0..batch {
+        if world.enemies.len() >= target { return }
+        let kind = world.pick_kind()
+        world.add_enemy(kind, false)
+    }
+}
+
+pub fn World.move_crowd(mut world: World) {
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    let touch: f32 = 0.0
+    let toucher: u64 = 0
+    let tick = (world.seconds * 60.0).to_u64()
+    for index in 0..world.enemies.len() {
+        let enemy = world.enemies[index]
+        let kind = enemy.kind
+        let away_x = hero_x - enemy.x
+        let away_y = hero_y - enemy.y
+        // Whoever is left behind returns on another side, so the crowd never thins out.
+        if std.f32.abs(away_x) > 760.0 || std.f32.abs(away_y) > 640.0 {
+            let (spot_x, spot_y) = world.edge_place()
+            world.enemies[index].x = spot_x
+            world.enemies[index].y = spot_y
+            world.enemies[index].hidden = false
+            world.enemies[index].guard = false
+            world.enemies[index].rush_left = 0.0
+            continue
+        }
+        let distance = std.f32.max(std.f32.hypot(away_x, away_y), 0.001)
+        if enemy.hidden || enemy.guard {
+            if distance > (if enemy.hidden { 80.0 } else { 260.0 }) && enemy.health >= enemy.health_full { continue }
+            enemy.guard = false
+            if enemy.hidden {
+                world.reveal(mut enemy)
+                world.hear(SOUND_MIMIC)
+            }
+        }
+        let radius = enemy.radius()
+        let speed = ENEMIES[kind].speed * world.speed_factor
+        if kind == KIND_CLERK && distance < 190.0 { speed = 0.0 }
+        if kind >= KIND_BOSS {
+            let share = enemy.health / enemy.health_full
+            let rage: u64 = if share < 0.33 { 2 } else if share < 0.66 { 1 } else { 0 }
+            if rage > enemy.rage {
+                enemy.rage = rage
+                enemy.wait = 0.4
+                world.quake(0.8)
+                world.sounds.push(SOUND_BOSS)
+                world.scatter(PARTICLE_MAGIC, enemy.x, enemy.y, 60.0, 24, 0xe5484d)
+                world.tell("${ENEMIES[kind].name} loses patience")
+            }
+            speed = speed * (1.0 + 0.15 * enemy.rage.to_f32())
+        }
+        let dashing = enemy.act == ACT_DASH
+        if kind >= KIND_BRUTE && world.guide_rival(mut enemy, away_x, away_y) { speed = 0.0 }
+        if enemy.zeal_left > 0.0 { speed = speed * 1.4 }
+        if enemy.slow_left > 0.0 { speed = speed * (if kind >= KIND_BOSS { 0.8 } else { 0.4 }) }
+        if enemy.frozen_left > 0.0 { speed = 0.0 }
+        let way_x = away_x / distance * speed
+        let way_y = away_y / distance * speed
+        if enemy.rush_left > 0.0 && enemy.frozen_left <= 0.0 {
+            enemy.rush_left -= STEP_SECONDS
+            way_x = enemy.rush_x
+            way_y = enemy.rush_y
+        }
+        if (enemy.serial + tick) % 6 == 0 {
+            if enemy.act != ACT_WALK { enemy.face = direction_of(std.f32.cos(enemy.aim), std.f32.sin(enemy.aim)) }
+            else if enemy.rush_left > 0.0 { enemy.face = direction_of(way_x, way_y) }
+            else { enemy.face = direction_of(away_x, away_y) }
+        }
+        if distance < radius + HERO_RADIUS && enemy.frozen_left <= 0.0 && enemy.health > 0.0 {
+            let blow = enemy.damage * (if dashing { 1.1 } else { 1.0 })
+            if blow > touch {
+                touch = blow
+                toucher = kind
+            }
+            if enemy.rush_left <= 0.0 {
+                way_x = 0.0
+                way_y = 0.0
+            }
+        }
+        let step_x = way_x + enemy.push_x
+        let step_y = way_y + enemy.push_y
+        // Neighbors in the same cell push each other apart. A few are enough.
+        let column = world.cell_column(enemy.x)
+        let row = world.cell_row(enemy.y)
+        if !dashing && column >= 0 && row >= 0 && column < CELL_COLUMNS && row < CELL_ROWS {
+            let other = world.cells[(row * CELL_COLUMNS + column).to_u64()]
+            let checked: u64 = 0
+            while other != NOBODY && checked < 6 {
+                if other != index {
+                    let gap_x = enemy.x - world.enemies[other].x
+                    let gap_y = enemy.y - world.enemies[other].y
+                    let gap = std.f32.hypot(gap_x, gap_y)
+                    let wanted = (radius + world.enemies[other].radius()) * 0.85
+                    if gap < wanted {
+                        let force = (wanted - gap) * (if kind >= KIND_BOSS { 1.0 } else { 5.0 }) / std.f32.max(gap, 0.5)
+                        step_x += gap_x * force
+                        step_y += gap_y * force
+                    }
+                }
+                other = world.links[other]
+                checked += 1
+            }
+        }
+        enemy.x += step_x * STEP_SECONDS
+        enemy.y += step_y * STEP_SECONDS
+        enemy.push_x = enemy.push_x * 0.88
+        enemy.push_y = enemy.push_y * 0.88
+        enemy.flash = std.f32.max(enemy.flash - STEP_SECONDS, 0.0)
+        enemy.slow_left = std.f32.max(enemy.slow_left - STEP_SECONDS, 0.0)
+        enemy.frozen_left = std.f32.max(enemy.frozen_left - STEP_SECONDS, 0.0)
+        enemy.zeal_left = std.f32.max(enemy.zeal_left - STEP_SECONDS, 0.0)
+        if enemy.burn_left > 0.0 {
+            enemy.burn_left -= STEP_SECONDS
+            enemy.health -= enemy.burn_power * STEP_SECONDS
+        }
+        if kind == KIND_CLERK && enemy.frozen_left <= 0.0 {
+            enemy.wait -= STEP_SECONDS
+            if enemy.wait <= 0.0 && distance < 420.0 {
+                enemy.wait = 4.5
+                if world.shots.len() < 120 {
+                    world.shoot(enemy.x, enemy.y, std.f32.atan2(away_y, away_x), 125.0, 5.0, enemy.damage * 0.8, 0)
+                    world.hear(SOUND_THROW)
+                }
+            }
+        }
+        world.enemies[index] = enemy
+    }
+    if touch > 0.0 { world.hurt(touch, toucher) }
+}
+
+pub fn World.move_shots(mut world: World) {
+    let damage: f32 = 0.0
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    for shot in mut world.shots {
+        shot.x += shot.speed_x * STEP_SECONDS
+        shot.y += shot.speed_y * STEP_SECONDS
+        shot.left -= STEP_SECONDS
+        shot.speed_x += shot.back_x * STEP_SECONDS
+        shot.speed_y += shot.back_y * STEP_SECONDS
+        if std.f32.hypot(shot.x - hero_x, shot.y - hero_y) < HERO_RADIUS + 5.0 {
+            damage = std.f32.max(damage, shot.damage)
+            shot.left = 0.0
+        }
+    }
+    world.shots.retain { shot => shot.left > 0.0 }
+    if damage > 0.0 { world.hurt(damage, 300) }
+}
+
+/// Removes the dead and leaves experience, stamps, fees and explosions behind.
+pub fn World.bury_dead(mut world: World) {
+    let index = world.enemies.len()
+    let won = false
+    while index > 0 {
+        index -= 1
+        let enemy = world.enemies[index]
+        if enemy.health > 0.0 { continue }
+        let last = world.enemies.len() - 1
+        world.enemies[index] = world.enemies[last]
+        world.enemies.truncate(last)
+        world.kills += 1
+        world.count(COUNT_KILLS, 1)
+        if enemy.elite { world.count(COUNT_ELITES, 1) }
+        if enemy.act != ACT_WALK || enemy.kind >= KIND_BOSS { world.void_attacks(enemy.serial) }
+        // A monk goes out with a bang.
+        if enemy.kind == KIND_MONK { world.warn(Warning { shape: SHAPE_WARN_CIRCLE, effect: EFFECT_CANDLE, x: enemy.x, y: enemy.y, size: 52.0, left: 0.85, total: 0.85, damage: enemy.damage * 1.3 }) }
+        world.feed_trials(enemy.x, enemy.y)
+        let kind = ENEMIES[enemy.kind]
+        world.fees += if enemy.kind >= KIND_BOSS { FEE_BOSS } else if enemy.elite { FEE_ELITE } else { FEE_DEBTOR }
+        let value = kind.xp * (1.0 + world.minutes() * 0.05) * world.xp_factor * (if enemy.elite { 8.0 } else { 1.0 })
+        world.leave_drop(Drop { x: enemy.x, y: enemy.y, value })
+        if enemy.elite { world.leave_prize(enemy.x + 12.0, enemy.y) }
+        if world.rng.unit_f32() < SNACK_CHANCE && !world.dark { world.drops.push(Drop { x: enemy.x, y: enemy.y - 10.0, value: 0.0, snack: true }) }
+        if enemy.kind == KIND_MIMIC { world.drops.push(Drop { x: enemy.x - 12.0, y: enemy.y, value: 0.0, prize: if enemy.elite { 4 } else { 7 }, fees: 6.0 }) }
+        world.add_mark(Mark { kind: MARK_DEATH, x: enemy.x, y: enemy.y, size: enemy.radius(), angle: 0.0, left: 0.45, life: 0.45, info: kind.figure, face: enemy.face, elite: enemy.elite })
+        world.burst(if enemy.kind == KIND_GHOST { PARTICLE_MAGIC } else { PARTICLE_INK }, enemy.x, enemy.y, if enemy.kind >= KIND_BOSS { 60 } else if enemy.elite { 18 } else if world.particles.len() < 700 { 4 } else { 1 }, if enemy.kind == KIND_GHOST { 0x7fb8ff } else { 0x6a4c8c })
+        world.hear(if enemy.kind >= KIND_BOSS { SOUND_FALL } else { SOUND_KILL })
+        if enemy.kind >= KIND_BOSS {
+            world.count(COUNT_BOSSES, 1)
+            world.quake(1.0)
+            world.runes_open += 1
+            world.writs_open += 1
+            world.parcels += 1
+            let lift = if world.mode == MODE_BOSS { 1 + world.boss_tier / 2 } else { 1 }
+            let item = world.roll_item(lift)
+            world.found.push(item)
+            if (enemy.kind == KIND_AUDITOR || world.mode == MODE_BOSS) && !world.endless { won = true }
+        }
+    }
+    if won { world.finish(true) }
+}
+
+/// Elites leave a stamp, a seal or a piece of equipment.
+fn World.leave_prize(mut world: World, x: f32, y: f32) {
+    let roll = world.rng.below(100)
+    let favorite = PLACES[world.place()].prize
+    let usual: u64 = if roll < 36 { 1 } else if roll < 68 { 2 } else if roll < 96 { 3 } else { 4 }
+    let prize = if favorite > 0 && world.rng.below(3) == 0 { favorite } else { usual }
+    world.drops.push(Drop { x, y, value: 0.0, stamp: prize == 1, prize })
+}
+
+/// Limits the number of drops: surplus experience joins an existing drop.
+fn World.leave_drop(mut world: World, drop: Drop) {
+    if world.drops.len() < 260 {
+        world.drops.push(drop)
+        return
+    }
+    if drop.prize == 7 {
+        world.fees += drop.fees
+        return
+    }
+    let place = world.rng.below(world.drops.len())
+    if world.drops[place].prize > 0 || world.drops[place].snack { world.drops.push(drop) } else { world.drops[place].value += drop.value }
+}
+
+pub fn World.collect_drops(mut world: World) {
+    let hero_x = world.hero_x
+    let hero_y = world.hero_y
+    let pickup = world.pickup
+    let gained: f32 = 0.0
+    let stamps: u64 = 0
+    let snacks: f32 = 0.0
+    let seals: u64 = 0
+    let items: u64 = 0
+    let runes: u64 = 0
+    let magnet = false
+    let bomb = false
+    let coins: f32 = 0.0
+    let touched: Vec<Drop> = []
+    let arena = world.mode == MODE_ARENA
+    for drop in mut world.drops {
+        // Nothing stays out of reach behind the wall of the arena.
+        let away = std.f32.hypot(drop.x, drop.y)
+        if arena && away > ARENA_RADIUS {
+            drop.x = drop.x * ARENA_RADIUS / away
+            drop.y = drop.y * ARENA_RADIUS / away
+        }
+        let away_x = hero_x - drop.x
+        let away_y = hero_y - drop.y
+        let distance = std.f32.hypot(away_x, away_y)
+        // Distant drops come closer by themselves, nothing is lost behind the edge.
+        if distance > 900.0 {
+            drop.x = hero_x - away_x * 0.6
+            drop.y = hero_y - away_y * 0.6
+        }
+        if distance < pickup { drop.pulled = true }
+        if drop.pulled {
+            let reach = 420.0 * STEP_SECONDS / std.f32.max(distance, 1.0)
+            drop.x += away_x * reach
+            drop.y += away_y * reach
+        }
+        if distance < 16.0 {
+            if drop.stamp { stamps += 1 }
+            if drop.prize == 2 { seals += 1 }
+            if drop.prize == 3 { items += 1 }
+            if drop.prize == 4 { runes += 1 }
+            if drop.prize == 5 { magnet = true }
+            if drop.prize == 6 { bomb = true }
+            coins += drop.fees
+            if touched.len() < 12 { touched.push(drop) }
+            if drop.snack { snacks += 1.0 }
+            gained += drop.value
+            drop.value = -1.0
+        }
+    }
+    if touched.len() == 0 { return }
+    for drop in touched {
+        let figure = drop.figure()
+        world.add_mark(Mark { kind: MARK_PICKUP, x: drop.x, y: drop.y, size: 14.0, angle: 0.0, left: 0.3, life: 0.3, info: figure })
+        if drop.prize == 7 { world.burst(PARTICLE_COIN, drop.x, drop.y, 3, 0xffd75e) }
+        else if drop.prize > 0 || drop.snack { world.burst(PARTICLE_MAGIC, drop.x, drop.y, 14, 0xffd75e) }
+        else { world.burst(PARTICLE_MAGIC, drop.x, drop.y, 1, 0x66c7f4) }
+    }
+    world.fees += coins
+    if snacks > 0.0 { world.count(COUNT_SNACKS, snacks.to_u64()) }
+    world.heal(snacks * SNACK_HEAL * world.health_full)
+    world.drops.retain { drop => drop.value >= 0.0 }
+    if gained > 0.0 { world.hear(SOUND_PICKUP) }
+    if coins > 0.0 { world.hear(SOUND_COIN) }
+    if snacks > 0.0 { world.hear(SOUND_SNACK) }
+    if stamps > 0 { world.hear(SOUND_STAMP) }
+    if seals + runes > 0 { world.hear(SOUND_RUNE) }
+    if items > 0 { world.hear(SOUND_GEAR) }
+    if magnet { world.hear(SOUND_MAGNET) }
+    if bomb { world.hear(SOUND_BOMB) }
+    for _ in 0..stamps {
+        let stamp = world.rng.below(4)
+        world.stamps[stamp] += 1
+        world.tell("Stamp found: ${STAMP_NAMES[stamp]}")
+    }
+    world.seals_open += seals
+    world.runes_open += runes
+    if seals > 0 { world.hint(HINT_SEAL) }
+    if runes > 0 { world.hint(HINT_RUNE) }
+    if magnet { world.use_magnet() }
+    if bomb { world.explode_bomb() }
+    for _ in 0..items {
+        let item = world.roll_item(0)
+        world.found.push(item)
+    }
+    world.gain_xp(gained)
+}
+
+pub fn World.gain_xp(mut world: World, amount: f32) {
+    world.xp += amount * world.xp_gain
+    while world.xp >= xp_for(world.level) {
+        world.xp -= xp_for(world.level)
+        world.level += 1
+        world.levels_open += 1
+        world.level_glow = 1.0
+        world.add_mark(Mark { kind: MARK_LEVEL, x: world.hero_x, y: world.hero_y, size: 90.0, angle: 0.0, left: 0.7, life: 0.7 })
+        world.scatter(PARTICLE_MAGIC, world.hero_x, world.hero_y, 30.0, 20, 0xffe9a8)
+    }
+}
+
