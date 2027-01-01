@@ -155,6 +155,7 @@ fn World.draw_counts(mut world: World) {
     for index in 0..4 {
         let spot_x = 756.0 + index.to_f32() * 52.0
         let some = world.stamps[index] > 0
+        if !some && !world.progress.open(UNLOCK_STAMP, index) { continue }
         world.drawing.icon(40 + index.to_u32(), spot_x, 66.0, 23.0, if some { 1.0 } else { 0.4 })
         world.drawing.heading("${world.stamps[index]}", spot_x + 14.0, 67.0, 14.5, ALIGN_LEFT, 26.0, if some { HUD_TEXT } else { 0x8a7c8c }, 1.0)
     }

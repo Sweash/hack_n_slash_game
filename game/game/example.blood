@@ -75,6 +75,17 @@ pub fn World.show_example(mut world: World, number: u64, heavy: bool) {
             world.phase = .Character
         }
         15 => world.open_runes()
+        20 => {
+            // What can be found: the smith, the sexton and the lost stamp.
+            world.phase = .Playing
+            world.seconds = 20.0
+            world.find_left = 60.0
+            world.sites = [
+                Site { kind: SITE_FIND, x: world.hero_x - 230.0, y: world.hero_y + 40.0, need: 2.5, unlock: 0 },
+                Site { kind: SITE_FIND, x: world.hero_x + 190.0, y: world.hero_y + 60.0, need: 2.5, charge: 1.0, unlock: 1 },
+                Site { kind: SITE_FIND, x: world.hero_x + 30.0, y: world.hero_y + 170.0, need: 2.5, unlock: 15 },
+            ]
+        }
         _ => world.to_lobby()
     }
 }

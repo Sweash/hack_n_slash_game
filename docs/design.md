@@ -63,13 +63,29 @@ Every tool has three sockets. Equal seals raise the level without a limit. Eight
 
 ## Registry
 
-The lobby shows each part of the game as a building: dungeons, arena, boss hunt, altar, pylons, rituals, staff room, wardrobe and library. What is chosen there returns in the field: altars trade health for a seal, pylons give the attuned bonus and grow permanently, circles call a crowd and give equipment.
+The lobby shows each part of the game as a building: dungeons, arena, boss hunt, altar, pylons, rituals, staff room, wardrobe, library and smithy. What is chosen there returns in the field: altars trade health for a seal, pylons give the attuned bonus and grow permanently, circles call a crowd and give equipment.
 
 A case level multiplies the health of rivals by 1.4 and their damage by 1.3. Upgrades start at 150 to 450 fees and cost 22% more per step. A settled debtor pays 0.02, an elite 5, a boss 60.
 
 Dungeon case levels, boss tiers, arena waves, altar upgrades and pylon levels have no maximum.
 
+## Career and sandbox
+
+The normal game is a career. It starts with the Dungeons, the Library, one department, one hero, four tools, three tool slots, three forms per level and no stamps. Everything else is a row of `UNLOCKS` in `game/game/unlocks.blood` and is earned in one of two ways:
+
+- A find: a lost person or thing under a golden beam in one department. The Smith opens the Smithy, a cellar key opens the Cold Cellar. Later persons are guarded by elites. One find exists at a time, and a lost one appears again.
+- A deed: a counter, a record, or the rank. Most deeds belong to what they open. Eating sandwiches attracts the Guard Dog, charging pylons opens the Pylons.
+
+Every shift earns service from debtors, time, level, places, bosses and wins. Service decides the rank, and a few unlocks wait for a rank. Something that opens during a shift is used at once. Systems that are still locked never appear in the field, and their prizes become coins.
+
+The sandbox is an entry of its own in the start menu. `Progress.open` answers every question with yes there, so later content is open without extra work. Case levels and boss tiers up to 15 can be chosen. It has its own save. Saves from before the career are sandboxes.
+
+To lock something new, add a row at the end of `UNLOCKS`. Content without a row is open everywhere.
+
 ## Balance
+
+With auto mode a career opens 7 to 10 rows in the first shift, half of them after about 5 shifts and nearly all after 10 to 15. `tools/career.mjs` measures that.
+
 
 Goals: a first shift lasts 6 to 12 minutes and pays for 1 to 3 upgrades, the first win comes after about 5 to 10 shifts, and case levels keep it hard. Health of rivals grows by `1 + 0.2 m + 0.045 m³` with the minutes, their damage by `1 + 0.2 m + 0.012 m²`. In overtime both also grow by 10% and 7% per minute. Tools, runes and clauses should stay within a factor of two of each other. A clause may beat a single seal by more.
 

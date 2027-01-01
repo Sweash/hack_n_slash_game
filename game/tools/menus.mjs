@@ -73,6 +73,7 @@ const SCREENS = {
   careermenu: [110, ['Escape']],
   careerforms: [102, []],
   careerover: [105, []],
+  careerfinds: [120, []],
   careerwon: [106, []],
   goodbye: [10, ['Escape', 'ArrowUp', 'Enter']],
 }

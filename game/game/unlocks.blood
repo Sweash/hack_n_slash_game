@@ -58,9 +58,9 @@ pub const UNLOCKS: [UnlockKind; 63] = [
     UnlockKind { kind: 0, item: 9, task: "Find the Smith in the Front Office", place: 0, minute: 0.8, figure: 56, icon: 164 },
     UnlockKind { kind: 0, item: 3, task: "Find the Sexton in the Front Office", place: 0, minute: 4.0, figure: 57, icon: 165 },
     UnlockKind { kind: 0, item: 7, task: "Mail a piece of equipment home", measure: 31, goal: 1 },
-    UnlockKind { kind: 0, item: 4, task: "Charge 4 pylons in the field", measure: 101, goal: 4 },
-    UnlockKind { kind: 0, item: 1, task: "Live through 6 announced crowds", measure: 12, goal: 6 },
-    UnlockKind { kind: 0, item: 2, task: "Settle 3 bosses", measure: 2, goal: 3 },
+    UnlockKind { kind: 0, item: 4, task: "Charge 7 pylons in the field", measure: 101, goal: 7 },
+    UnlockKind { kind: 0, item: 1, task: "Live through 12 announced crowds", measure: 12, goal: 12 },
+    UnlockKind { kind: 0, item: 2, task: "Settle 5 bosses", measure: 2, goal: 5 },
     UnlockKind { kind: 0, item: 6, task: "Bring a lost colleague home", measure: 32, goal: 1 },
     UnlockKind { kind: 0, item: 5, task: "Find the Pawnbroker in the Cold Cellar", place: 1, minute: 5.0, figure: 55, icon: 166 },
 
@@ -71,19 +71,19 @@ pub const UNLOCKS: [UnlockKind; 63] = [
     UnlockKind { kind: 2, item: 2, task: "Wake the Night Watchman in the Boiler Room", place: 2, minute: 3.5, figure: 2 },
     UnlockKind { kind: 2, item: 3, task: "Find the Archivist in the Endless Archive", place: 3, minute: 2.5, figure: 3 },
 
-    UnlockKind { kind: 3, item: 0, task: "Reach level 5", measure: 21, goal: 5 },
+    UnlockKind { kind: 3, item: 0, task: "Reach level 8", measure: 21, goal: 8 },
     UnlockKind { kind: 3, item: 3, task: "Find the lost stamp in the Front Office", place: 0, minute: 2.4 },
-    UnlockKind { kind: 3, item: 2, task: "Break 15 things", measure: 8, goal: 15 },
-    UnlockKind { kind: 3, item: 1, task: "Sign 50 forms", measure: 7, goal: 50 },
+    UnlockKind { kind: 3, item: 2, task: "Break 25 things", measure: 8, goal: 25 },
+    UnlockKind { kind: 3, item: 1, task: "Sign 80 forms", measure: 7, goal: 80 },
     UnlockKind { kind: 4, item: 0, task: "Settle a boss. One of them ate the chisel", measure: 2, goal: 1 },
     UnlockKind { kind: 4, item: 1, task: "Reach rank 3", measure: 29, goal: 3 },
     UnlockKind { kind: 4, item: 2, task: "Reach rank 4", measure: 29, goal: 4 },
-    UnlockKind { kind: 4, item: 3, task: "Reach level 35", measure: 21, goal: 35 },
+    UnlockKind { kind: 4, item: 3, task: "Reach level 60", measure: 21, goal: 60 },
 
-    UnlockKind { kind: 5, item: 2, task: "Charge a pylon in the field", measure: 101, goal: 1 },
-    UnlockKind { kind: 5, item: 6, task: "Sign 25 forms", measure: 7, goal: 25 },
-    UnlockKind { kind: 5, item: 7, task: "Eat 6 sandwiches. Somebody smells them", measure: 9, goal: 6 },
-    UnlockKind { kind: 5, item: 8, task: "Open 3 chests", measure: 4, goal: 3 },
+    UnlockKind { kind: 5, item: 2, task: "Charge 2 pylons in the field", measure: 101, goal: 2 },
+    UnlockKind { kind: 5, item: 6, task: "Sign 45 forms", measure: 7, goal: 45 },
+    UnlockKind { kind: 5, item: 7, task: "Eat 10 sandwiches. Somebody smells them", measure: 9, goal: 10 },
+    UnlockKind { kind: 5, item: 8, task: "Open 5 chests", measure: 4, goal: 5 },
     UnlockKind { kind: 5, item: 4, task: "Find the hot files in the Boiler Room", place: 2, minute: 1.5 },
     UnlockKind { kind: 5, item: 9, task: "Answer the bill of The Landlord", measure: 109, goal: 1 },
 
@@ -92,38 +92,38 @@ pub const UNLOCKS: [UnlockKind; 63] = [
     UnlockKind { kind: 6, item: 6, task: "Find the blind mirror in the Endless Archive", place: 3, minute: 5.0 },
     UnlockKind { kind: 6, item: 7, task: "Settle The Auditor", measure: 107, goal: 1 },
     UnlockKind { kind: 7, item: 1, task: "Last 10 minutes in the Cold Cellar", measure: 111, goal: 10 },
-    UnlockKind { kind: 7, item: 5, task: "Bring the Closing Bell to tier 8", measure: 119, goal: 8 },
-    UnlockKind { kind: 7, item: 6, task: "Earn 1500 fees", measure: 17, goal: 1500 },
-    UnlockKind { kind: 7, item: 8, task: "Bring the Final Notice to tier 8", measure: 116, goal: 8 },
+    UnlockKind { kind: 7, item: 5, task: "Bring the Closing Bell to tier 15", measure: 119, goal: 15 },
+    UnlockKind { kind: 7, item: 6, task: "Earn 6000 fees", measure: 17, goal: 6000 },
+    UnlockKind { kind: 7, item: 8, task: "Bring the Final Notice to tier 15", measure: 116, goal: 15 },
     UnlockKind { kind: 7, item: 9, task: "Last 8 minutes in underwear", measure: 124, goal: 8 },
 
-    UnlockKind { kind: 8, item: 1, task: "Charge 8 pylons in the field", measure: 101, goal: 8 },
-    UnlockKind { kind: 8, item: 2, task: "Charge 14 pylons in the field", measure: 101, goal: 14 },
-    UnlockKind { kind: 8, item: 3, task: "Charge 20 pylons in the field", measure: 101, goal: 20 },
+    UnlockKind { kind: 8, item: 1, task: "Charge 15 pylons in the field", measure: 101, goal: 15 },
+    UnlockKind { kind: 8, item: 2, task: "Charge 30 pylons in the field", measure: 101, goal: 30 },
+    UnlockKind { kind: 8, item: 3, task: "Charge 50 pylons in the field", measure: 101, goal: 50 },
     UnlockKind { kind: 8, item: 4, task: "Reach rank 6", measure: 29, goal: 6 },
-    UnlockKind { kind: 9, item: 2, task: "Sign 250 forms. Mind your fingers", measure: 7, goal: 250 },
-    UnlockKind { kind: 9, item: 3, task: "Use 10 altars in the field", measure: 100, goal: 10 },
-    UnlockKind { kind: 9, item: 4, task: "Settle 60 elites", measure: 1, goal: 60 },
+    UnlockKind { kind: 9, item: 2, task: "Sign 600 forms. Mind your fingers", measure: 7, goal: 600 },
+    UnlockKind { kind: 9, item: 3, task: "Use 20 altars in the field", measure: 100, goal: 20 },
+    UnlockKind { kind: 9, item: 4, task: "Settle 250 elites", measure: 1, goal: 250 },
     UnlockKind { kind: 9, item: 5, task: "Reach rank 9", measure: 29, goal: 9 },
     UnlockKind { kind: 10, item: 0, task: "Last 8 minutes in the Boiler Room", measure: 112, goal: 8 },
-    UnlockKind { kind: 10, item: 1, task: "Light 5 bombs", measure: 15, goal: 5 },
-    UnlockKind { kind: 10, item: 3, task: "Merge 12 pieces of equipment", measure: 13, goal: 12 },
-    UnlockKind { kind: 10, item: 6, task: "Shelve 12 forms", measure: 14, goal: 12 },
+    UnlockKind { kind: 10, item: 1, task: "Light 15 bombs", measure: 15, goal: 15 },
+    UnlockKind { kind: 10, item: 3, task: "Merge 50 pieces of equipment", measure: 13, goal: 50 },
+    UnlockKind { kind: 10, item: 6, task: "Shelve 30 forms", measure: 14, goal: 30 },
 
     UnlockKind { kind: 11, item: 33, task: "Reach rank 2", measure: 29, goal: 2 },
-    UnlockKind { kind: 11, item: 35, task: "Stay awake for 10 minutes", measure: 20, goal: 10 },
+    UnlockKind { kind: 11, item: 35, task: "Stay awake for 15 minutes", measure: 20, goal: 15 },
     UnlockKind { kind: 11, item: 37, task: "Form a clause from three seals", measure: 25, goal: 1 },
-    UnlockKind { kind: 11, item: 38, task: "Sign 120 forms", measure: 7, goal: 120 },
-    UnlockKind { kind: 11, item: 3, task: "Bring the Gavel to tier 5", measure: 114, goal: 5 },
-    UnlockKind { kind: 11, item: 9, task: "Bring the Red Letter to tier 5", measure: 115, goal: 5 },
-    UnlockKind { kind: 11, item: 14, task: "Bring the Final Notice to tier 5", measure: 116, goal: 5 },
-    UnlockKind { kind: 11, item: 19, task: "Bring Small Change to tier 5", measure: 117, goal: 5 },
-    UnlockKind { kind: 11, item: 24, task: "Bring the Burning Files to tier 5", measure: 118, goal: 5 },
-    UnlockKind { kind: 11, item: 28, task: "Bring the Closing Bell to tier 5", measure: 119, goal: 5 },
-    UnlockKind { kind: 11, item: 44, task: "Bring the Red Tape to tier 5", measure: 120, goal: 5 },
-    UnlockKind { kind: 11, item: 48, task: "Bring the Guard Dog to tier 5", measure: 121, goal: 5 },
-    UnlockKind { kind: 11, item: 54, task: "Bring the Paper Clip to tier 5", measure: 122, goal: 5 },
-    UnlockKind { kind: 11, item: 59, task: "Bring the Counterclaim to tier 5", measure: 123, goal: 5 },
+    UnlockKind { kind: 11, item: 38, task: "Sign 300 forms", measure: 7, goal: 300 },
+    UnlockKind { kind: 11, item: 3, task: "Bring the Gavel to tier 8", measure: 114, goal: 8 },
+    UnlockKind { kind: 11, item: 9, task: "Bring the Red Letter to tier 8", measure: 115, goal: 8 },
+    UnlockKind { kind: 11, item: 14, task: "Bring the Final Notice to tier 8", measure: 116, goal: 8 },
+    UnlockKind { kind: 11, item: 19, task: "Bring Small Change to tier 8", measure: 117, goal: 8 },
+    UnlockKind { kind: 11, item: 24, task: "Bring the Burning Files to tier 8", measure: 118, goal: 8 },
+    UnlockKind { kind: 11, item: 28, task: "Bring the Closing Bell to tier 8", measure: 119, goal: 8 },
+    UnlockKind { kind: 11, item: 44, task: "Bring the Red Tape to tier 8", measure: 120, goal: 8 },
+    UnlockKind { kind: 11, item: 48, task: "Bring the Guard Dog to tier 8", measure: 121, goal: 8 },
+    UnlockKind { kind: 11, item: 54, task: "Bring the Paper Clip to tier 8", measure: 122, goal: 8 },
+    UnlockKind { kind: 11, item: 59, task: "Bring the Counterclaim to tier 8", measure: 123, goal: 8 },
 ]
 
 pub fn unlock_name(index: u64) -> str {
@@ -148,7 +148,7 @@ pub fn unlock_icon(index: u64) -> u64 {
     let item = UNLOCKS[index].item
     match UNLOCKS[index].kind {
         UNLOCK_BUILDING => building_icon(item)
-        UNLOCK_PLACE => 155
+        UNLOCK_PLACE => match item { 1 => 150, 2 => 158, _ => 134 }
         UNLOCK_HERO => 160 + item
         UNLOCK_STAMP => stamp_icon(item)
         UNLOCK_EXTRA => EXTRAS[item].icon
@@ -158,7 +158,7 @@ pub fn unlock_icon(index: u64) -> u64 {
         UNLOCK_PYLON => pylon_icon(item)
         UNLOCK_RITUAL => ritual_icon(item)
         UNLOCK_WRIT => writ_icon(item)
-        _ => stat_icon(LINES[item].stat_a)
+        _ => if LINES[item].owner < TOOL_COUNT { tool_icon(LINES[item].owner) } else { stat_icon(LINES[item].stat_a) }
     }
 }
 
@@ -212,7 +212,7 @@ fn Progress.repair_choices(mut progress: Progress) {
 
 pub const RANK_NAMES: [str; 12] = ["Trainee", "Clerk", "Senior Clerk", "Collector", "Inspector", "Chief Inspector", "Head of Unit", "Director", "Registrar", "Undersecretary", "Minister", "Legend"]
 /// Service needed for the step from `rank` to the next one.
-pub fn rank_step(rank: u64) -> u64 { 60 + 60 * rank }
+pub fn rank_step(rank: u64) -> u64 { 150 * rank * rank }
 /// Rank, service earned in it, and service needed for the next one.
 pub fn Progress.rank_state(progress: Progress) -> (u64, u64, u64) {
     let rank: u64 = 1

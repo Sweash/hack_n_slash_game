@@ -125,8 +125,8 @@ test "stamps and places open during a shift" {
 
 test "deeds open their rows at the end of a shift" {
     let world = on_first_shift(1)
-    world.level = 5
-    world.count(COUNT_PROPS, 15)
+    world.level = 8
+    world.count(COUNT_PROPS, 25)
     world.finish(false)
     assert world.progress.open(UNLOCK_STAMP, STAMP_SHELVE)
     assert world.progress.open(UNLOCK_STAMP, STAMP_SHRED)

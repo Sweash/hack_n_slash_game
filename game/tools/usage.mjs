@@ -19,9 +19,9 @@ const address = `file://${join(root, 'dist', 'index.html')}`
 
 const PHASES = ['title', 'playing', 'forms', 'writs', 'paused', 'over', 'won', 'gear', 'seals', 'wardrobe', 'lobby', 'building', 'character', 'guide', 'quit', 'runes', 'cases', 'settings']
 const CHOICES = ['forms', 'writs', 'gear', 'seals', 'runes']
-const NAMES = ['Dungeons', 'Arena', 'Boss Hunt', 'Altar', 'Pylons', 'Rituals', 'Staff Room', 'Wardrobe', 'Library']
-const DOORS = [[480, 150], [296, 132], [664, 132], [106, 148], [854, 148], [120, 376], [334, 400], [626, 400], [840, 376]]
-const MENU = { start: 0, character: 1, guide: 2, cases: 3, settings: 4 }
+const NAMES = ['Dungeons', 'Arena', 'Boss Hunt', 'Altar', 'Pylons', 'Rituals', 'Staff Room', 'Wardrobe', 'Library', 'Smithy']
+const DOORS = [[480, 150], [296, 132], [664, 132], [106, 148], [854, 148], [120, 376], [303, 400], [657, 400], [840, 376], [480, 414]]
+const MENU = { start: 0, sandbox: 1, character: 2, guide: 3, goals: 4, settings: 5 }
 
 let failed = 0
 function check(name, passed, detail = '') {
@@ -158,6 +158,10 @@ const PARTS = {
     check('Enter starts', await phase(page) === 'lobby')
     check('a new player is sent to the dungeons', await hasText(page, 'Dungeons first'))
     await picture(page, 'lobby-new')
+    await click(page, DOORS[3][0], DOORS[3][1] + 62)
+    check('career: a locked door stays shut', await phase(page) === 'lobby')
+    await press(page, 'Escape', 'ArrowUp', 'Enter', 'Enter', 'Digit2')
+    check('title: 2 opens the sandbox', await phase(page) === 'lobby' && await stat(page, 30) === 1)
     for (let index = 0; index < DOORS.length; index += 1) {
       await click(page, DOORS[index][0], DOORS[index][1] + 62)
       const opened = await phase(page)
@@ -190,7 +194,7 @@ const PARTS = {
   // On foot to every door
   async walk() {
     const page = await openPage({ width: 320, height: 180 })
-    await press(page, 'Enter')
+    await press(page, 'Digit2')
     for (let index = 0; index < DOORS.length; index += 1) await walkTo(page, index)
     troubles(page, 'walk')
     await closePage(page)
@@ -284,7 +288,7 @@ const PARTS = {
     const page = await openPage({ width: 960, height: 540, saved: JSON.stringify({ best_seconds: 1290, best_level: 46, wins: 1, fees: 9999, case_level: 1, case_best: 2, boss_best: 3, runs: 2 }) })
     await press(page, 'ArrowDown')
     check('title: arrow moves the choice', await stat(page, 22) === 1)
-    await press(page, 'ArrowUp', 'Enter')
+    await press(page, 'Enter')
     await press(page, 'Digit1')
     const place = await stat(page, 22)
     await press(page, 'ArrowRight')
@@ -341,7 +345,7 @@ const PARTS = {
       }
     }
     const stick = (x, y) => page.evaluate((axes) => { window.pad.axes = [...axes, 0, 0] }, [x, y])
-    await push(13, 13, 12, 12, 0)
+    await push(13, 13, 12, 0)
     check('pad: A starts', await phase(page) === 'lobby')
     await settle(page, 5)
     check('pad: caps show buttons', await hasText(page, 'Stick'))
@@ -386,7 +390,7 @@ const PARTS = {
   // Ending a shift, leaving the game, coming back
   async quit() {
     const page = await openPage()
-    await press(page, 'Enter', 'Digit1', 'Enter')
+    await press(page, 'Digit2', 'Digit1', 'Enter')
     await page.waitForTimeout(400)
     await page.locator('#menu').click()
     await settle(page)
@@ -412,12 +416,12 @@ const PARTS = {
 
   async storage() {
     const page = await openPage({ saved: JSON.stringify({ fees: 5000, runs: 3 }) })
-    await press(page, 'Enter', 'Digit4')
+    await press(page, 'Digit2', 'Digit4')
     await click(page, 180, 200)
     const before = await page.evaluate(() => localStorage.getItem('overdue-progress'))
     await page.reload()
     await ready(page)
-    await press(page, 'Enter')
+    await press(page, 'Digit2')
     const after = await page.evaluate(() => localStorage.getItem('overdue-progress'))
     check('storage: a purchase survives a reload', JSON.parse(before).office?.[0] === 1 && before === after, before === after ? before.slice(0, 80) : `${before} -> ${after}`)
     troubles(page, 'storage')
@@ -425,14 +429,14 @@ const PARTS = {
     const damaged = ['{', 'null', '[]', '"text"', '{"fees":-5}', '{"hero":99,"place":99,"pylon":99,"quality":77}', '{"locker":[1,2,3],"dressed":[99,99]}', '{"locker":[9,9,9,9,9,9,9,9,1e30,1,1,1],"dressed":[1,0,0,0,0]}', '{"clauses":[99],"cases":[99],"hints":[99],"rituals":[99]}', '{"office":[1,2,3,4,5,6,7,8,9]}', '{"case_level":9999,"case_best":9999,"boss_best":99999}', '\u0000\ufffd']
     for (const saved of damaged) {
       const broken = await openPage({ width: 320, height: 180, saved })
-      await press(broken, 'Enter', 'Digit8', 'Escape', 'Digit3', 'Escape', 'Digit1', 'Digit1', 'Enter')
+      await press(broken, 'Digit2', 'Digit8', 'Escape', 'Digit3', 'Escape', 'Digit1', 'Digit1', 'Enter')
       check(`storage: ${JSON.stringify(saved).slice(0, 70)}`, ['playing', 'forms'].includes(await phase(broken)) && broken.troubles.length === 0, broken.troubles.join(' ') || await phase(broken))
       await closePage(broken)
     }
     const none = await openPage({ quality: null, setup: () => {
       Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError') } })
     } })
-    await press(none, 'Enter', 'Digit6', 'Digit1', 'Escape', 'KeyM', 'Digit1', 'Enter')
+    await press(none, 'Digit2', 'Digit6', 'Digit1', 'Escape', 'KeyM', 'Digit1', 'Enter')
     check('storage: forbidden, game runs', await phase(none) === 'playing')
     troubles(none, 'no storage')
     await closePage(none)
@@ -440,7 +444,7 @@ const PARTS = {
 
   async sizes() {
     const page = await openPage()
-    await press(page, 'Enter', 'Digit1', 'Enter')
+    await press(page, 'Digit2', 'Digit1', 'Enter')
     for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1440], [1024, 768], [390, 844], [844, 390], [640, 360]]) {
       await page.setViewportSize({ width, height })
       await settle(page, 4)
@@ -513,7 +517,7 @@ const PARTS = {
     await closePage(page)
     for (const [name, setup] of [['missing', () => { delete window.AudioContext; delete window.OfflineAudioContext }], ['refused', () => { window.AudioContext = class { constructor() { throw new Error('no device') } } }]]) {
       const silent = await openPage({ setup })
-      await press(silent, 'Enter', 'KeyM', 'Digit1', 'Enter')
+      await press(silent, 'Digit2', 'KeyM', 'Digit1', 'Enter')
       check(`sound ${name}: game runs`, await phase(silent) === 'playing' && !silent.troubles.some((text) => !text.startsWith('warning')), silent.troubles.join(' | '))
       await closePage(silent)
     }
@@ -521,13 +525,13 @@ const PARTS = {
 
   async settings() {
     const page = await openPage({ quality: null })
-    await click(page, 480, 210 + 48 * (MENU.settings + 0.5))
+    await click(page, 480, 210 + 41 * (MENU.settings + 0.5))
     check('settings: reachable from the title', await phase(page) === 'settings')
     await click(page, 456 + 240, 144)
     check('settings: medium by click', await stat(page, 20) === 2)
     await press(page, 'ArrowDown', 'ArrowDown', 'Enter')
     await picture(page, 'settings')
-    const saved = JSON.parse(await page.evaluate(() => localStorage.getItem('overdue-progress')))
+    const saved = JSON.parse(await page.evaluate(() => localStorage.getItem('overdue-career')))
     check('settings: stored', saved.quality === 2 && saved.silent_hits === true && saved.steady === false)
     await page.reload()
     await ready(page)
@@ -549,7 +553,7 @@ const PARTS = {
   // Losing the graphics, and a browser without WebGL 2
   async picture() {
     const page = await openPage()
-    await press(page, 'Enter', 'Digit1', 'Enter')
+    await press(page, 'Digit2', 'Digit1', 'Enter')
     await page.evaluate(() => {
       window.loser = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context')
       window.loser.loseContext()
@@ -575,7 +579,7 @@ const PARTS = {
   // Ten minutes of play in a time lapse with both switches on
   async soak() {
     const page = await openPage({ width: 320, height: 180 })
-    await press(page, 'Enter', 'KeyQ', 'KeyE')
+    await press(page, 'Digit2', 'KeyQ', 'KeyE')
     await page.evaluate(() => { location.hash = 'tempo=12' })
     let total = 0
     const begin = Date.now()
@@ -613,7 +617,7 @@ async function walkTo(page, index) {
   await steer(29, y < 260 ? y + 104 : y - 68, ['ArrowUp', 'ArrowDown'], 7)
   await press(page, 'Enter')
   const opened = await phase(page)
-  const right = opened === (index === 7 ? 'wardrobe' : index === 8 ? 'guide' : 'building') && (index > 6 || await stat(page, 26) === index)
+  const right = opened === (index === 7 ? 'wardrobe' : index === 8 ? 'guide' : 'building') && (index === 7 || index === 8 || await stat(page, 26) === index)
   check(`${NAMES[index]} opens on foot`, right, right ? '' : `${opened} at ${Math.round(await stat(page, 28))}, ${Math.round(await stat(page, 29))}`)
   if (opened !== 'lobby') await press(page, 'Escape')
 }
