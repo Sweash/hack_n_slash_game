@@ -1,0 +1,61 @@
+@font-face { font-family: "Lilita One"; src: url(font.woff2) format("woff2"); }
+:root { --tone: #008080; --ink: #fff; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; color-scheme: dark; background: var(--tone); color: var(--ink); font: 18px/1.5 "Trebuchet MS", "Segoe UI", sans-serif; overflow-x: clip; transition: background .35s; }
+h1, h2, p { margin: 0; }
+h1, h2, button, #strip, #mix { font-family: "Lilita One", "Arial Black", sans-serif; font-weight: 400; }
+button { color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+#field { outline: 0; }
+[hidden] { display: none !important; }
+
+#stage { position: relative; height: clamp(440px, 74vh, 860px); background: #111; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#field { display: block; width: 100%; height: 100%; }
+.playing #field { touch-action: none; cursor: crosshair; }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; background: #111; font-size: 22px; }
+#cover { position: absolute; inset: auto 0 0; padding: 130px max(18px, 4vw) 24px; background: linear-gradient(transparent, rgba(0, 0, 0, .84) 62%); color: #fff; display: grid; grid-template-columns: 1fr auto; gap: 4px 28px; align-items: end; }
+#cover > * { grid-column: 1; }
+#mix { font-size: clamp(18px, 2.4vw, 27px); color: #ffe45c; }
+h1 { font-size: clamp(36px, 6.4vw, 78px); line-height: 1; text-wrap: balance; text-shadow: 0 4px 0 #000; }
+#help { max-width: 70ch; }
+#cover #play { grid-area: 1 / 2 / span 3; }
+#play, .big { min-height: 58px; padding: 12px 38px; font-size: 27px; background: #ffe45c; color: #1a1200; border: 0; border-radius: 15px; box-shadow: 0 6px 0 #a87f00; }
+#play:hover, .big:hover { background: #fff08f; }
+#play:active, .big:active { transform: translateY(5px); box-shadow: 0 1px 0 #a87f00; }
+#bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; padding: 9px 10px; background: #111; }
+#tools, #touch { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#tools button { min-height: 44px; padding: 4px 18px; font-size: 17px; background: #2c2c2c; color: #fff; border: 2px solid #666; border-radius: 11px; }
+#tools [aria-pressed=true] { background: #ffe45c; color: #1a1200; }
+#touch { width: 100%; }
+#touch button { flex: 1 1 42px; max-width: 170px; touch-action: none; min-height: 58px; padding: 4px 6px; font-size: 21px; background: var(--tone); color: var(--ink); border: 2px solid rgba(255, 255, 255, .7); border-radius: 13px; user-select: none; -webkit-user-select: none; }
+#touch button.on { background: #ffe45c; color: #1a1200; }
+#ending { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 13px; padding: 20px; background: rgba(0, 0, 0, .8); color: #fff; text-align: center; }
+#ending h2 { font-size: clamp(27px, 4.4vw, 48px); line-height: 1.1; text-wrap: balance; }
+#ending strong { font: 400 clamp(60px, 11vw, 120px)/1 "Lilita One", sans-serif; color: #ffe45c; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; align-items: center; }
+.link { min-height: 48px; background: none; border: 0; font-size: 19px; text-decoration: underline; text-underline-offset: 4px; }
+
+#strip { display: flex; gap: 11px; overflow-x: auto; padding: 15px max(16px, 4vw); background: #111; }
+#strip a { flex: 0 0 clamp(160px, 15vw, 228px); scroll-snap-align: center; color: #fff; text-decoration: none; line-height: 1.1; font-size: 18px; border-radius: 13px; overflow: hidden; background: var(--own); border: 4px solid transparent; }
+#strip a:hover { border-color: rgba(255, 255, 255, .6); }
+#strip a[aria-current=true] { border-color: #ffe45c; }
+#strip img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+#strip span { display: block; padding: 8px 10px 11px; }
+
+article { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 20px 46px; padding: 46px max(18px, 4vw) 54px; }
+#core { font-size: clamp(20px, 2vw, 25px); line-height: 1.4; }
+article h2 { font-size: 25px; margin-bottom: 7px; line-height: 1.15; }
+#verdict { background: #ffe45c; color: #1a1200; padding: 42px max(18px, 4vw) 56px; }
+#verdict > h2 { font-size: clamp(29px, 4vw, 48px); line-height: 1.08; margin-bottom: 20px; }
+#picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 46px; }
+#picks a { color: inherit; font: 400 27px/1.1 "Lilita One", sans-serif; text-underline-offset: 5px; }
+#picks p { margin-top: 7px; }
+@media (max-width: 800px) {
+  #stage { height: min(640px, 76svh); }
+  .playing #stage { height: min(640px, calc(100svh - 146px)); }
+  #cover { grid-template-columns: 1fr; padding-bottom: 20px; }
+  #cover #play { grid-area: auto; justify-self: start; margin-top: 11px; min-height: 52px; font-size: 23px; }
+  #help { font-size: 16px; line-height: 1.35; }
+  article, #picks { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { body { transition: none; } }

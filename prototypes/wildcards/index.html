@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zehn kranke Mischungen</title>
+<meta name="claude:search" content="Zehn kleine spielbare Browser Prototypen, die je zwei völlig fremde Welten mischen, etwa Counter Strike mit Schrebergarten oder Need for Speed mit Final Fantasy. Man wählt ein Spiel, sieht es von selbst laufen und spielt es mit Tastatur, Maus oder Touch. Jedes hat eigene Regeln, eigene Perspektive und eine eigene bunte Optik.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="Spielfeld">
+    <canvas id="field" tabindex="0" aria-label="Spielfeld"></canvas>
+    <div id="cover">
+      <p id="mix"></p>
+      <h1 id="title"></h1>
+      <p id="help"></p>
+      <button id="play">Spielen</button>
+    </div>
+    <div id="ending" hidden></div>
+    <p id="loading">Zwei Welten werden verrührt …</p>
+  </section>
+  <div id="bar" hidden>
+    <div id="touch" hidden></div>
+    <div id="tools">
+      <button id="auto" aria-pressed="false">Auto</button>
+      <button id="sound" aria-pressed="false">Ton</button>
+      <button id="again">Neu</button>
+      <button id="leave">Ende</button>
+    </div>
+  </div>
+  <nav id="strip" aria-label="Alle zehn Spiele"></nav>
+  <article>
+    <p id="core"></p>
+    <div><h2>Der Haken</h2><p id="twist"></p></div>
+    <div><h2>Was daran genial sein könnte</h2><p id="spark"></p></div>
+  </article>
+  <section id="verdict">
+    <h2>Mein Tipp: diese drei haben den Funken</h2>
+    <div id="picks"></div>
+  </section>
+</main>
+<script src="kit.js"></script>
+<script src="games/ecke.js"></script>
+<script src="games/bombe.js"></script>
+<script src="games/fahrspur.js"></script>
+<script src="games/schleuder.js"></script>
+<script src="games/bass.js"></script>
+<script src="games/zahn.js"></script>
+<script src="games/chat.js"></script>
+<script src="games/torte.js"></script>
+<script src="games/bahn.js"></script>
+<script src="games/loch.js"></script>
+<script src="host.js"></script>
+</body>
+</html>
