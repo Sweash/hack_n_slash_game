@@ -25,7 +25,7 @@ fn World.draw_plaza_backdrop(mut world: World) {
 
 /// Decoration of the plaza: figure, place, and whether it is mirrored light.
 @derive(Copy) struct Furniture { figure: u32, x: f32, y: f32, scale: f32 }
-const FURNITURE: [Furniture; 18] = [
+const FURNITURE: [Furniture; 17] = [
     Furniture { figure: 71, x: 385.0, y: 214.0, scale: 1.0 },
     Furniture { figure: 71, x: 575.0, y: 214.0, scale: 1.0 },
     Furniture { figure: 71, x: 206.0, y: 364.0, scale: 1.0 },
@@ -34,15 +34,14 @@ const FURNITURE: [Furniture; 18] = [
     Furniture { figure: 105, x: 548.0, y: 188.0, scale: 1.0 },
     Furniture { figure: 101, x: 22.0, y: 262.0, scale: 1.1 },
     Furniture { figure: 101, x: 944.0, y: 270.0, scale: 1.1 },
-    Furniture { figure: 101, x: 480.0, y: 502.0, scale: 0.9 },
-    Furniture { figure: 102, x: 392.0, y: 342.0, scale: 1.0 },
-    Furniture { figure: 102, x: 568.0, y: 342.0, scale: 1.0 },
+    Furniture { figure: 102, x: 396.0, y: 322.0, scale: 1.0 },
+    Furniture { figure: 102, x: 564.0, y: 322.0, scale: 1.0 },
     Furniture { figure: 103, x: 640.0, y: 226.0, scale: 1.0 },
     Furniture { figure: 104, x: 30.0, y: 508.0, scale: 1.0 },
-    Furniture { figure: 104, x: 250.0, y: 512.0, scale: 1.0 },
-    Furniture { figure: 104, x: 710.0, y: 512.0, scale: 1.0 },
+    Furniture { figure: 104, x: 212.0, y: 512.0, scale: 1.0 },
+    Furniture { figure: 104, x: 748.0, y: 512.0, scale: 1.0 },
     Furniture { figure: 104, x: 930.0, y: 508.0, scale: 1.0 },
-    Furniture { figure: 100, x: 480.0, y: 330.0, scale: 1.0 },
+    Furniture { figure: 100, x: 480.0, y: 316.0, scale: 1.0 },
     Furniture { figure: 73, x: 200.0, y: 226.0, scale: 0.8 },
 ]
 
@@ -65,14 +64,14 @@ fn World.draw_lobby(mut world: World) {
     // Moon light from the upper right.
     world.lamp(860.0, 20.0, 620.0, 0.75, false, 0x7f9cff)
     if near < BUILDINGS.len() { world.lamp(BUILDINGS[near].x, BUILDINGS[near].y + 60.0, 170.0, 1.5, false, BUILDINGS[near].color) }
-    for index in 0..BUILDINGS.len() { world.lamp(BUILDINGS[index].x, BUILDINGS[index].y + FOOT + 12.0, 120.0, 1.0, index % 2 == 0, BUILDINGS[index].color) }
+    for index in 0..BUILDINGS.len() { world.lamp(BUILDINGS[index].x, BUILDINGS[index].y + FOOT + 12.0, 120.0, if world.progress.open(UNLOCK_BUILDING, index) { 1.0 } else { 0.25 }, index % 2 == 0, BUILDINGS[index].color) }
     for piece in FURNITURE {
         if piece.figure == 71 { world.lamp(piece.x, piece.y - 6.0, 200.0, 1.7, true, 0xffbe70) }
         if piece.figure == 105 { world.lamp(piece.x, piece.y - 10.0, 150.0, 1.8, true, 0xff8838) }
         if piece.figure == 100 { world.lamp(piece.x, piece.y - 20.0, 170.0, 1.0, false, 0x6fb8ff) }
     }
     world.drawing.layer(LAYER_GROUND)
-    world.drawing.decal(83, 480.0, 318.0, 1.05, 0.0, 0x8f7ad0, 0.26)
+    world.drawing.decal(83, 480.0, 304.0, 1.05, 0.0, 0x8f7ad0, 0.26)
     for paper in 0..9 { world.drawing.decal(if paper % 3 == 0 { 81 } else { 82 }, 60.0 + (paper * 217 % 850).to_f32(), 214.0 + (paper * 131 % 270).to_f32(), 0.7, paper.to_f32() * 1.7, 0, 0.6) }
     world.drawing.patch(PATCH_RING, world.lobby_x, world.lobby_y + 20.0, 22.0, 1.0, 0.0, 0x8ff0a0, 0.6)
     world.drawing.layer(LAYER_WORLD)
@@ -98,7 +97,9 @@ fn World.draw_lobby(mut world: World) {
     // Behind the menu nobody talks and no name answers the pointer.
     if world.phase != .Lobby { return }
     for index in 0..BUILDINGS.len() { if index != near { world.draw_nameplate(index, false) } }
-    if near >= BUILDINGS.len() { world.draw_lobby_help() }
+    let asks = false
+    for index in 0..BUILDINGS.len() { if near >= BUILDINGS.len() && world.points(lobby_area(index)) && !world.progress.open(UNLOCK_BUILDING, index) { asks = true } }
+    if near >= BUILDINGS.len() && !asks { world.draw_lobby_help() }
     if near < BUILDINGS.len() { world.draw_nameplate(near, true) }
     // Once more above plates and statues, the player must always find himself.
     if near < BUILDINGS.len() || world.lobby_y < 300.0 { world.draw_plaza_item(PLAZA_HERO, 0, near) }
@@ -118,6 +119,7 @@ fn World.draw_top_bar(mut world: World) {
     world.drawing.panel(112.0, 24.0, 212.0, 38.0, PANEL_GLASS, 0xb08a48, 1.0)
     world.drawing.icon(160 + world.progress.hero.to_u32(), 26.0, 24.0, 33.0, 1.0)
     world.drawing.heading(HEROES[world.progress.hero].name, 48.0, 25.0, 18.0, ALIGN_LEFT, 160.0, HUD_TEXT, 1.0)
+    if world.progress.sandbox { world.draw_sandbox_sign(300.0, 24.0) } else { world.draw_rank(316.0, 24.0, 184.0) }
     world.drawing.panel(852.0, 24.0, 204.0, 38.0, PANEL_GLASS, 0xb08a48, 1.0)
     world.drawing.icon(120, 770.0, 24.0, 28.0, 1.0)
     world.drawing.heading(short_number(world.progress.fees.to_f32()), 788.0, 25.0, 20.0, ALIGN_LEFT, 74.0, 0xffd870, 1.0)
@@ -130,6 +132,12 @@ fn World.draw_lobby_help(mut world: World) {
     let fresh = world.progress.runs == 0
     world.drawing.panel(480.0, 512.0, 344.0, 42.0, PANEL_TOOLTIP, if fresh { 0xffd75e } else { 0 }, 1.0)
     if !fresh {
+        // Once the way is known, the panel shows what comes next.
+        let goals = world.next_goals(3)
+        if goals.len() > 0 && world.progress.runs > 1 {
+            world.draw_goal_line(goals[(world.blink / 5.0).to_u64() % goals.len()], 480.0, 511.0, 440.0)
+            return
+        }
         world.draw_hints(330.0, 512.0, [("WASD", "walk"), ("G", "wardrobe"), ("Esc", "menu")])
         return
     }
@@ -149,11 +157,17 @@ fn World.draw_lobby_help(mut world: World) {
 fn World.draw_nameplate(mut world: World, index: u64, near: bool) {
     let building = BUILDINGS[index]
     let spot_y = building.y + FOOT + 16.0
+    let open = world.progress.open(UNLOCK_BUILDING, index)
     let lit = near || world.points(lobby_area(index))
     let width: f32 = if lit { 158.0 } else { 124.0 }
     world.drawing.panel(building.x, spot_y, width, if lit { 34.0 } else { 26.0 }, if lit { PANEL_BUTTON_CHOSEN } else { PANEL_GLASS }, if lit { 0 } else { building.color }, 1.0)
-    world.drawing.icon(building_icon(index).to_u32(), building.x - width * 0.5 + 16.0, spot_y, if lit { 29.0 } else { 22.0 }, 1.0)
-    world.drawing.heading(building.name, building.x + 13.0, spot_y + 0.5, if lit { 18.0 } else { 15.0 }, ALIGN_CENTER, width - 38.0, if lit { 0xfff2d8 } else { HUD_TEXT }, 1.0)
+    world.drawing.icon((if open { building_icon(index) } else { 124 }).to_u32(), building.x - width * 0.5 + 16.0, spot_y, if lit { 29.0 } else { 22.0 }, 1.0)
+    world.drawing.heading(building.name, building.x + 13.0, spot_y + 0.5, if lit { 18.0 } else { 15.0 }, ALIGN_CENTER, width - 38.0, if !open { 0xa99bb0 } else if lit { 0xfff2d8 } else { HUD_TEXT }, 1.0)
+    if !open && (near || lit && world.near_building() >= BUILDINGS.len()) {
+        let row = unlock_row(UNLOCK_BUILDING, index)
+        if row < UNLOCKS.len() { world.draw_goal_line(row, 480.0, 511.0, 440.0) }
+        return
+    }
     if !near { return }
     world.drawing.panel(480.0, 512.0, 344.0, 42.0, PANEL_TOOLTIP, building.color, 1.0)
     world.drawing.icon(building_icon(index).to_u32(), 332.0, 512.0, 32.0, 1.0)
@@ -167,6 +181,11 @@ fn World.draw_plaza_item(mut world: World, kind: u64, index: u64, near: u64) {
         PLAZA_BUILDING => {
             let building = BUILDINGS[index]
             let foot = building.y + FOOT
+            if !world.progress.open(UNLOCK_BUILDING, index) {
+                world.drawing.model_tinted(90 + index.to_u32(), building.x, foot, 1.0, 0, 0, 0, 0x2c2440, 1.0)
+                world.drawing.icon(124, building.x, foot - 46.0 + 2.0 * std.f32.sin(world.blink * 2.0 + building.x), if near == index { 50.0 } else { 40.0 }, 1.0)
+                return
+            }
             world.drawing.model(90 + index.to_u32(), building.x, foot, 1.0, 0, 0, if near == index { MODEL_ELITE } else { 0 }, 1.0)
             if index == BUILDING_PYLON { world.drawing.beam(building.x, foot - 112.0, 150.0, 10.0, -std.f32.PI * 0.5, PYLONS[world.progress.pylon].color, 0.5) }
         }

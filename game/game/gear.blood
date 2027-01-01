@@ -171,11 +171,9 @@ pub fn World.decide_gear(mut world: World, choice: u64) {
                 world.sounds.push(SOUND_DENY)
                 return
             }
-            let factor = 1.0 + MERGE_GROWTH * (item.rarity + 1).to_f32() / (1.0 + 2.0 * MERGE_GROWTH * world.worn[item.slot].merges.to_f32())
-            for index in 0..4 {
-                if world.worn[item.slot].values[index] > 0.0 { world.worn[item.slot].values[index] = std.f32.min(world.worn[item.slot].values[index] * factor, VALUE_LIMIT) }
-            }
-            world.worn[item.slot].merges += 1
+            let worn = world.worn[item.slot]
+            worn.merge(item.rarity)
+            world.worn[item.slot] = worn
             world.count(COUNT_MERGES, 1)
         }
         2 => {
@@ -184,7 +182,7 @@ pub fn World.decide_gear(mut world: World, choice: u64) {
                 return
             }
             world.parcels -= 1
-            for number in item.numbers() { world.progress.locker.push(number) }
+            world.store_item(item)
             world.save_pending = true
         }
         _ => world.fees += 3.0
@@ -233,6 +231,43 @@ fn World.keep_merges(mut world: World) {
         let numbers = item.numbers()
         for index in 0..ITEM_NUMBERS { world.progress.locker[start + index] = numbers[index] }
     }
+}
+
+/// Puts a piece into the wardrobe, and on the hanger for the next shift when its place is free.
+fn World.store_item(mut world: World, item: Item) {
+    for number in item.numbers() { world.progress.locker.push(number) }
+    world.progress.dressed.reserve(SLOT_COUNT)
+    while world.progress.dressed.len() < SLOT_COUNT { world.progress.dressed.push(0) }
+    if world.progress.dressed[item.slot] == 0 { world.progress.dressed[item.slot] = world.progress.item_count() }
+}
+
+/// Price of one more merge in the smithy. There is no last one.
+pub fn Item.temper_price(item: Item) -> u64 { std.f32.min(45.0 * (item.rarity + 1).to_f32() * std.f32.pow(1.24, item.merges.to_f32()), 1000000000.0).to_u64() }
+
+/// Growth of every good value by one merge with a piece of `rarity`.
+pub fn Item.merge_factor(item: Item, rarity: u64) -> f32 { 1.0 + MERGE_GROWTH * (rarity + 1).to_f32() / (1.0 + 2.0 * MERGE_GROWTH * item.merges.to_f32()) }
+
+fn Item.merge(mut item: Item, rarity: u64) {
+    let factor = item.merge_factor(rarity)
+    for index in 0..4 { if item.values[index] > 0.0 { item.values[index] = std.f32.min(item.values[index] * factor, VALUE_LIMIT) } }
+    item.merges += 1
+}
+
+/// The smith tempers the worn piece of a slot for fees.
+pub fn World.temper(mut world: World, slot: u64) {
+    let item = world.worn[slot]
+    if !item.real || item.home == 0 || world.progress.fees < item.temper_price() {
+        world.sounds.push(SOUND_DENY)
+        return
+    }
+    world.progress.fees -= item.temper_price()
+    item.merge(item.rarity)
+    let start = (item.home - 1) * ITEM_NUMBERS
+    let numbers = item.numbers()
+    for index in 0..ITEM_NUMBERS { world.progress.locker[start + index] = numbers[index] }
+    world.save_pending = true
+    world.sounds.push(SOUND_GAVEL)
+    world.reset_run()
 }
 
 pub fn World.toggle_item(mut world: World, place: u64) {

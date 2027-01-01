@@ -19,7 +19,7 @@ mkdirSync(target, { recursive: true })
 async function recordFight() {
   const game = await loadGame(readFileSync(join(root, 'dist', 'game.wasm')), 5)
   game.restore('{"office":[30,30,30,20,20,8],"best_seconds":1500,"best_level":60}')
-  for (const press of [KEYS.confirm, KEYS.choice1, KEYS.confirm, KEYS.autoSign | KEYS.autoWalk]) {
+  for (const press of [KEYS.choice2, KEYS.choice1, KEYS.confirm, KEYS.autoSign | KEYS.autoWalk]) {
     game.step(press)
     game.step(0)
   }

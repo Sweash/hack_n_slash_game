@@ -309,7 +309,8 @@ test "a parcel stores a piece that comes along on the next run" {
     world.decide_gear(2)
     assert world.parcels == 0
     assert world.progress.item_count() == 1
-    world.toggle_item(0)
+    // An empty place is filled at once.
+    assert world.progress.dressed[0] == 1
     let saved = Progress.parse(std.json.encode(world.progress))
     assert saved == world.progress
     let next = World.new(2)
@@ -406,10 +407,11 @@ test "armor feeds the counterclaim" {
 
 test "locked heroes cannot start, open ones bring their tool" {
     let world = World.new(1)
+    world.progress = Progress.career()
     world.progress.hero = 2
     world.start_run()
     assert world.phase == .Title
-    world.progress.best_seconds = 600
+    world.unlock(unlock_row(UNLOCK_HERO, 2))
     world.start_run()
     assert world.phase == .Playing
     assert world.tools == [TOOL_DOG]

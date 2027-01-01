@@ -312,12 +312,13 @@ pub fn World.bury_dead(mut world: World) {
         world.leave_drop(Drop { x: enemy.x, y: enemy.y, value })
         if enemy.elite { world.leave_prize(enemy.x + 12.0, enemy.y) }
         if world.rng.unit_f32() < SNACK_CHANCE && !world.dark { world.drops.push(Drop { x: enemy.x, y: enemy.y - 10.0, value: 0.0, snack: true }) }
-        if enemy.kind == KIND_MIMIC { world.drops.push(Drop { x: enemy.x - 12.0, y: enemy.y, value: 0.0, prize: if enemy.elite { 4 } else { 7 }, fees: 6.0 }) }
+        if enemy.kind == KIND_MIMIC { world.drops.push(Drop { x: enemy.x - 12.0, y: enemy.y, value: 0.0, prize: if enemy.elite && world.progress.runes_open() { 4 } else { 7 }, fees: 6.0 }) }
         world.add_mark(Mark { kind: MARK_DEATH, x: enemy.x, y: enemy.y, size: enemy.radius(), angle: 0.0, left: 0.45, life: 0.45, info: kind.figure, face: enemy.face, elite: enemy.elite })
         world.burst(if enemy.kind == KIND_GHOST { PARTICLE_MAGIC } else { PARTICLE_INK }, enemy.x, enemy.y, if enemy.kind >= KIND_BOSS { 60 } else if enemy.elite { 18 } else if world.particles.len() < 700 { 4 } else { 1 }, if enemy.kind == KIND_GHOST { 0x7fb8ff } else { 0x6a4c8c })
         world.hear(if enemy.kind >= KIND_BOSS { SOUND_FALL } else { SOUND_KILL })
         if enemy.kind >= KIND_BOSS {
             world.count(COUNT_BOSSES, 1)
+            world.progress.raise_feat(FEAT_BOSSES + enemy.kind - KIND_BOSS, world.progress.feat(FEAT_BOSSES + enemy.kind - KIND_BOSS) + 1)
             world.quake(1.0)
             world.runes_open += 1
             world.writs_open += 1
@@ -337,6 +338,10 @@ fn World.leave_prize(mut world: World, x: f32, y: f32) {
     let favorite = PLACES[world.place()].prize
     let usual: u64 = if roll < 36 { 1 } else if roll < 68 { 2 } else if roll < 96 { 3 } else { 4 }
     let prize = if favorite > 0 && world.rng.below(3) == 0 { favorite } else { usual }
+    if !world.progress.prize_open(prize) {
+        world.drops.push(Drop { x, y, value: 0.0, prize: 7, fees: 3.0 + world.minutes() * 0.3 })
+        return
+    }
     world.drops.push(Drop { x, y, value: 0.0, stamp: prize == 1, prize })
 }
 
@@ -425,7 +430,8 @@ pub fn World.collect_drops(mut world: World) {
     if magnet { world.hear(SOUND_MAGNET) }
     if bomb { world.hear(SOUND_BOMB) }
     for _ in 0..stamps {
-        let stamp = world.rng.below(4)
+        let stamp = world.any_stamp()
+        if stamp > 3 { continue }
         world.stamps[stamp] += 1
         world.tell("Stamp found: ${STAMP_NAMES[stamp]}")
     }

@@ -216,7 +216,7 @@ fn World.draw_wardrobe(mut world: World) {
 fn World.draw_cases(mut world: World) {
     world.draw_backdrop(GOLD, 0.9)
     world.draw_frame(GOLD)
-    world.draw_headline(144, "Case files", 26.0, 42.0, 27.0)
+    world.draw_goal_tabs()
     let closed = world.progress.cases.len()
     world.drawing.bar(560.0, 43.0, 380.0, 14.0, closed.to_f32() / CASES.len().to_f32(), 0xd9a531, 1.0)
     world.drawing.heading("$closed / ${CASES.len()}", 770.0, 43.0, 21.0, ALIGN_LEFT, 120.0, GOLD, 1.0)
@@ -252,7 +252,7 @@ fn World.draw_cases(mut world: World) {
         world.drawing.text_within(GIFT_NAMES[chosen.gift], panel.left() + 664.0, panel.top() + 94.0, 16.0, ALIGN_LEFT, 214.0, INK, 1.0)
     }
     world.draw_back()
-    world.draw_hints(180.0, 519.0, [("Arrows", "choose")])
+    world.draw_hints(180.0, 519.0, [("Arrows", "choose"), ("Enter", "unlocks")])
 }
 
 const PICTURE_WIDTH: f32 = 232.0
@@ -287,6 +287,7 @@ fn World.draw_guide_picture(mut world: World, tab: u64, index: u64, x: f32, y: f
 fn figure_height(figure: u64) -> f32 {
     match figure {
         0 | 1 | 2 | 3 => 56.0
+        56 | 57 => 64.0
         11 => 40.0
         12 | 16 => 66.0
         20 => 126.0

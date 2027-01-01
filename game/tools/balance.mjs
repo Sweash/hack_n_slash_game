@@ -16,8 +16,8 @@ const results = []
 for (let seed = first; seed < first + seeds; seed += 1) {
   const game = await loadGame(wasm, seed)
   game.restore(process.argv[5] ?? '')
-  // Start menu, lobby, building, start.
-  for (const key of [KEYS.confirm, KEYS[{ arena: 'choice2', boss: 'choice3' }[place] ?? 'choice1'], KEYS.confirm]) {
+  // Sandbox, lobby, building, start.
+  for (const key of [KEYS.choice2, KEYS[{ arena: 'choice2', boss: 'choice3' }[place] ?? 'choice1'], KEYS.confirm]) {
     game.step(key)
     game.step(0)
   }

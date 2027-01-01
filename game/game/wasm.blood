@@ -2,7 +2,9 @@
 namespace game.wasm
 
 @export("game_new") pub fn game_new(seed: u64) -> u64 {
-    std.hot.box_new(game.World.new(seed))
+    let world = game.World.new(seed)
+    world.to_title()
+    std.hot.box_new(world)
 }
 
 @export("game_step") pub fn game_step(handle: u64, held: u32, pointer_x: f32, pointer_y: f32) {
@@ -43,15 +45,17 @@ namespace game.wasm
     }
 }
 
-/// Progress as JSON, but only when there is something to store, otherwise 0. Returns like `game_draw`.
+/// Career or sandbox as JSON, whichever has something to store, otherwise 0. Its field `sandbox`
+/// tells which one it is. Returns like `game_draw`.
 @export("game_progress") pub fn game_progress(handle: u64, mut out: [u8]) -> u32 {
     std.hot.with_box_mut<game.World, u32>(handle) { mut world =>
-        if !world.save_pending { return 0 }
-        let saved = std.json.encode(world.progress)
+        if !world.save_pending && !world.parked_pending { return 0 }
+        let active = world.save_pending
+        let saved = if active { std.json.encode(world.progress) } else { std.json.encode(world.parked) }
         let count = saved.len()
         if count <= out.len() {
             for index in 0..count { out[index] = saved.byte(index) }
-            world.save_pending = false
+            if active { world.save_pending = false } else { world.parked_pending = false }
         }
         count.to_u32()
     }
@@ -61,7 +65,7 @@ namespace game.wasm
     let text = std.text.from_utf8_slice(saved) catch { std.Malformed { .. } => return }
     let progress = game.Progress.parse(text)
     std.hot.with_box_mut<game.World, ()>(handle) { mut world =>
-        world.progress = progress.clone()
+        world.restore(progress.clone())
         world.pawned = world.progress.pawned
         world.to_title()
     }
@@ -95,6 +99,10 @@ namespace game.wasm
             27 => if world.auto_sign { 1.0 } else { 0.0 }
             28 => world.lobby_x
             29 => world.lobby_y
+            30 => if world.progress.sandbox { 1.0 } else { 0.0 }
+            31 => world.progress.unlocked.len().to_f32()
+            32 => world.progress.rank().to_f32()
+            33 => world.goal_tab.to_f32()
             _ => 0.0
         }
     }
@@ -103,10 +111,17 @@ namespace game.wasm
 /// Starts a shift that is already `minutes` old, for looking at late crowds. `boss` calls one
 /// of the bosses 1 to 4, 0 calls nobody.
 @export("game_debug") pub fn game_debug(handle: u64, minutes: f32, mode: u32, place: u32, boss: u32) {
-    std.hot.with_box_mut<game.World, ()>(handle) { mut world => world.start_late(minutes, mode.to_u64(), place.to_u64(), boss.to_u64()) }
+    std.hot.with_box_mut<game.World, ()>(handle) { mut world =>
+        world.enter_sandbox(true)
+        world.start_late(minutes, mode.to_u64(), place.to_u64(), boss.to_u64())
+    }
 }
 
 /// Only for tools/menus.mjs: opens a screen with example data. Nothing in the game calls it.
+/// From 100 on the screen belongs to the career instead of the sandbox.
 @export("game_example") pub fn game_example(handle: u64, number: u32, heavy: u32) {
-    std.hot.with_box_mut<game.World, ()>(handle) { mut world => world.show_example(number.to_u64(), heavy != 0) }
+    std.hot.with_box_mut<game.World, ()>(handle) { mut world =>
+        world.enter_sandbox(number < 100)
+        world.show_example((number % 100).to_u64(), heavy != 0)
+    }
 }

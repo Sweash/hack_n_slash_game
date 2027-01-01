@@ -419,14 +419,12 @@ pub struct HeroKind {
     pub value_b: f32
     pub stat_c: u64
     pub value_c: f32
-    pub need_level: u64
-    pub need_minutes: u64
 }
 pub const HEROES: [HeroKind; 4] = [
-    HeroKind { name: "Bailiff", about: "Gavel. Good at nothing, bad at nothing", tool: 0, sprite: 0, stat_a: 15, value_a: 0.0, stat_b: 15, value_b: 0.0, stat_c: 15, value_c: 0.0, need_level: 0, need_minutes: 0 },
-    HeroKind { name: "Postwoman", about: "Red Letter. Fast but fragile", tool: 1, sprite: 13, stat_a: 12, value_a: 0.15, stat_b: 1, value_b: 0.12, stat_c: 9, value_c: -20.0, need_level: 15, need_minutes: 0 },
-    HeroKind { name: "Night Watchman", about: "Guard Dog. Sturdy and calm", tool: 7, sprite: 14, stat_a: 9, value_a: 40.0, stat_b: 10, value_b: 3.0, stat_c: 0, value_c: -0.08, need_level: 0, need_minutes: 10 },
-    HeroKind { name: "Archivist", about: "Burning Files. Likes it warm", tool: 4, sprite: 15, stat_a: 8, value_a: 0.20, stat_b: 2, value_b: 0.15, stat_c: 9, value_c: -15.0, need_level: 0, need_minutes: 15 },
+    HeroKind { name: "Bailiff", about: "Gavel. Good at nothing, bad at nothing", tool: 0, sprite: 0, stat_a: 15, value_a: 0.0, stat_b: 15, value_b: 0.0, stat_c: 15, value_c: 0.0 },
+    HeroKind { name: "Postwoman", about: "Red Letter. Fast but fragile", tool: 1, sprite: 13, stat_a: 12, value_a: 0.15, stat_b: 1, value_b: 0.12, stat_c: 9, value_c: -20.0 },
+    HeroKind { name: "Night Watchman", about: "Guard Dog. Sturdy and calm", tool: 7, sprite: 14, stat_a: 9, value_a: 40.0, stat_b: 10, value_b: 3.0, stat_c: 0, value_c: -0.08 },
+    HeroKind { name: "Archivist", about: "Burning Files. Likes it warm", tool: 4, sprite: 15, stat_a: 8, value_a: 0.20, stat_b: 2, value_b: 0.15, stat_c: 9, value_c: -15.0 },
 ]
 
 /// Preferences for auto sign, as factors for damage, reach and status, survival, and growth.
@@ -489,8 +487,6 @@ pub struct PlaceKind {
     pub xp: f32
     pub vents: bool
     pub prize: u64
-    pub need_minutes: u64
-    pub need_wins: u64
     pub floor: [u32; 3]
     /// Factor on the share of the first eight kinds of rivals.
     pub mix: [f32; 8] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
@@ -500,12 +496,12 @@ pub struct PlaceKind {
     pub props: [u64; 6] = [69, 72, 63, 70, 65, 64]
 }
 pub const PLACES: [PlaceKind; 6] = [
-    PlaceKind { name: "Front Office", about: "Where every case begins", detail: "No special rules", crowd: 1.0, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x2b2136, 0x2e243a, 0x281f33], mix: [1.0, 1.0, 1.0, 1.2, 0.8, 1.0, 0.8, 0.6], bosses: [8, 10, 11], props: [60, 62, 61, 69, 73, 68] },
-    PlaceKind { name: "Cold Cellar", about: "Slow and tough debtors", detail: "+40% experience, more seals", crowd: 1.0, health: 1.45, speed: 0.85, xp: 1.4, vents: false, prize: 2, need_minutes: 8, need_wins: 0, floor: [0x1c2c40, 0x1f3046, 0x192739], mix: [1.0, 0.5, 1.8, 0.8, 1.6, 1.0, 1.6, 0.6], bosses: [10, 8, 11], props: [67, 64, 69, 70, 63, 72] },
-    PlaceKind { name: "Boiler Room", about: "Fast debtors, hot steam", detail: "+45% experience, more equipment", crowd: 1.0, health: 1.1, speed: 1.15, xp: 1.45, vents: true, prize: 3, need_minutes: 14, need_wins: 0, floor: [0x3a201f, 0x3f2422, 0x341c1c], mix: [0.8, 1.9, 0.8, 0.6, 0.7, 1.0, 1.0, 2.6], bosses: [11, 8, 10], props: [66, 72, 65, 69, 71, 66] },
-    PlaceKind { name: "Endless Archive", about: "A mass from the start", detail: "Weaker debtors, more stamps", crowd: 1.6, health: 0.8, speed: 1.0, xp: 0.85, vents: false, prize: 1, need_minutes: 0, need_wins: 1, floor: [0x2c2a1f, 0x302e22, 0x27251b], mix: [1.4, 0.8, 0.6, 1.8, 1.2, 2.0, 0.6, 1.2], bosses: [10, 11, 8], props: [68, 60, 61, 69, 73, 65] },
-    PlaceKind { name: "Arena", about: "", detail: "", crowd: 0.8, health: 0.5, speed: 1.05, xp: 2.4, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x35281f, 0x3a2c22, 0x30241c] },
-    PlaceKind { name: "Boss Hunt", about: "", detail: "", crowd: 0.24, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, need_minutes: 0, need_wins: 0, floor: [0x271c3a, 0x2b1f40, 0x231934] },
+    PlaceKind { name: "Front Office", about: "Where every case begins", detail: "No special rules", crowd: 1.0, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, floor: [0x2b2136, 0x2e243a, 0x281f33], mix: [1.0, 1.0, 1.0, 1.2, 0.8, 1.0, 0.8, 0.6], bosses: [8, 10, 11], props: [60, 62, 61, 69, 73, 68] },
+    PlaceKind { name: "Cold Cellar", about: "Slow and tough debtors", detail: "+40% experience, more seals", crowd: 1.0, health: 1.45, speed: 0.85, xp: 1.4, vents: false, prize: 2, floor: [0x1c2c40, 0x1f3046, 0x192739], mix: [1.0, 0.5, 1.8, 0.8, 1.6, 1.0, 1.6, 0.6], bosses: [10, 8, 11], props: [67, 64, 69, 70, 63, 72] },
+    PlaceKind { name: "Boiler Room", about: "Fast debtors, hot steam", detail: "+45% experience, more equipment", crowd: 1.0, health: 1.1, speed: 1.15, xp: 1.45, vents: true, prize: 3, floor: [0x3a201f, 0x3f2422, 0x341c1c], mix: [0.8, 1.9, 0.8, 0.6, 0.7, 1.0, 1.0, 2.6], bosses: [11, 8, 10], props: [66, 72, 65, 69, 71, 66] },
+    PlaceKind { name: "Endless Archive", about: "A mass from the start", detail: "Weaker debtors, more stamps", crowd: 1.6, health: 0.8, speed: 1.0, xp: 0.85, vents: false, prize: 1, floor: [0x2c2a1f, 0x302e22, 0x27251b], mix: [1.4, 0.8, 0.6, 1.8, 1.2, 2.0, 0.6, 1.2], bosses: [10, 11, 8], props: [68, 60, 61, 69, 73, 65] },
+    PlaceKind { name: "Arena", about: "", detail: "", crowd: 0.8, health: 0.5, speed: 1.05, xp: 2.4, vents: false, prize: 0, floor: [0x35281f, 0x3a2c22, 0x30241c] },
+    PlaceKind { name: "Boss Hunt", about: "", detail: "", crowd: 0.24, health: 1.0, speed: 1.0, xp: 1.0, vents: false, prize: 0, floor: [0x271c3a, 0x2b1f40, 0x231934] },
 ]
 
 pub const ARENA_RADIUS: f32 = 360.0

@@ -121,7 +121,7 @@ pub fn card_area(building: u64, index: u64) -> Area {
     }
 }
 /// Up and down move by this many cards.
-pub fn card_columns(building: u64) -> u64 { if building == BUILDING_ALTAR || building == BUILDING_RITUALS { 3 } else { 99 } }
+pub fn card_columns(building: u64) -> u64 { if building == BUILDING_ALTAR || building == BUILDING_RITUALS || building == BUILDING_SMITHY { 3 } else { 99 } }
 
 /// Pages of the character view: person, tools, statistics.
 pub const PAGE_COUNT: u64 = 3
@@ -148,4 +148,10 @@ pub fn case_area(index: u64) -> Area {
     let column = (index % CASE_COLUMNS).to_f32()
     let row = (index / CASE_COLUMNS).to_f32()
     Area { x: 75.0 + column * 90.0, y: 112.0 + row * 88.0, width: 82.0, height: 80.0 }
+}
+
+/// Everything that can be earned, in rows of 13.
+pub const GOAL_COLUMNS: u64 = 13
+pub fn goal_area(index: u64) -> Area {
+    Area { x: 68.0 + (index % GOAL_COLUMNS).to_f32() * 68.7, y: 99.0 + (index / GOAL_COLUMNS).to_f32() * 54.0, width: 62.0, height: 49.0 }
 }

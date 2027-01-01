@@ -45,8 +45,8 @@ async function openGame(wasm, seed) {
 }
 
 function startShift(game, { progress = {}, place = 'dungeon', bot = 'auto', tier = 1 }) {
-  game.restore(JSON.stringify({ hints: Array.from({ length: 12 }, (unused, index) => index), boss_best: tier - 1, ...progress }))
-  for (const key of [KEYS.confirm, KEYS[`choice${MODES[place] + 1}`], KEYS.confirm, KEYS.autoSign | (bot === 'idle' ? 0 : KEYS.autoWalk)]) {
+  game.restore(JSON.stringify({ hints: Array.from({ length: 13 }, (unused, index) => index), boss_best: tier - 1, ...progress }))
+  for (const key of [progress.sandbox === false ? KEYS.choice1 : KEYS.choice2, KEYS[`choice${MODES[place] + 1}`], KEYS.confirm, KEYS.autoSign | (bot === 'idle' ? 0 : KEYS.autoWalk)]) {
     game.step(key)
     game.step(0)
   }

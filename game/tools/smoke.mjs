@@ -42,7 +42,7 @@ for (let seed = 1; seed <= seeds; seed += 1) {
 for (const [mode, key] of [['dungeon', KEYS.choice1], ['arena', KEYS.choice2], ['boss', KEYS.choice3]]) {
   const game = await loadGame(wasm, 5)
   game.restore('{"office":[30,30,30,20,20,8],"best_seconds":1500,"best_level":60}')
-  for (const press of [KEYS.confirm, key, KEYS.confirm, KEYS.autoSign | KEYS.autoWalk]) {
+  for (const press of [KEYS.choice2, key, KEYS.confirm, KEYS.autoSign | KEYS.autoWalk]) {
     game.step(press)
     game.step(0)
   }

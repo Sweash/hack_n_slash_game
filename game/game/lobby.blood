@@ -14,18 +14,20 @@ pub const BUILDING_RITUALS: u64 = 5
 pub const BUILDING_STAFF: u64 = 6
 pub const BUILDING_WARDROBE: u64 = 7
 pub const BUILDING_LIBRARY: u64 = 8
+pub const BUILDING_SMITHY: u64 = 9
 
 pub struct BuildingKind { pub name: str, pub about: str, pub x: f32, pub y: f32, pub color: u32 }
-pub const BUILDINGS: [BuildingKind; 9] = [
+pub const BUILDINGS: [BuildingKind; 10] = [
     BuildingKind { name: "Dungeons", about: "Four departments, 20 minutes each", x: 480.0, y: 150.0, color: 0xc4303b },
     BuildingKind { name: "Arena", about: "Closed ring, endless waves", x: 296.0, y: 132.0, color: 0xff7a33 },
     BuildingKind { name: "Boss Hunt", about: "One boss, one appointment", x: 664.0, y: 132.0, color: 0xc9a7ff },
     BuildingKind { name: "Altar", about: "Fees make you stronger", x: 106.0, y: 148.0, color: 0xffd75e },
     BuildingKind { name: "Pylons", about: "Choose what pylons give", x: 854.0, y: 148.0, color: 0x66c7f4 },
     BuildingKind { name: "Rituals", about: "Harder shifts, better pay", x: 120.0, y: 376.0, color: 0xff5fa2 },
-    BuildingKind { name: "Staff Room", about: "Choose who works tonight", x: 334.0, y: 400.0, color: 0x9be564 },
-    BuildingKind { name: "Wardrobe", about: "Wear, store and scrap equipment", x: 626.0, y: 400.0, color: 0xc08552 },
+    BuildingKind { name: "Staff Room", about: "Choose who works tonight", x: 303.0, y: 400.0, color: 0x9be564 },
+    BuildingKind { name: "Wardrobe", about: "Wear, store and scrap equipment", x: 657.0, y: 400.0, color: 0xc08552 },
     BuildingKind { name: "Library", about: "Everything explained", x: 840.0, y: 376.0, color: 0xbfeaf5 },
+    BuildingKind { name: "Smithy", about: "Temper what you wear", x: 480.0, y: 414.0, color: 0xff8a3c },
 ]
 
 pub const ACTION_CONTINUE: u64 = 0
@@ -35,10 +37,14 @@ pub const ACTION_END: u64 = 3
 pub const ACTION_QUIT: u64 = 4
 pub const ACTION_CASES: u64 = 5
 pub const ACTION_SETTINGS: u64 = 6
+pub const ACTION_SANDBOX: u64 = 7
 
-pub fn Progress.place_open(progress: Progress, place: u64) -> bool {
-    progress.best_seconds >= PLACES[place].need_minutes * 60 && progress.wins >= PLACES[place].need_wins
-}
+pub fn Progress.place_open(progress: Progress, place: u64) -> bool { progress.open(UNLOCK_PLACE, place) }
+
+/// Highest case level and boss tier that can be chosen. A sandbox does not wait for wins.
+pub const SANDBOX_LEVELS: u64 = 15
+pub fn Progress.case_limit(progress: Progress) -> u64 { if progress.sandbox { std.num.max(progress.case_best, SANDBOX_LEVELS) } else { progress.case_best } }
+pub fn Progress.tier_limit(progress: Progress) -> u64 { if progress.sandbox { std.num.max(progress.boss_best + 1, SANDBOX_LEVELS) } else { progress.boss_best + 1 } }
 
 /// Ritual 0 is the pawned uniform, which older saves already know.
 pub fn Progress.ritual_on(progress: Progress, ritual: u64) -> bool {
@@ -56,7 +62,9 @@ pub fn Progress.pylon_value(progress: Progress, pylon: u64) -> f32 {
 
 /// Entries of the start menu and of the menu behind Escape.
 pub fn World.menu_actions(world: World) -> Vec<u64> {
-    let actions: Vec<u64> = [ACTION_CONTINUE, ACTION_CHARACTER, ACTION_GUIDE, ACTION_CASES, ACTION_SETTINGS]
+    let actions: Vec<u64> = [ACTION_CONTINUE]
+    if world.phase == .Title { actions.push(ACTION_SANDBOX) }
+    for action in [ACTION_CHARACTER, ACTION_GUIDE, ACTION_CASES, ACTION_SETTINGS] { actions.push(action) }
     if world.phase == .Paused && world.on_shift() { actions.push(ACTION_END) }
     actions.push(ACTION_QUIT)
     actions
@@ -117,6 +125,10 @@ fn World.step_menu(mut world: World, input: Input, pressed: u32) {
 fn World.run_action(mut world: World, action: u64) {
     world.sounds.push(SOUND_CLICK)
     match action {
+        ACTION_SANDBOX => {
+            world.enter_sandbox(true)
+            world.to_lobby()
+        }
         ACTION_CONTINUE => if world.phase == .Title { world.to_lobby() } else {
             world.phase = world.menu_from
             world.selected = 0
@@ -131,6 +143,7 @@ fn World.run_action(mut world: World, action: u64) {
         ACTION_CASES => {
             world.page_from = world.phase
             world.selected = 0
+            world.goal_tab = if world.progress.sandbox { 1 } else { 0 }
             world.phase = .Cases
         }
         ACTION_SETTINGS => {
@@ -181,10 +194,10 @@ pub fn World.near_building(world: World) -> u64 {
 
 fn blocked(x: f32, y: f32) -> bool {
     for building in BUILDINGS {
-        if std.f32.abs(x - building.x) < 82.0 && y > building.y - 66.0 && y < building.y + 104.0 { return true }
+        if std.f32.abs(x - building.x) < 78.0 && y > building.y - 66.0 && y < building.y + 104.0 { return true }
     }
     // The fountain in the middle.
-    std.f32.abs(x - 480.0) < 46.0 && y > 284.0 && y < 316.0
+    std.f32.abs(x - 480.0) < 46.0 && y > 270.0 && y < 302.0
 }
 
 fn World.step_lobby(mut world: World, input: Input, pressed: u32) {
@@ -199,7 +212,8 @@ fn World.step_lobby(mut world: World, input: Input, pressed: u32) {
     }
     for index in 0..BUILDINGS.len() {
         let clicked = pressed & KEY_POINTER != 0 && lobby_area(index).holds(input.pointer_x, input.pointer_y)
-        if clicked || pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
+        // The number keys end at 9.
+        if clicked || index < 9 && pressed & (KEY_CHOICE_1 << index.to_u32()) != 0 {
             world.enter_building(index)
             return
         }
@@ -232,6 +246,10 @@ fn World.step_lobby(mut world: World, input: Input, pressed: u32) {
 }
 
 pub fn World.enter_building(mut world: World, building: u64) {
+    if !world.progress.open(UNLOCK_BUILDING, building) {
+        world.sounds.push(SOUND_DENY)
+        return
+    }
     world.building = building
     world.selected = 0
     world.sounds.push(SOUND_DOOR)
@@ -257,6 +275,7 @@ pub fn building_cards(building: u64) -> u64 {
         BUILDING_PYLON => PYLONS.len()
         BUILDING_RITUALS => RITUALS.len()
         BUILDING_STAFF => HEROES.len()
+        BUILDING_SMITHY => SLOT_COUNT
         _ => 0
     }
 }
@@ -282,7 +301,7 @@ fn World.step_building(mut world: World, input: Input, pressed: u32) {
         else if (easier || pressed & KEY_DOWN != 0) && world.progress.case_level > 0 { world.set_case(world.progress.case_level - 1) }
     }
     if building == BUILDING_BOSS {
-        if (harder || pressed & (KEY_UP | KEY_RIGHT) != 0) && world.boss_tier <= world.progress.boss_best { world.boss_tier += 1 }
+        if (harder || pressed & (KEY_UP | KEY_RIGHT) != 0) && world.boss_tier < world.progress.tier_limit() { world.boss_tier += 1 }
         else if (easier || pressed & (KEY_DOWN | KEY_LEFT) != 0) && world.boss_tier > 1 { world.boss_tier -= 1 }
     }
     let count = building_cards(building)
@@ -307,13 +326,22 @@ fn World.step_building(mut world: World, input: Input, pressed: u32) {
 }
 
 fn World.set_case(mut world: World, level: u64) {
-    if level > world.progress.case_best { return }
+    if level > world.progress.case_limit() { return }
     world.progress.case_level = level
     world.save_pending = true
 }
 
 fn World.use_card(mut world: World, index: u64) {
+    let locked = world.building == BUILDING_PYLON && !world.progress.open(UNLOCK_PYLON, index) || world.building == BUILDING_RITUALS && !world.progress.open(UNLOCK_RITUAL, index)
+    if locked {
+        world.sounds.push(SOUND_DENY)
+        return
+    }
     match world.building {
+        BUILDING_SMITHY => {
+            world.temper(index)
+            return
+        }
         BUILDING_DUNGEONS => world.progress.place = index
         BUILDING_ALTAR => {
             world.buy_office(index)
@@ -363,7 +391,7 @@ fn World.apply_rules(mut world: World) {
     world.damage_factor = 1.0
     world.fee_factor = 1.0
     world.elite_factor = 1.0
-    world.tool_limit = TOOL_LIMIT
+    world.set_tool_limit()
     world.dark = false
     for ritual in 0..RITUALS.len() {
         if !world.progress.ritual_on(ritual) { continue }
@@ -375,7 +403,7 @@ fn World.apply_rules(mut world: World) {
             }
             RITUAL_CUTS => {
                 world.damage_factor = 1.4
-                for index in 0..4 { world.stamps[index] += 1 }
+                for stamp in 0..4 { if world.progress.open(UNLOCK_STAMP, stamp) { world.stamps[stamp] += 1 } }
             }
             RITUAL_DARK => {
                 world.dark = true
@@ -423,7 +451,7 @@ fn World.mail_finds(mut world: World) {
     for item in world.found {
         if world.parcels == 0 || world.progress.item_count() >= LOCKER_LIMIT { continue }
         world.parcels -= 1
-        for number in item.numbers() { world.progress.locker.push(number) }
+        world.store_item(item)
         world.mailed.push(item)
     }
     world.found.clear()
@@ -435,7 +463,8 @@ pub fn World.start_late(mut world: World, minutes: f32, mode: u64, place: u64, b
     world.progress.wins = std.num.max(world.progress.wins, 1)
     world.progress.place = std.num.min(place, PLACE_COUNT - 1)
     world.boss_tier = std.num.max(world.boss_tier, 1)
-    world.progress.hints = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    world.progress.hints.clear()
+    for index in 0..HINTS.len() { world.progress.hints.push(index) }
     let by_hand = !world.auto_sign
     world.start_mode(std.num.min(mode, MODE_BOSS))
     let levels = (minutes * 3.4).to_u64()

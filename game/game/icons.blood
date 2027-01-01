@@ -29,15 +29,15 @@ pub fn Form.owner(form: Form) -> u64 { if form.tool { form.line } else { LINES[f
 pub fn hero_figure(hero: u64, pawned: bool) -> u64 { if pawned { hero + 4 } else { hero } }
 
 pub fn building_icon(building: u64) -> u64 {
-    match building { 0 => 155, 1 => 149, 2 => 145, 3 => 146, 4 => 148, 5 => 147, 6 => 127, 7 => 139, _ => 128 }
+    match building { 0 => 155, 1 => 149, 2 => 145, 3 => 146, 4 => 148, 5 => 147, 6 => 127, 7 => 139, 9 => 156, _ => 128 }
 }
 
 pub fn action_icon(action: u64) -> u64 {
-    match action { ACTION_CONTINUE => 126, ACTION_CHARACTER => 127, ACTION_GUIDE => 128, ACTION_END => 129, ACTION_CASES => 144, ACTION_SETTINGS => ICON_COG, _ => 130 }
+    match action { ACTION_CONTINUE => 126, ACTION_CHARACTER => 127, ACTION_GUIDE => 128, ACTION_END => 129, ACTION_CASES => 144, ACTION_SETTINGS => ICON_COG, ACTION_SANDBOX => 151, _ => 130 }
 }
 
 pub fn site_icon(kind: u64) -> u64 {
-    match kind { SITE_ALTAR => 146, SITE_PYLON => 148, SITE_RITUAL => 147, SITE_CHEST => 150, _ => 105 }
+    match kind { SITE_ALTAR => 146, SITE_PYLON => 148, SITE_RITUAL => 147, SITE_CHEST => 150, SITE_FIND => 155, _ => 105 }
 }
 
 /// Prize numbers: 1 stamp, 2 seal, 3 equipment, 4 rune, 5 magnet, 6 bomb, 7 coin.

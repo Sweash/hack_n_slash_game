@@ -9,7 +9,8 @@ fn World.draw_entries(mut world: World) {
         let label = match actions[index] {
             ACTION_CONTINUE => if world.phase == .Title { "Start" } else { "Continue" }
             ACTION_CHARACTER => "Character"
-            ACTION_CASES => "Case files"
+            ACTION_CASES => "Goals"
+            ACTION_SANDBOX => "Sandbox"
             ACTION_GUIDE => "Guide"
             ACTION_SETTINGS => "Settings"
             ACTION_END => "End shift"
@@ -71,6 +72,7 @@ fn World.draw_menu(mut world: World) {
         }
     }
     world.draw_entries()
+    if world.progress.sandbox { world.draw_sandbox_sign(104.0, 62.0) }
     world.draw_hints(24.0, 524.0, [("Esc", "continue"), ("M", "mute"), ("V", "full screen")])
 }
 
@@ -167,6 +169,7 @@ fn World.draw_result(mut world: World) {
         world.draw_button(AGAIN_AREA, 121, "Overtime", "Enter", .Chosen, 0x9c2430)
         world.draw_button(LEAVE_AREA, 129, "Go home", "Esc", .Plain, 0)
     } else { world.draw_button(HOME_AREA, 129, "To the lobby", "Enter", .Chosen, 0x9c2430) }
+    world.draw_result_strip()
 }
 
 fn World.draw_goodbye(mut world: World) {

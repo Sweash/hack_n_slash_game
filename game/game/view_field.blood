@@ -661,6 +661,19 @@ fn World.draw_site(mut world: World, site: Site, shift_x: f32, shift_y: f32) {
             world.drawing.model(53, point_x, point_y + 10.0, 1.2, 0, 0, 0, 1.0)
             world.drawing.beam(point_x, point_y, 110.0, 9.0, -std.f32.PI * 0.5, 0xffc04a, 0.4)
         }
+        SITE_FIND => {
+            world.drawing.glow(point_x, point_y - 10.0, 64.0, color, 0.3 + 0.12 * std.f32.sin(world.blink * 3.0))
+            world.drawing.beam(point_x, point_y, 190.0, 15.0, -std.f32.PI * 0.5, 0xffd75e, 0.55)
+            let figure = UNLOCKS[site.unlock].figure
+            if figure == 999 {
+                world.drawing.icon(find_icon(site.unlock).to_u32(), point_x, point_y - 16.0 + 4.0 * std.f32.sin(world.blink * 2.6), 42.0, 1.0)
+                return
+            }
+            world.drawing.model(figure.to_u32(), point_x + (if site.charge > 0.0 { 1.5 * std.f32.sin(world.blink * 40.0) } else { 0.0 }), point_y + 14.0, 1.2, ((world.blink * 0.7).to_u32() % 3 + 7) % 8, 0, 0, 1.0)
+            // Red tape that gets shorter while it is cut.
+            let rest = 1.0 - site.share()
+            for band in 0..3 { world.drawing.rect(point_x, point_y - 24.0 + band.to_f32() * 12.0, 36.0 * rest, 4.0, 0.16 * (1.0 - band.to_f32()), 0xe0303a, 0.95) }
+        }
         SITE_TRIAL => {
             world.drawing.model(49, point_x, point_y + 10.0, 1.6, 0, 0, 0, 1.0)
             world.drawing.glow(point_x, point_y - 14.0, 50.0, color, 0.35 + 0.15 * std.f32.sin(world.blink * 3.0))

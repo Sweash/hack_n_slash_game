@@ -30,23 +30,25 @@ fn World.draw_forms(mut world: World) {
         if form.tool { world.draw_hire(form.line, area, index + 1, chosen) } else { world.draw_form(form, area, index + 1, chosen) }
         if form.tool { continue }
         for action in 0..3 {
+            if world.stamps[action] == 0 && !world.progress.open(UNLOCK_STAMP, action) { continue }
             let open = world.stamps[action] > 0 && (action != STAMP_SHELVE || world.shelf.len() < world.shelf_slots())
             world.draw_stamp(action_area(index, count, action), action, if !chosen { "" } else { match action { 0 => "H", 1 => "T", _ => "X" } }, open)
         }
     }
     world.draw_shelf(count)
     let redraws = world.stamps[STAMP_REDRAW]
-    world.draw_button(REDRAW_AREA, stamp_icon(STAMP_REDRAW), "Redraw $redraws", "R", mood(redraws > 0), 0)
+    let redraw = redraws > 0 || world.progress.open(UNLOCK_STAMP, STAMP_REDRAW)
+    if redraw { world.draw_button(REDRAW_AREA, stamp_icon(STAMP_REDRAW), "Redraw $redraws", "R", mood(redraws > 0), 0) }
     world.draw_button(SKIP_AREA, 141, "Skip", "C", .Plain, 0)
     world.draw_hints(400.0, 514.0, [("Arrows", "choose"), ("Enter", "sign")])
     for index in 0..count {
         if world.offers[index].tool { continue }
         for action in 0..3 {
             let area = action_area(index, count, action)
-            if world.points(area) { world.draw_tip(area, STAMP_NAMES[action], match action { 0 => "Keep it on the shelf and sign another one", 1 => "Sign it with double effect", _ => "Never see this form again" }) }
+            if world.points(area) && world.progress.open(UNLOCK_STAMP, action) { world.draw_tip(area, STAMP_NAMES[action], match action { 0 => "Keep it on the shelf and sign another one", 1 => "Sign it with double effect", _ => "Never see this form again" }) }
         }
     }
-    if world.points(REDRAW_AREA) { world.draw_tip(REDRAW_AREA, "Redraw", "Four other forms, same tier") }
+    if redraw && world.points(REDRAW_AREA) { world.draw_tip(REDRAW_AREA, "Redraw", "Other forms, same tier") }
     if world.points(SKIP_AREA) { world.draw_tip(SKIP_AREA, "Lunch break", "No form, but a snack: 25% health") }
 }
 

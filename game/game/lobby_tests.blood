@@ -15,12 +15,12 @@ test "the start menu leads to the lobby, the character, the guide and out" {
     let world = World.new(1)
     world.tap(KEY_CONFIRM)
     assert world.phase == .Lobby
-    let expected = [Phase.Lobby, Phase.Character, Phase.Guide, Phase.Cases, Phase.Settings, Phase.Quit]
-    for index in 0..5 {
+    let expected = [Phase.Lobby, Phase.Lobby, Phase.Character, Phase.Guide, Phase.Cases, Phase.Settings, Phase.Quit]
+    for index in 0..7 {
         let next = World.new(1)
         next.tap(KEY_CHOICE_1 << index.to_u32())
         assert next.phase == expected[index]
-        if index > 0 && index < 4 {
+        if index > 1 && index < 6 {
             next.tap(KEY_PAUSE)
             assert next.phase == .Title
         }
@@ -30,7 +30,7 @@ test "the start menu leads to the lobby, the character, the guide and out" {
 test "every building opens by key, click and door" {
     for index in 0..BUILDINGS.len() {
         let world = in_lobby(1)
-        world.tap(KEY_CHOICE_1 << index.to_u32())
+        if index < 9 { world.tap(KEY_CHOICE_1 << index.to_u32()) } else { world.enter_building(index) }
         let phase = world.phase
         assert phase != .Lobby
         world.tap(KEY_PAUSE)
@@ -110,10 +110,11 @@ test "every page of the guide has a title and fits on the paper" {
 
 test "locked departments do not open" {
     let world = in_lobby(1)
+    world.progress = Progress.career()
     world.progress.place = 1
     world.start_mode(MODE_DUNGEON)
     assert world.phase == .Lobby
-    world.progress.best_seconds = 480
+    world.unlock(unlock_row(UNLOCK_PLACE, 1))
     world.start_mode(MODE_DUNGEON)
     assert world.phase == .Playing
     assert world.health_factor == PLACES[1].health

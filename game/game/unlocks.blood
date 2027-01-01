@@ -1,0 +1,381 @@
+/// What a career has to earn. Everything without a row in `UNLOCKS` is open from the start,
+/// and a sandbox opens every row, also those that are added later.
+namespace game
+
+pub const UNLOCK_BUILDING: u64 = 0
+pub const UNLOCK_PLACE: u64 = 1
+pub const UNLOCK_HERO: u64 = 2
+pub const UNLOCK_STAMP: u64 = 3
+pub const UNLOCK_EXTRA: u64 = 4
+pub const UNLOCK_TOOL: u64 = 5
+pub const UNLOCK_SEAL: u64 = 6
+pub const UNLOCK_RUNE: u64 = 7
+pub const UNLOCK_PYLON: u64 = 8
+pub const UNLOCK_RITUAL: u64 = 9
+pub const UNLOCK_WRIT: u64 = 10
+pub const UNLOCK_LINE: u64 = 11
+pub const UNLOCK_KIND_NAMES: [str; 12] = ["building", "department", "colleague", "stamp", "rule", "tool", "seal", "rune", "pylon", "ritual", "writ", "form"]
+pub const UNLOCK_KIND_COLORS: [u32; 12] = [0xffb14a, 0x66c7f4, 0x9be564, 0xe5484d, 0xffd75e, 0xe8b04a, 0xff8ad8, 0xc9a7ff, 0x5fd8c8, 0xff5fa2, 0xd9b27a, 0x8fd694]
+
+pub const EXTRA_RUNES: u64 = 0
+pub const EXTRA_FORM: u64 = 1
+pub const EXTRA_TOOL_4: u64 = 2
+pub const EXTRA_TOOL_5: u64 = 3
+pub struct ExtraKind { pub name: str, pub icon: u64 }
+pub const EXTRAS: [ExtraKind; 4] = [
+    ExtraKind { name: "Runes", icon: 105 },
+    ExtraKind { name: "Fourth form", icon: 134 },
+    ExtraKind { name: "Fourth tool", icon: 20 },
+    ExtraKind { name: "Fifth tool", icon: 154 },
+]
+/// A career starts with this many tools and forms per level.
+pub const FIRST_TOOLS: u64 = 3
+pub const FIRST_FORMS: u64 = 3
+
+/// The goal lies or stands somewhere in a department and has to be found.
+pub const MEASURE_FIND: u64 = 99
+pub const MEASURE_FEATS: u64 = 100
+
+// Deeds with a counter of their own, in `Progress.feats`.
+/// Finished places in the field, one number per kind of site.
+pub const FEAT_SITES: u64 = 0
+/// Settled bosses, one number per kind from `KIND_BOSS` on.
+pub const FEAT_BOSSES: u64 = 6
+/// Longest shift per department in minutes.
+pub const FEAT_MINUTES: u64 = 10
+/// Highest tier per tool.
+pub const FEAT_TIERS: u64 = 14
+/// Longest shift in underwear, in minutes.
+pub const FEAT_BARE: u64 = 24
+pub const FEAT_COUNT: u64 = 25
+
+/// `goal` of the deed `measure`, or a find in department `place` from `minute` on. `figure` is who
+/// waits there, 999 shows the icon of the find.
+pub struct UnlockKind { pub kind: u64, pub item: u64, pub task: str, pub measure: u64 = 99, pub goal: u64 = 1, pub place: u64 = 0, pub minute: f32 = 0.0, pub figure: u64 = 999, pub icon: u64 = 999 }
+
+/// Saves store the row numbers, so new rows belong at the end.
+pub const UNLOCKS: [UnlockKind; 63] = [
+    UnlockKind { kind: 0, item: 9, task: "Find the Smith in the Front Office", place: 0, minute: 0.8, figure: 56, icon: 164 },
+    UnlockKind { kind: 0, item: 3, task: "Find the Sexton in the Front Office", place: 0, minute: 4.0, figure: 57, icon: 165 },
+    UnlockKind { kind: 0, item: 7, task: "Mail a piece of equipment home", measure: 31, goal: 1 },
+    UnlockKind { kind: 0, item: 4, task: "Charge 4 pylons in the field", measure: 101, goal: 4 },
+    UnlockKind { kind: 0, item: 1, task: "Live through 6 announced crowds", measure: 12, goal: 6 },
+    UnlockKind { kind: 0, item: 2, task: "Settle 3 bosses", measure: 2, goal: 3 },
+    UnlockKind { kind: 0, item: 6, task: "Bring a lost colleague home", measure: 32, goal: 1 },
+    UnlockKind { kind: 0, item: 5, task: "Find the Pawnbroker in the Cold Cellar", place: 1, minute: 5.0, figure: 55, icon: 166 },
+
+    UnlockKind { kind: 1, item: 1, task: "Find the cellar key in the Front Office", place: 0, minute: 6.0, icon: 150 },
+    UnlockKind { kind: 1, item: 2, task: "Find the boiler valve in the Cold Cellar", place: 1, minute: 7.0, icon: 158 },
+    UnlockKind { kind: 1, item: 3, task: "Win a dungeon and read the file", measure: 22, goal: 1 },
+    UnlockKind { kind: 2, item: 1, task: "Find the Postwoman in the Cold Cellar", place: 1, minute: 3.0, figure: 1 },
+    UnlockKind { kind: 2, item: 2, task: "Wake the Night Watchman in the Boiler Room", place: 2, minute: 3.5, figure: 2 },
+    UnlockKind { kind: 2, item: 3, task: "Find the Archivist in the Endless Archive", place: 3, minute: 2.5, figure: 3 },
+
+    UnlockKind { kind: 3, item: 0, task: "Reach level 5", measure: 21, goal: 5 },
+    UnlockKind { kind: 3, item: 3, task: "Find the lost stamp in the Front Office", place: 0, minute: 2.4 },
+    UnlockKind { kind: 3, item: 2, task: "Break 15 things", measure: 8, goal: 15 },
+    UnlockKind { kind: 3, item: 1, task: "Sign 50 forms", measure: 7, goal: 50 },
+    UnlockKind { kind: 4, item: 0, task: "Settle a boss. One of them ate the chisel", measure: 2, goal: 1 },
+    UnlockKind { kind: 4, item: 1, task: "Reach rank 3", measure: 29, goal: 3 },
+    UnlockKind { kind: 4, item: 2, task: "Reach rank 4", measure: 29, goal: 4 },
+    UnlockKind { kind: 4, item: 3, task: "Reach level 35", measure: 21, goal: 35 },
+
+    UnlockKind { kind: 5, item: 2, task: "Charge a pylon in the field", measure: 101, goal: 1 },
+    UnlockKind { kind: 5, item: 6, task: "Sign 25 forms", measure: 7, goal: 25 },
+    UnlockKind { kind: 5, item: 7, task: "Eat 6 sandwiches. Somebody smells them", measure: 9, goal: 6 },
+    UnlockKind { kind: 5, item: 8, task: "Open 3 chests", measure: 4, goal: 3 },
+    UnlockKind { kind: 5, item: 4, task: "Find the hot files in the Boiler Room", place: 2, minute: 1.5 },
+    UnlockKind { kind: 5, item: 9, task: "Answer the bill of The Landlord", measure: 109, goal: 1 },
+
+    UnlockKind { kind: 6, item: 3, task: "Find the salt in the Cold Cellar", place: 1, minute: 1.5 },
+    UnlockKind { kind: 6, item: 2, task: "Find the urn of ash in the Boiler Room", place: 2, minute: 6.0 },
+    UnlockKind { kind: 6, item: 6, task: "Find the blind mirror in the Endless Archive", place: 3, minute: 5.0 },
+    UnlockKind { kind: 6, item: 7, task: "Settle The Auditor", measure: 107, goal: 1 },
+    UnlockKind { kind: 7, item: 1, task: "Last 10 minutes in the Cold Cellar", measure: 111, goal: 10 },
+    UnlockKind { kind: 7, item: 5, task: "Bring the Closing Bell to tier 8", measure: 119, goal: 8 },
+    UnlockKind { kind: 7, item: 6, task: "Earn 1500 fees", measure: 17, goal: 1500 },
+    UnlockKind { kind: 7, item: 8, task: "Bring the Final Notice to tier 8", measure: 116, goal: 8 },
+    UnlockKind { kind: 7, item: 9, task: "Last 8 minutes in underwear", measure: 124, goal: 8 },
+
+    UnlockKind { kind: 8, item: 1, task: "Charge 8 pylons in the field", measure: 101, goal: 8 },
+    UnlockKind { kind: 8, item: 2, task: "Charge 14 pylons in the field", measure: 101, goal: 14 },
+    UnlockKind { kind: 8, item: 3, task: "Charge 20 pylons in the field", measure: 101, goal: 20 },
+    UnlockKind { kind: 8, item: 4, task: "Reach rank 6", measure: 29, goal: 6 },
+    UnlockKind { kind: 9, item: 2, task: "Sign 250 forms. Mind your fingers", measure: 7, goal: 250 },
+    UnlockKind { kind: 9, item: 3, task: "Use 10 altars in the field", measure: 100, goal: 10 },
+    UnlockKind { kind: 9, item: 4, task: "Settle 60 elites", measure: 1, goal: 60 },
+    UnlockKind { kind: 9, item: 5, task: "Reach rank 9", measure: 29, goal: 9 },
+    UnlockKind { kind: 10, item: 0, task: "Last 8 minutes in the Boiler Room", measure: 112, goal: 8 },
+    UnlockKind { kind: 10, item: 1, task: "Light 5 bombs", measure: 15, goal: 5 },
+    UnlockKind { kind: 10, item: 3, task: "Merge 12 pieces of equipment", measure: 13, goal: 12 },
+    UnlockKind { kind: 10, item: 6, task: "Shelve 12 forms", measure: 14, goal: 12 },
+
+    UnlockKind { kind: 11, item: 33, task: "Reach rank 2", measure: 29, goal: 2 },
+    UnlockKind { kind: 11, item: 35, task: "Stay awake for 10 minutes", measure: 20, goal: 10 },
+    UnlockKind { kind: 11, item: 37, task: "Form a clause from three seals", measure: 25, goal: 1 },
+    UnlockKind { kind: 11, item: 38, task: "Sign 120 forms", measure: 7, goal: 120 },
+    UnlockKind { kind: 11, item: 3, task: "Bring the Gavel to tier 5", measure: 114, goal: 5 },
+    UnlockKind { kind: 11, item: 9, task: "Bring the Red Letter to tier 5", measure: 115, goal: 5 },
+    UnlockKind { kind: 11, item: 14, task: "Bring the Final Notice to tier 5", measure: 116, goal: 5 },
+    UnlockKind { kind: 11, item: 19, task: "Bring Small Change to tier 5", measure: 117, goal: 5 },
+    UnlockKind { kind: 11, item: 24, task: "Bring the Burning Files to tier 5", measure: 118, goal: 5 },
+    UnlockKind { kind: 11, item: 28, task: "Bring the Closing Bell to tier 5", measure: 119, goal: 5 },
+    UnlockKind { kind: 11, item: 44, task: "Bring the Red Tape to tier 5", measure: 120, goal: 5 },
+    UnlockKind { kind: 11, item: 48, task: "Bring the Guard Dog to tier 5", measure: 121, goal: 5 },
+    UnlockKind { kind: 11, item: 54, task: "Bring the Paper Clip to tier 5", measure: 122, goal: 5 },
+    UnlockKind { kind: 11, item: 59, task: "Bring the Counterclaim to tier 5", measure: 123, goal: 5 },
+]
+
+pub fn unlock_name(index: u64) -> str {
+    let item = UNLOCKS[index].item
+    match UNLOCKS[index].kind {
+        UNLOCK_BUILDING => BUILDINGS[item].name.clone()
+        UNLOCK_PLACE => PLACES[item].name.clone()
+        UNLOCK_HERO => HEROES[item].name.clone()
+        UNLOCK_STAMP => "${STAMP_NAMES[item]} stamp"
+        UNLOCK_EXTRA => EXTRAS[item].name.clone()
+        UNLOCK_TOOL => TOOLS[item].name.clone()
+        UNLOCK_SEAL => "${SEALS[item].name} seal"
+        UNLOCK_RUNE => "${RUNES[item].name} rune"
+        UNLOCK_PYLON => PYLONS[item].name.clone()
+        UNLOCK_RITUAL => RITUALS[item].name.clone()
+        UNLOCK_WRIT => WRITS[item].name.clone()
+        _ => LINES[item].name.clone()
+    }
+}
+
+pub fn unlock_icon(index: u64) -> u64 {
+    let item = UNLOCKS[index].item
+    match UNLOCKS[index].kind {
+        UNLOCK_BUILDING => building_icon(item)
+        UNLOCK_PLACE => 155
+        UNLOCK_HERO => 160 + item
+        UNLOCK_STAMP => stamp_icon(item)
+        UNLOCK_EXTRA => EXTRAS[item].icon
+        UNLOCK_TOOL => tool_icon(item)
+        UNLOCK_SEAL => seal_icon(item)
+        UNLOCK_RUNE => rune_icon(item)
+        UNLOCK_PYLON => pylon_icon(item)
+        UNLOCK_RITUAL => ritual_icon(item)
+        UNLOCK_WRIT => writ_icon(item)
+        _ => stat_icon(LINES[item].stat_a)
+    }
+}
+
+/// Icon of the thing or person in the field.
+pub fn find_icon(index: u64) -> u64 { if UNLOCKS[index].icon < 999 { UNLOCKS[index].icon } else { unlock_icon(index) } }
+
+/// Row of something that can be locked, or 99.
+pub fn unlock_row(kind: u64, item: u64) -> u64 {
+    for index in 0..UNLOCKS.len() { if UNLOCKS[index].item == item && UNLOCKS[index].kind == kind { return index } }
+    99
+}
+
+/// Whether something may be used. The only question the rest of the game asks.
+pub fn Progress.open(progress: Progress, kind: u64, item: u64) -> bool {
+    if progress.sandbox { return true }
+    let row = unlock_row(kind, item)
+    row == 99 || progress.unlocked.contains(row)
+}
+
+pub fn Progress.seals_open(progress: Progress) -> bool { progress.open(UNLOCK_BUILDING, BUILDING_ALTAR) }
+pub fn Progress.gear_open(progress: Progress) -> bool { progress.open(UNLOCK_BUILDING, BUILDING_SMITHY) }
+pub fn Progress.runes_open(progress: Progress) -> bool { progress.open(UNLOCK_EXTRA, EXTRA_RUNES) }
+pub fn Progress.tool_places(progress: Progress) -> u64 {
+    FIRST_TOOLS + (if progress.open(UNLOCK_EXTRA, EXTRA_TOOL_4) { 1 } else { 0 }) + (if progress.open(UNLOCK_EXTRA, EXTRA_TOOL_5) { 1 } else { 0 })
+}
+pub fn Progress.form_places(progress: Progress) -> u64 { if progress.open(UNLOCK_EXTRA, EXTRA_FORM) { OFFER_COUNT } else { FIRST_FORMS } }
+
+pub fn Progress.feat(progress: Progress, index: u64) -> u64 { if index < progress.feats.len() { progress.feats[index] } else { 0 } }
+pub fn Progress.raise_feat(mut progress: Progress, index: u64, value: u64) {
+    progress.feats.reserve(FEAT_COUNT)
+    while progress.feats.len() < FEAT_COUNT { progress.feats.push(0) }
+    progress.feats[index] = std.num.max(progress.feats[index], value)
+}
+
+/// A fresh career knows nothing but the settings.
+pub fn Progress.career() -> Progress { Progress { sandbox: false } }
+
+/// Choices of a save that points at something still locked fall back to the first one.
+fn Progress.repair_choices(mut progress: Progress) {
+    if progress.sandbox { return }
+    if !progress.hero_open(progress.hero) { progress.hero = 0 }
+    if !progress.place_open(progress.place) { progress.place = 0 }
+    if !progress.open(UNLOCK_PYLON, progress.pylon) { progress.pylon = 0 }
+    if !progress.open(UNLOCK_BUILDING, BUILDING_RITUALS) { progress.pawned = false }
+    let kept: Vec<u64> = []
+    for ritual in progress.rituals { if progress.open(UNLOCK_BUILDING, BUILDING_RITUALS) && progress.open(UNLOCK_RITUAL, ritual) { kept.push(ritual) } }
+    progress.rituals = kept
+}
+
+// Rank: what a whole career is worth.
+
+pub const RANK_NAMES: [str; 12] = ["Trainee", "Clerk", "Senior Clerk", "Collector", "Inspector", "Chief Inspector", "Head of Unit", "Director", "Registrar", "Undersecretary", "Minister", "Legend"]
+/// Service needed for the step from `rank` to the next one.
+pub fn rank_step(rank: u64) -> u64 { 60 + 60 * rank }
+/// Rank, service earned in it, and service needed for the next one.
+pub fn Progress.rank_state(progress: Progress) -> (u64, u64, u64) {
+    let rank: u64 = 1
+    let rest = progress.service
+    while rest >= rank_step(rank) && rank < LEVEL_LIMIT {
+        rest -= rank_step(rank)
+        rank += 1
+    }
+    (rank, rest, rank_step(rank))
+}
+pub fn Progress.rank(progress: Progress) -> u64 {
+    let (rank, _, _) = progress.rank_state()
+    rank
+}
+pub fn rank_name(rank: u64) -> str { RANK_NAMES[std.num.min(rank, RANK_NAMES.len()) - 1].clone() }
+
+/// Service for the shift: time, level, debtors, places and bosses all count.
+fn World.service_earned(world: World, won: bool) -> u64 {
+    let base = world.kills / 20 + world.seconds.to_u64() / 6 + 4 * world.level + 15 * world.sites_done + 40 * world.tally[COUNT_BOSSES] + (if won { 250 } else { 0 })
+    base + base * world.case_level / 5
+}
+
+// Progress of the goals.
+
+pub fn World.unlock_share(world: World, index: u64) -> f32 {
+    if world.progress.sandbox || world.progress.unlocked.contains(index) { return 1.0 }
+    let row = UNLOCKS[index]
+    if row.measure == MEASURE_FIND { return 0.0 }
+    std.f32.min(world.measure(row.measure).to_f32() / row.goal.to_f32(), 1.0)
+}
+
+/// Whether the goal can be worked on right now, for the list of what comes next.
+pub fn Progress.reachable(progress: Progress, index: u64) -> bool {
+    let row = UNLOCKS[index]
+    if row.measure == MEASURE_FIND { return progress.place_open(row.place) }
+    if row.measure >= MEASURE_FEATS {
+        let feat = row.measure - MEASURE_FEATS
+        if feat == SITE_ALTAR { return progress.seals_open() }
+        if feat >= FEAT_MINUTES && feat < FEAT_TIERS { return progress.place_open(feat - FEAT_MINUTES) }
+        if feat >= FEAT_TIERS && feat < FEAT_BARE { return progress.open(UNLOCK_TOOL, feat - FEAT_TIERS) }
+        if feat == FEAT_BARE { return progress.open(UNLOCK_BUILDING, BUILDING_RITUALS) }
+        return true
+    }
+    match row.measure {
+        COUNT_MERGES | BEST_ITEMS => progress.gear_open()
+        COUNT_SHELVED => progress.open(UNLOCK_STAMP, STAMP_SHELVE)
+        BEST_CLAUSES => progress.seals_open()
+        BEST_STAFF => progress.place_open(1)
+        _ => true
+    }
+}
+
+/// The closest goals first. Whatever can be found in the chosen department leads.
+pub fn World.next_goals(world: World, count: u64) -> Vec<u64> {
+    let goals: Vec<u64> = []
+    if world.progress.sandbox { return goals }
+    for _ in 0..count {
+        let best: u64 = 99
+        let best_score: f32 = -1.0
+        for index in 0..UNLOCKS.len() {
+            if world.progress.unlocked.contains(index) || goals.contains(index) || !world.progress.reachable(index) { continue }
+            let row = UNLOCKS[index]
+            let score = if row.measure == MEASURE_FIND { (if row.place == world.progress.place { 1.0 } else { 0.55 }) - row.minute * 0.06 } else { world.unlock_share(index) * (if row.kind == UNLOCK_LINE { 0.6 } else { 0.95 }) }
+            if score > best_score {
+                best = index
+                best_score = score
+            }
+        }
+        if best < 99 { goals.push(best) }
+    }
+    goals
+}
+
+/// Opens a row for good. During a shift its use begins at once.
+pub fn World.unlock(mut world: World, index: u64) {
+    if world.progress.sandbox || index >= UNLOCKS.len() || world.progress.unlocked.contains(index) { return }
+    world.progress.unlocked.push(index)
+    world.unlock_news.push(index)
+    world.shift_unlocks.push(index)
+    world.save_pending = true
+    world.hear(SOUND_LEVEL)
+    let item = UNLOCKS[index].item
+    match UNLOCKS[index].kind {
+        UNLOCK_STAMP => world.stamps[item] += STAMP_START[item]
+        UNLOCK_EXTRA => {
+            world.set_tool_limit()
+            if item == EXTRA_RUNES { world.runes_open += 1 }
+        }
+        UNLOCK_BUILDING => {
+            if item == BUILDING_ALTAR { world.seals_open += 1 }
+            // The smith says thank you with a first piece.
+            if item == BUILDING_SMITHY && world.phase == .Playing {
+                let item_found = world.roll_item(1)
+                world.found.push(item_found)
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn World.check_unlocks(mut world: World) {
+    if world.progress.sandbox { return }
+    for index in 0..UNLOCKS.len() {
+        let row = UNLOCKS[index]
+        if row.measure == MEASURE_FIND || world.progress.unlocked.contains(index) { continue }
+        if world.measure(row.measure) >= row.goal { world.unlock(index) }
+    }
+}
+
+/// Deeds that grow with the time of a shift.
+fn World.note_feats(mut world: World) {
+    let minutes = world.seconds.to_u64() / 60
+    if world.mode == MODE_DUNGEON { world.progress.raise_feat(FEAT_MINUTES + world.progress.place, minutes) }
+    if world.pawned { world.progress.raise_feat(FEAT_BARE, minutes) }
+}
+
+pub fn World.set_tool_limit(mut world: World) {
+    world.tool_limit = if world.progress.ritual_on(RITUAL_SILENT) { 3 } else { world.progress.tool_places() }
+}
+
+/// A kind of stamp that the player already owns, or 99.
+pub fn World.any_stamp(mut world: World) -> u64 {
+    let open: Vec<u64> = []
+    for stamp in 0..4 { if world.progress.open(UNLOCK_STAMP, stamp) { open.push(stamp) } }
+    if open.len() == 0 { 99 } else { open[world.rng.below(open.len())] }
+}
+
+/// Whether a prize can be used yet: 1 stamp, 2 seal, 3 equipment, 4 rune.
+pub fn Progress.prize_open(progress: Progress, prize: u64) -> bool {
+    match prize {
+        1 => { for stamp in 0..4 { if progress.open(UNLOCK_STAMP, stamp) { return true } }; false }
+        2 => progress.seals_open()
+        3 => progress.gear_open()
+        4 => progress.runes_open()
+        _ => true
+    }
+}
+
+// People and things in the field.
+
+/// Lets the next lost person or thing of the department appear, one at a time.
+fn World.run_finds(mut world: World) {
+    if world.progress.sandbox || world.mode != MODE_DUNGEON { return }
+    world.find_left -= STEP_SECONDS
+    if world.find_left > 0.0 { return }
+    world.find_left = 1.0
+    for site in world.sites { if site.kind == SITE_FIND { return } }
+    for index in 0..UNLOCKS.len() {
+        let row = UNLOCKS[index]
+        if row.measure != MEASURE_FIND || row.place != world.progress.place || row.minute * 60.0 > world.seconds || world.progress.unlocked.contains(index) { continue }
+        let angle = world.rng.range_f32(0.0, std.f32.TAU)
+        let distance = world.rng.range_f32(430.0, 580.0)
+        let spot_x = world.hero_x + std.f32.cos(angle) * distance
+        let spot_y = world.hero_y + std.f32.sin(angle) * distance
+        let person = row.figure < 999
+        world.sites.push(Site { kind: SITE_FIND, x: spot_x, y: spot_y, need: if person { 2.5 } else { 0.5 }, unlock: index })
+        // Later ones are watched by elites.
+        if person && row.minute > 2.0 { world.post_guards(spot_x, spot_y) }
+        world.tell(if person { "Somebody calls for help" } else { "Something glitters in the dark" })
+        world.hear(SOUND_BELL)
+        world.hint(HINT_FIND)
+        // Whoever walks away gets another chance a little later.
+        world.find_left = 12.0
+        return
+    }
+}

@@ -15,9 +15,9 @@ pub const GUIDE_TAB_ICONS: [u64; 10] = [128, 134, 155, 146, 0, 20, 50, 70, 122, 
 pub const GUIDE_BASICS: [GuideEntry; 9] = [
     GuideEntry { title: "Your job", text: "The damned owe money. You collect it. Survive until 20:00, then settle The Auditor. After that, overtime lasts as long as you do.", icon: 127, figure: 0, chips: "121 20:00|145 finish" },
     GuideEntry { title: "Movement", text: "Walk with WASD, the arrow keys or a held mouse button. After a hit you are safe for 0.6 seconds. Use it to break through a thin line.", icon: 12, figure: 1, chips: "121 0.6 s safe" },
-    GuideEntry { title: "Attacking", text: "Tools attack by themselves. You decide where to stand and what to sign. New tools join at levels 3, 7, 12 and 18.", icon: 20, chips: "123 3|123 7|123 12|123 18" },
+    GuideEntry { title: "Attacking", text: "Tools attack by themselves. You decide where to stand and what to sign. New tools join at levels 3, 7, 12 and 18, as far as you have unlocked them.", icon: 20, chips: "123 3|123 7|123 12|123 18" },
     GuideEntry { title: "Health", text: "At zero health the shift is over. A sandwich heals 20%. Skipping a form gives a snack too.", icon: 9, figure: 43, chips: "141 +20%|141 skip +25%" },
-    GuideEntry { title: "Levels", text: "Settled debtors drop experience. Blue is small, green is larger, pink is best. Each level offers four forms. You sign one.", icon: 123, figure: 42, chips: "14 1|14 6|14 30" },
+    GuideEntry { title: "Levels", text: "Settled debtors drop experience. Blue is small, green is larger, pink is best. Each level offers a few forms. You sign one.", icon: 123, figure: 42, chips: "14 1|14 6|14 30" },
     GuideEntry { title: "Fees", text: "Every settled debtor pays a fee. Fees are booked when a shift ends, even if you lose. Spend them at the Altar.", icon: 120, chips: "154 5 per elite|145 60 per boss" },
     GuideEntry { title: "Auto mode", text: "Q signs for you. F changes its taste. E walks for you and chases places, prizes and experience. You still do it better yourself.", icon: 135, chips: "134 Q|135 E|153 F" },
     GuideEntry { title: "Red ground", text: "Bosses, brutes and monks warn you first. Red ground fills up, then it hurts. Walk out in time and nothing happens.", icon: 143, figure: 16, chips: "143 leave it" },
@@ -34,17 +34,20 @@ pub const GUIDE_FORMS: [GuideEntry; 7] = [
     GuideEntry { title: "Damage formula", text: "Base and flat damage come first. Increases add up. More multiplies.", icon: 0, formula: "30 + 6|x|1.5|x|1.25|=67.5", chips: "6 base|0 increase|34 more" },
 ]
 
-pub const GUIDE_LOBBY: [GuideEntry; 10] = [
-    GuideEntry { title: "Dungeons", text: "Four departments with their own rules, rivals and bosses. Long shifts and wins open new ones. Case levels raise danger and pay. There is no highest one.", icon: 155, figure: 90, chips: "9 +40%|37 +30%|120 +40%" },
+pub const GUIDE_LOBBY: [GuideEntry; 13] = [
+    GuideEntry { title: "Dungeons", text: "Four departments with their own rules, rivals and bosses. Keys to them lie around somewhere. Case levels raise danger and pay. There is no highest one.", icon: 155, figure: 90, chips: "9 +40%|37 +30%|120 +40%" },
     GuideEntry { title: "Arena", text: "A closed ring where time runs twice as fast. Sign 6 forms first. Every 30 seconds is a wave.", icon: 149, figure: 91, chips: "134 6|149 0:30|145 2:30" },
     GuideEntry { title: "Boss Hunt", text: "Sign 18 forms, carve 2 runes, face one boss. Every victory opens the next tier. The winner sends equipment home.", icon: 145, figure: 92, chips: "134 18|100 2|136 1" },
     GuideEntry { title: "Altar", text: "Permanent upgrades for fees. Each step costs 22% more than the last. There is no maximum.", icon: 146, figure: 93, chips: "120 +22%" },
     GuideEntry { title: "Pylons", text: "Choose what pylons in the field give. Every pylon you ever charge makes its kind 3% stronger. Forever.", icon: 148, figure: 94, chips: "148 +3%" },
     GuideEntry { title: "Rituals", text: "Voluntary difficulties. Each has a price and an advantage. All of them raise the fees.", icon: 147, figure: 95, chips: "120 up to +110%" },
-    GuideEntry { title: "Staff Room", text: "Four colleagues with their own first tool. They join through levels and long shifts.", icon: 127, figure: 96 },
+    GuideEntry { title: "Staff Room", text: "Four colleagues with their own first tool. They are lost somewhere in the departments. Bring them home.", icon: 127, figure: 96 },
     GuideEntry { title: "Wardrobe", text: "Holds 28 pieces. What you wear comes along on every shift. Merges stay on it.", icon: 139, figure: 97, chips: "139 28|137 kept" },
     GuideEntry { title: "Case files", text: "Thirty goals with progress. Closed files pay fees. Some give a gift at the start of every shift.", icon: 144, chips: "144 30" },
     GuideEntry { title: "Library", text: "You are reading it.", icon: 128, figure: 98 },
+    GuideEntry { title: "Smithy", text: "Tempers what you wear, for fees. Each time all good values grow. There is no maximum.", icon: 156, figure: 99, chips: "156 +1 merge|120 +24%" },
+    GuideEntry { title: "Career", text: "Most things start locked. Goals show what opens them. Lost people and things lie under a golden beam. Every shift also counts for your rank.", icon: 157, figure: 56, chips: "155 find|157 rank" },
+    GuideEntry { title: "Sandbox", text: "Everything is open from the first minute. It has its own save, so nothing there touches your career.", icon: 151, chips: "124 nothing" },
 ]
 
 pub const GUIDE_FIELD: [GuideEntry; 13] = [

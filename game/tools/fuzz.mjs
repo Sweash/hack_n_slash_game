@@ -52,8 +52,8 @@ for (let seed = first; seed < first + rounds; seed += 1) {
     let pointer = [480, 270]
     // On some seeds both switches play nearly undisturbed, so that late phases are reached.
     const calm = seed % 3 === 0
-    const menu = { 4: KEYS.pause, 5: KEYS.confirm, 6: KEYS.confirm, 0: KEYS.confirm, 10: [KEYS.choice1, KEYS.choice2, KEYS.choice3][random(3)], 11: KEYS.confirm, 12: KEYS.pause, 13: KEYS.pause, 14: KEYS.confirm, 16: KEYS.pause }
-    if (calm) for (const key of [KEYS.confirm, [KEYS.choice1, KEYS.choice2, KEYS.choice3][random(3)], KEYS.confirm, KEYS.autoSign | KEYS.autoWalk]) { game.step(key); game.step(0) }
+    const menu = { 4: KEYS.pause, 5: KEYS.confirm, 6: KEYS.confirm, 0: [KEYS.choice1, KEYS.choice2][random(2)], 10: [KEYS.choice1, KEYS.choice2, KEYS.choice3][random(3)], 11: KEYS.confirm, 12: KEYS.pause, 13: KEYS.pause, 14: KEYS.confirm, 16: KEYS.pause }
+    if (calm) for (const key of [[KEYS.choice1, KEYS.choice2, KEYS.choice2][random(3)], [KEYS.choice1, KEYS.choice2, KEYS.choice3][random(3)], KEYS.confirm, KEYS.autoSign | KEYS.autoWalk]) { game.step(key); game.step(0) }
     for (let step = 0; step < steps; step += 1) {
       if (random(calm ? 400 : 4) === 0) held = random(3) ? keys[random(keys.length)] : 0
       if (random(6) === 0) held &= ~(KEYS.pointer | KEYS.confirm)

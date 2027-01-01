@@ -1,0 +1,172 @@
+namespace game
+
+fn career(seed: u64) -> World {
+    let world = World.new(seed)
+    world.to_title()
+    world.tap(KEY_CHOICE_1)
+    world
+}
+
+fn on_first_shift(seed: u64) -> World {
+    let world = career(seed)
+    world.start_mode(MODE_DUNGEON)
+    world
+}
+
+test "every unlock is unique, named and reachable" {
+    for index in 0..UNLOCKS.len() {
+        let row = UNLOCKS[index]
+        assert unlock_row(row.kind, row.item) == index
+        assert unlock_name(index).len() > 2
+        assert unlock_icon(index) < 170 && find_icon(index) < 170
+        assert row.goal > 0
+        if row.measure >= MEASURE_FEATS && row.measure != MEASURE_FIND { assert row.measure - MEASURE_FEATS < FEAT_COUNT }
+    }
+}
+
+test "opening what can be worked on opens everything in the end" {
+    let world = career(1)
+    for _ in 0..UNLOCKS.len() {
+        for index in 0..UNLOCKS.len() { if world.progress.reachable(index) { world.unlock(index) } }
+    }
+    assert world.progress.unlocked.len() == UNLOCKS.len()
+}
+
+test "a career starts locked and a sandbox open" {
+    let world = career(1)
+    assert !world.progress.sandbox
+    world.tap(KEY_CHOICE_1 << 3)
+    assert world.phase == .Lobby
+    world.tap(KEY_CHOICE_1)
+    assert world.phase == .Building
+    let open = World.new(1)
+    open.to_title()
+    open.tap(KEY_CHOICE_1 << 1)
+    assert open.phase == .Lobby && open.progress.sandbox
+    for index in 0..UNLOCKS.len() { assert open.progress.open(UNLOCKS[index].kind, UNLOCKS[index].item) }
+    open.start_mode(MODE_DUNGEON)
+    assert open.stamps == [5, 2, 3, 5]
+    assert open.tool_limit == TOOL_LIMIT
+}
+
+test "career and sandbox keep separate saves" {
+    let world = World.new(1)
+    world.restore(Progress { fees: 500, runs: 4, quality: 1 })
+    world.to_title()
+    assert world.progress.fees == 0
+    assert !world.progress.sandbox
+    world.progress.fees = 7
+    world.enter_sandbox(true)
+    assert world.progress.fees == 500
+    world.to_title()
+    assert world.progress.fees == 7
+    world.restore(Progress { sandbox: false, fees: 9 })
+    assert world.progress.fees == 9
+    assert world.parked.fees == 500
+}
+
+test "saves from before the career are sandboxes" {
+    assert Progress.parse("{\"fees\":12}").sandbox
+    let saved = Progress.parse("{\"sandbox\":false,\"unlocked\":[2,2,900],\"hero\":3,\"place\":2,\"pylon\":4,\"rituals\":[1]}")
+    assert saved.unlocked == [2]
+    assert saved.hero == 0 && saved.place == 0 && saved.pylon == 0 && saved.rituals.len() == 0
+}
+
+test "the first shift has three tools, three forms and no stamps" {
+    let world = on_first_shift(3)
+    assert world.stamps == [0, 0, 0, 0]
+    assert world.tool_limit == 3
+    world.levels_open = 1
+    world.open_forms()
+    assert world.offers.len() == 3
+    for offer in world.offers { assert offer.tool || world.progress.open(UNLOCK_LINE, offer.line) }
+}
+
+test "no tier of a fresh career is without a form" {
+    for tool in 0..TOOL_COUNT {
+        for tier in 1..40 {
+            let count: u64 = 0
+            for line in 0..LINES.len() { if LINES[line].owner == tool && line_open(line, tier) && Progress.career().open(UNLOCK_LINE, line) { count += 1 } }
+            assert count > 0
+        }
+    }
+}
+
+test "a find appears, waits for its guards and opens its row" {
+    let world = on_first_shift(5)
+    world.seconds = 60.0
+    world.find_left = 0.0
+    world.run_finds()
+    assert world.sites.len() == 1
+    let site = world.sites[0]
+    assert site.kind == SITE_FIND
+    assert site.unlock == unlock_row(UNLOCK_BUILDING, BUILDING_SMITHY)
+    world.find_left = 0.0
+    world.run_finds()
+    assert world.sites.len() == 1
+    world.hero_x = site.x
+    world.hero_y = site.y
+    for _ in 0..200 { world.run_sites() }
+    assert world.progress.gear_open()
+    // The smith brings a first piece.
+    assert world.found.len() == 1
+    assert world.shift_unlocks.len() == 1
+}
+
+test "stamps and places open during a shift" {
+    let world = on_first_shift(1)
+    world.unlock(unlock_row(UNLOCK_STAMP, STAMP_REDRAW))
+    assert world.stamps[STAMP_REDRAW] == STAMP_START[STAMP_REDRAW]
+    world.unlock(unlock_row(UNLOCK_EXTRA, EXTRA_TOOL_4))
+    assert world.tool_limit == 4
+    world.unlock(unlock_row(UNLOCK_EXTRA, EXTRA_TOOL_4))
+    assert world.progress.unlocked.len() == 2
+}
+
+test "deeds open their rows at the end of a shift" {
+    let world = on_first_shift(1)
+    world.level = 5
+    world.count(COUNT_PROPS, 15)
+    world.finish(false)
+    assert world.progress.open(UNLOCK_STAMP, STAMP_SHELVE)
+    assert world.progress.open(UNLOCK_STAMP, STAMP_SHRED)
+    assert !world.progress.open(UNLOCK_STAMP, STAMP_TWICE)
+    assert world.progress.service == world.served
+}
+
+test "locked prizes never reach a career" {
+    let world = on_first_shift(1)
+    world.runes_open = 2
+    world.seals_open = 2
+    world.step(Input {})
+    assert world.phase == .Playing
+    assert world.runes_open == 0 && world.seals_open == 0
+}
+
+test "ranks rise and next goals can be reached" {
+    let progress = Progress.career()
+    assert progress.rank() == 1
+    progress.service = rank_step(1)
+    assert progress.rank() == 2
+    let world = career(1)
+    let goals = world.next_goals(3)
+    assert goals.len() == 3
+    for goal in goals { assert world.progress.reachable(goal) }
+}
+
+test "the smith tempers a worn piece for fees" {
+    let world = in_lobby(1)
+    let item = Item { real: true, slot: 1, rarity: 1, stats: [0, STAT_NONE, STAT_NONE, STAT_NONE], values: [0.5, 0.0, 0.0, 0.0] }
+    world.store_item(item)
+    world.reset_run()
+    assert world.worn[1].real
+    world.temper(1)
+    assert world.worn[1].merges == 0
+    let price = world.worn[1].temper_price()
+    world.progress.fees = price
+    world.temper(1)
+    assert world.progress.fees == 0
+    assert world.worn[1].merges == 1
+    assert world.worn[1].values[0] > 0.5
+    assert world.worn[1].temper_price() > price
+}

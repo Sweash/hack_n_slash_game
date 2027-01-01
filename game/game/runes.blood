@@ -7,7 +7,7 @@ pub fn World.open_runes(mut world: World) {
     world.selected = 0
     world.rune_chosen = 0
     let order: Vec<u64> = []
-    for rune in 0..RUNES.len() { order.push(rune) }
+    for rune in 0..RUNES.len() { if world.progress.open(UNLOCK_RUNE, rune) { order.push(rune) } }
     world.rng.shuffle(mut order)
     order.truncate(3)
     world.rune_offers = order

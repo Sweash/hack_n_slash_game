@@ -6,20 +6,23 @@ pub const SITE_PYLON: u64 = 1
 pub const SITE_RITUAL: u64 = 2
 pub const SITE_CHEST: u64 = 3
 pub const SITE_TRIAL: u64 = 4
+/// A lost person or thing of the career, see `UNLOCKS`.
+pub const SITE_FIND: u64 = 5
 pub const SITE_LIMIT: u64 = 3
 
 pub struct SiteKind { pub name: str, pub about: str, pub radius: f32, pub seconds: f32, pub color: u32 }
-pub const SITES: [SiteKind; 5] = [
+pub const SITES: [SiteKind; 6] = [
     SiteKind { name: "Altar", about: "30% health for a seal", radius: 46.0, seconds: 1.5, color: 0xffd75e },
     SiteKind { name: "Pylon", about: "Stay close to charge it", radius: 96.0, seconds: 6.0, color: 0x66c7f4 },
     SiteKind { name: "Ritual", about: "Hold the circle for equipment", radius: 135.0, seconds: 18.0, color: 0xff5fa2 },
     SiteKind { name: "Chest", about: "Settle the guards, then open it", radius: 44.0, seconds: 0.8, color: 0xffb14a },
     SiteKind { name: "Rune Stone", about: "Settle debtors in the ring", radius: 150.0, seconds: 25.0, color: 0xc9a7ff },
+    SiteKind { name: "Lost", about: "Cut the red tape", radius: 52.0, seconds: 2.5, color: 0xffe27a },
 ]
 
 /// `charge` counts seconds spent inside, at a rune stone the settled debtors. `need` replaces the
 /// seconds of the table when it is above 0. `call` is the time until a ritual calls more guests.
-@derive(Copy) pub struct Site { pub kind: u64, pub x: f32, pub y: f32, pub charge: f32 = 0.0, pub call: f32 = 0.0, pub done: bool = false, pub need: f32 = 0.0 }
+@derive(Copy) pub struct Site { pub kind: u64, pub x: f32, pub y: f32, pub charge: f32 = 0.0, pub call: f32 = 0.0, pub done: bool = false, pub need: f32 = 0.0, pub unlock: u64 = 99 }
 @derive(Copy) pub struct Vent { pub x: f32, pub y: f32, pub left: f32 }
 
 pub fn Site.goal(site: Site) -> f32 { if site.need > 0.0 { site.need } else { SITES[site.kind].seconds } }
@@ -59,7 +62,10 @@ fn World.post_guards(mut world: World, x: f32, y: f32) {
 pub fn World.run_sites(mut world: World) {
     if world.mode == MODE_BOSS { return }
     world.site_left -= STEP_SECONDS
-    if world.site_left <= 0.0 && world.sites.len() < SITE_LIMIT {
+    // A find comes on top of the usual places.
+    let usual: u64 = 0
+    for site in world.sites { if site.kind != SITE_FIND { usual += 1 } }
+    if world.site_left <= 0.0 && usual < SITE_LIMIT {
         world.site_left = 38.0
         let angle = world.rng.range_f32(0.0, std.f32.TAU)
         let distance = world.rng.range_f32(330.0, 560.0)
@@ -70,7 +76,9 @@ pub fn World.run_sites(mut world: World) {
             spot_x = std.f32.cos(angle) * distance
             spot_y = std.f32.sin(angle) * distance
         }
-        let kind = world.site_count % SITES.len()
+        let kinds: Vec<u64> = []
+        for kind in 0..SITE_FIND { if world.progress.site_open(kind) { kinds.push(kind) } }
+        let kind = kinds[world.site_count % kinds.len()]
         let need: f32 = if kind == SITE_TRIAL { std.f32.min(14.0 + world.minutes() * 5.0, 90.0) } else { 0.0 }
         world.sites.push(Site { kind, x: spot_x, y: spot_y, need })
         if kind == SITE_CHEST { world.post_guards(spot_x, spot_y) }
@@ -87,7 +95,7 @@ pub fn World.run_sites(mut world: World) {
         }
         if distance > SITES[kind].radius { continue }
         // Nobody opens a chest while its guards still stand.
-        if kind == SITE_CHEST && world.guards_near(site.x, site.y) { continue }
+        if (kind == SITE_CHEST || kind == SITE_FIND) && world.guards_near(site.x, site.y) { continue }
         if kind != SITE_TRIAL { site.charge += STEP_SECONDS }
         if kind == SITE_RITUAL || kind == SITE_TRIAL {
             site.call -= STEP_SECONDS
@@ -111,8 +119,19 @@ pub fn World.run_sites(mut world: World) {
     world.sites.retain { site => !site.done }
 }
 
+/// Places that pay with something the career does not know yet stay away.
+pub fn Progress.site_open(progress: Progress, kind: u64) -> bool {
+    match kind {
+        SITE_ALTAR => progress.seals_open()
+        SITE_RITUAL => progress.gear_open()
+        SITE_TRIAL => progress.runes_open()
+        _ => true
+    }
+}
+
 pub fn World.finish_site(mut world: World, site: Site) {
     world.sites_done += 1
+    world.progress.raise_feat(FEAT_SITES + site.kind, world.progress.feat(FEAT_SITES + site.kind) + 1)
     world.count(COUNT_SITES, 1)
     world.scatter(PARTICLE_MAGIC, site.x, site.y, 60.0, 30, SITES[site.kind].color)
     world.sounds.push(SOUND_BELL)
@@ -138,6 +157,10 @@ pub fn World.finish_site(mut world: World, site: Site) {
             world.tell("${PYLONS[pylon].name} charged: ${effect_text(PYLONS[pylon].stat, value)}")
         }
         SITE_CHEST => world.open_chest(site.x, site.y)
+        SITE_FIND => {
+            world.unlock(site.unlock)
+            world.burst(PARTICLE_COIN, site.x, site.y, 26, 0xffe27a)
+        }
         SITE_TRIAL => {
             world.hear(SOUND_RUNE)
             world.runes_open += 1

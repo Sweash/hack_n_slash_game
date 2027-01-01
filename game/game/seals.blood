@@ -20,7 +20,7 @@ pub fn World.open_seals(mut world: World) {
     world.selected = 0
     world.seal_chosen = 0
     let order: Vec<u64> = []
-    for seal in 0..SEALS.len() { order.push(seal) }
+    for seal in 0..SEALS.len() { if world.progress.open(UNLOCK_SEAL, seal) { order.push(seal) } }
     world.rng.shuffle(mut order)
     order.truncate(3)
     world.seal_offers = order

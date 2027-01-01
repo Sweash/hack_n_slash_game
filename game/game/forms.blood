@@ -35,7 +35,7 @@ pub fn World.refresh_sheets(mut world: World) {
     world.xp_gain = 1.0 + world.stat(OWNER_HERO, STAT_XP)
     let more = std.f32.pow(1.25, world.writs[WRIT_NIGHT].to_f32())
     if world.pawned { more = more * PAWN_DAMAGE }
-    if world.tool_limit < TOOL_LIMIT { more = more * 1.4 }
+    if world.progress.ritual_on(RITUAL_SILENT) { more = more * 1.4 }
     more = more * (1.0 + 0.015 * world.armor * world.writs[WRIT_COLLAR].to_f32())
     world.sheets.clear()
     for tool in 0..TOOL_COUNT {
@@ -122,6 +122,7 @@ pub fn World.apply_form(mut world: World, form: Form, times: f32) {
     world.bonus[owner * STAT_WIDTH + line.stat_b] += second
     // Only a form of the current tier moves its owner on.
     if form.tier == world.tiers[owner] { world.tiers[owner] += 1 }
+    if owner < TOOL_COUNT { world.progress.raise_feat(FEAT_TIERS + owner, world.tiers[owner]) }
     world.refresh_sheets()
 }
 
@@ -133,7 +134,7 @@ fn World.draw_offers(mut world: World) {
     if world.hiring() {
         let candidates: Vec<u64> = []
         for tool in 0..TOOL_COUNT {
-            if !world.tools.contains(tool) { candidates.push(tool) }
+            if world.can_hire(tool) { candidates.push(tool) }
         }
         world.rng.shuffle(mut candidates)
         for index in 0..std.num.min(candidates.len(), 3) {
@@ -141,10 +142,11 @@ fn World.draw_offers(mut world: World) {
         }
         return
     }
+    world.skip_empty_tiers()
     let candidates: Vec<u64> = []
     for line in 0..LINES.len() {
         let owner = LINES[line].owner
-        if !world.knows(owner) || world.shredded.contains(line) { continue }
+        if !world.knows(owner) || world.shredded.contains(line) || !world.progress.open(UNLOCK_LINE, line) { continue }
         let tier = world.tiers[owner]
         if !line_open(line, tier) { continue }
         let shelved = false
@@ -154,14 +156,33 @@ fn World.draw_offers(mut world: World) {
         if !shelved { candidates.push(line) }
     }
     world.rng.shuffle(mut candidates)
-    for index in 0..std.num.min(candidates.len(), OFFER_COUNT) {
+    for index in 0..std.num.min(candidates.len(), world.progress.form_places()) {
         let line = candidates[index]
         world.offers.push(Form { line, tier: world.tiers[LINES[line].owner] })
     }
 }
 
+fn World.can_hire(world: World, tool: u64) -> bool { !world.tools.contains(tool) && world.progress.open(UNLOCK_TOOL, tool) }
+
+/// Nobody gets stuck on a tier whose forms are all shredded or still locked.
+fn World.skip_empty_tiers(mut world: World) {
+    let owners = world.tools.clone()
+    owners.push(OWNER_HERO)
+    for owner in owners {
+        for _ in 0..10 {
+            let some = false
+            for line in 0..LINES.len() { if LINES[line].owner == owner && line_open(line, world.tiers[owner]) && !world.shredded.contains(line) && world.progress.open(UNLOCK_LINE, line) { some = true } }
+            if some { break }
+            world.tiers[owner] += 1
+        }
+    }
+}
+
 fn World.hiring(world: World) -> bool {
     if world.hired >= TOOL_LEVELS.len() || world.tools.len() >= world.tool_limit { return false }
+    let some = false
+    for tool in 0..TOOL_COUNT { if world.can_hire(tool) { some = true } }
+    if !some { return false }
     world.level + 1 - world.levels_open >= TOOL_LEVELS[world.hired]
 }
 
@@ -395,7 +416,7 @@ pub fn World.open_writs(mut world: World) {
     world.selected = 0
     let candidates: Vec<u64> = []
     for writ in 0..WRIT_COUNT {
-        if writ == WRIT_SHELF && world.shelf_slots() >= SHELF_LIMIT { continue }
+        if writ == WRIT_SHELF && world.shelf_slots() >= SHELF_LIMIT || !world.progress.open(UNLOCK_WRIT, writ) { continue }
         candidates.push(writ)
     }
     world.rng.shuffle(mut candidates)

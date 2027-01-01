@@ -31,6 +31,9 @@ pub const BEST_CLAUSES: u64 = 25
 pub const BEST_CASE: u64 = 26
 pub const BEST_OFFICE: u64 = 27
 pub const BEST_RITUALS: u64 = 28
+pub const BEST_RANK: u64 = 29
+pub const BEST_ITEMS: u64 = 31
+pub const BEST_STAFF: u64 = 32
 
 pub struct RecordKind { pub name: str, pub measure: u64, pub icon: u64 }
 /// Lines of the statistics page.
@@ -111,7 +114,10 @@ pub fn Progress.measure(progress: Progress, measure: u64) -> u64 {
         BEST_CASE => progress.case_best
         BEST_OFFICE => sum_of(progress.office)
         BEST_RITUALS => progress.rituals.len()
-        _ => if measure < progress.counts.len() { progress.counts[measure] } else { 0 }
+        BEST_RANK => progress.rank()
+        BEST_ITEMS => progress.item_count()
+        BEST_STAFF => { let found: u64 = 0; for hero in 1..HEROES.len() { if progress.hero_open(hero) { found += 1 } }; found }
+        _ => if measure >= MEASURE_FEATS { progress.feat(measure - MEASURE_FEATS) } else if measure < progress.counts.len() { progress.counts[measure] } else { 0 }
     }
 }
 
@@ -160,10 +166,10 @@ fn World.unpack_gifts(mut world: World) {
     for index in world.progress.cases {
         match CASES[index].gift {
             1 => world.parcels += 1
-            2 => world.stamps[STAMP_REDRAW] += 1
+            2 => if world.progress.open(UNLOCK_STAMP, STAMP_REDRAW) { world.stamps[STAMP_REDRAW] += 1 }
             3 => world.seals_open += 1
             4 => world.runes_open += 1
-            5 => world.stamps[STAMP_SHELVE] += 1
+            5 => if world.progress.open(UNLOCK_STAMP, STAMP_SHELVE) { world.stamps[STAMP_SHELVE] += 1 }
             _ => {}
         }
     }
@@ -171,7 +177,9 @@ fn World.unpack_gifts(mut world: World) {
 
 fn World.step_cases(mut world: World, input: Input, pressed: u32) {
     let click = pressed & KEY_POINTER != 0
-    let count = CASES.len()
+    let goals = world.goal_tab == 0
+    let count = if goals { UNLOCKS.len() } else { CASES.len() }
+    let columns = if goals { GOAL_COLUMNS } else { CASE_COLUMNS }
     if pressed & KEY_PAUSE != 0 || click && BACK_AREA.holds(input.pointer_x, input.pointer_y) {
         world.phase = world.page_from
         world.selected = 0
@@ -179,9 +187,18 @@ fn World.step_cases(mut world: World, input: Input, pressed: u32) {
     }
     if pressed & KEY_RIGHT != 0 { world.selected = (world.selected + 1) % count }
     if pressed & KEY_LEFT != 0 { world.selected = (world.selected + count - 1) % count }
-    if pressed & KEY_DOWN != 0 { world.selected = (world.selected + CASE_COLUMNS) % count }
-    if pressed & KEY_UP != 0 { world.selected = (world.selected + count - CASE_COLUMNS) % count }
-    for index in 0..count { if world.hovers(case_area(index)) || click && case_area(index).holds(input.pointer_x, input.pointer_y) { world.selected = index } }
+    if pressed & KEY_DOWN != 0 { world.selected = (world.selected + columns) % count }
+    if pressed & KEY_UP != 0 { world.selected = (world.selected + count - columns) % count }
+    for index in 0..count {
+        let area = if goals { goal_area(index) } else { case_area(index) }
+        if world.hovers(area) || click && area.holds(input.pointer_x, input.pointer_y) { world.selected = index }
+    }
+    let other = 1 - world.goal_tab
+    if pressed & (KEY_CONFIRM | KEY_ACTION) != 0 || click && page_area(other).holds(input.pointer_x, input.pointer_y) {
+        world.goal_tab = other
+        world.selected = 0
+        world.sounds.push(SOUND_CLICK)
+    }
 }
 
 pub const HINT_WALK: u64 = 0
@@ -196,10 +213,11 @@ pub const HINT_RUNE: u64 = 8
 pub const HINT_SEAL: u64 = 9
 pub const HINT_AUTO: u64 = 10
 pub const HINT_PAYDAY: u64 = 11
+pub const HINT_FIND: u64 = 12
 
 pub struct HintKind { pub text: str, pub icon: u64 }
 /// Each line is shown once in a lifetime.
-pub const HINTS: [HintKind; 12] = [
+pub const HINTS: [HintKind; 13] = [
     HintKind { text: "WASD or hold the mouse. Tools fight alone", icon: 12 },
     HintKind { text: "Sign one form. Numbers 1 to 4 are faster", icon: 134 },
     HintKind { text: "Follow the arrow and stand in the ring", icon: 146 },
@@ -212,6 +230,7 @@ pub const HINTS: [HintKind; 12] = [
     HintKind { text: "Three seals in the right order do more", icon: 50 },
     HintKind { text: "E walks for you, Q signs for you", icon: 135 },
     HintKind { text: "Payday! These forms count double", icon: 120 },
+    HintKind { text: "Somebody waits at the golden arrow", icon: 155 },
 ]
 
 pub fn World.hint(mut world: World, index: u64) {

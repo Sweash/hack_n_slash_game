@@ -1,0 +1,182 @@
+/// Locks with their task, the list of unlocks, ranks, and the smithy.
+namespace game
+
+/// Progress of a task as text, empty for things that have to be found.
+fn World.goal_text(world: World, row: u64) -> str {
+    let goal = UNLOCKS[row]
+    if goal.measure == MEASURE_FIND { return "" }
+    "${short_number(std.num.min(world.measure(goal.measure), goal.goal).to_f32())} / ${short_number(goal.goal.to_f32())}"
+}
+
+/// Lock across a dark card, and below it what opens it.
+fn World.draw_task_lock(mut world: World, kind: u64, item: u64, x: f32, y: f32, width: f32) {
+    let row = unlock_row(kind, item)
+    if row >= UNLOCKS.len() { return }
+    world.drawing.icon(124, x, y - 30.0, 54.0, 1.0)
+    let lines = wrap(UNLOCKS[row].task, ((width - 20.0) / 8.0).to_u64())
+    let counted = UNLOCKS[row].measure != MEASURE_FIND
+    let height = 14.0 + 18.0 * lines.len().to_f32() + (if counted { 24.0 } else { 0.0 })
+    let top = y + 2.0
+    world.drawing.panel(x, top + height * 0.5, width, height, PANEL_TOOLTIP, 0xffd75e, 1.0)
+    for index in 0..lines.len() { world.drawing.text_within(lines[index], x, top + 16.0 + index.to_f32() * 18.0, 14.0, ALIGN_CENTER, width - 14.0, 0xffe2b8, 1.0) }
+    if !counted { return }
+    world.drawing.bar(x, top + height - 16.0, width - 20.0, 15.0, world.unlock_share(row), 0x6fae3f, 1.0)
+    world.drawing.heading(world.goal_text(row), x, top + height - 16.0, 13.0, ALIGN_CENTER, width - 24.0, LIGHT, 1.0)
+}
+
+/// One goal in a row: what it opens, what to do, how far it is.
+fn World.draw_goal_line(mut world: World, row: u64, x: f32, y: f32, width: f32) {
+    let color = UNLOCK_KIND_COLORS[UNLOCKS[row].kind]
+    world.drawing.panel(x, y, width, 46.0, PANEL_TOOLTIP, color, 1.0)
+    let left = x - width * 0.5
+    world.drawing.icon(unlock_icon(row).to_u32(), left + 25.0, y, 35.0, 1.0)
+    let text = world.goal_text(row)
+    let room = width - 60.0 - (if text.len() > 0 { 78.0 } else { 34.0 })
+    world.drawing.heading(unlock_name(row), left + 48.0, y - 10.0, 16.0, ALIGN_LEFT, room, 0xffe2b8, 1.0)
+    world.drawing.text_within(UNLOCKS[row].task, left + 48.0, y + 11.0, 13.5, ALIGN_LEFT, width - 60.0, LIGHT, 1.0)
+    if text.len() > 0 { world.drawing.heading(text, x + width * 0.5 - 12.0, y - 10.0, 15.0, ALIGN_RIGHT, 76.0, GOLD, 1.0) } else { world.drawing.icon(155, x + width * 0.5 - 22.0, y - 9.0, 21.0, 1.0) }
+}
+
+/// Medal, title and the way to the next rank.
+fn World.draw_rank(mut world: World, x: f32, y: f32, width: f32) {
+    let (rank, earned, needed) = world.progress.rank_state()
+    world.drawing.panel(x, y, width, 38.0, PANEL_GLASS, 0xffd75e, 1.0)
+    let left = x - width * 0.5
+    world.drawing.icon(157, left + 20.0, y, 33.0, 1.0)
+    world.drawing.heading("$rank", left + 40.0, y - 6.0, 19.0, ALIGN_LEFT, 34.0, GOLD, 1.0)
+    world.drawing.text_within(rank_name(rank), left + 46.0 + "$rank".len().to_f32() * 11.0, y - 6.0, 14.0, ALIGN_LEFT, width - 62.0 - "$rank".len().to_f32() * 11.0, HUD_TEXT, 1.0)
+    world.drawing.bar(x + 15.0, y + 11.0, width - 46.0, 7.0, earned.to_f32() / needed.to_f32(), 0xd9a531, 1.0)
+}
+
+fn World.draw_sandbox_sign(mut world: World, x: f32, y: f32) {
+    world.drawing.panel(x, y, 152.0, 38.0, PANEL_GLASS, 0x66c7f4, 1.0)
+    world.drawing.icon(151, x - 56.0, y, 30.0, 1.0)
+    world.drawing.heading("Sandbox", x - 34.0, y + 1.0, 18.0, ALIGN_LEFT, 100.0, 0xaee4ff, 1.0)
+}
+
+/// Banner for something that just opened.
+fn World.draw_unlock_news(mut world: World) {
+    if world.unlock_news.len() == 0 || world.unlock_news_left <= 0.0 { return }
+    let row = world.unlock_news[0]
+    let since = NEWS_SECONDS - world.unlock_news_left
+    let grow = std.f32.min(since * 6.0, 1.0)
+    let alpha = std.f32.min(world.unlock_news_left * 2.0, 1.0)
+    let color = UNLOCK_KIND_COLORS[UNLOCKS[row].kind]
+    let spot_y: f32 = 180.0
+    world.drawing.glow(806.0, spot_y, 170.0 * grow, color, 0.3 * alpha)
+    world.drawing.panel(806.0, spot_y, 292.0 * grow, 62.0, PANEL_TOOLTIP, color, alpha)
+    if grow < 1.0 { return }
+    world.drawing.icon(unlock_icon(row).to_u32(), 694.0, spot_y, 46.0 + 20.0 * std.f32.max(0.5 - since, 0.0), alpha)
+    world.drawing.text("New ${UNLOCK_KIND_NAMES[UNLOCKS[row].kind]}", 726.0, spot_y - 14.0, 13.5, ALIGN_LEFT, GOLD, alpha)
+    world.drawing.heading(unlock_name(row), 726.0, spot_y + 9.0, 20.0, ALIGN_LEFT, 214.0, 0xfff2d8, alpha)
+}
+
+/// Lower edge of the result: rank, and what the shift opened or what comes next.
+fn World.draw_result_strip(mut world: World) {
+    if world.progress.sandbox { return }
+    world.draw_rank(128.0, 517.0, 220.0)
+    world.drawing.heading("+${short_number(world.served.to_f32())}", 246.0, 517.0, 18.0, ALIGN_LEFT, 66.0, GOLD, 1.0)
+    let count = world.shift_unlocks.len()
+    if count == 0 {
+        let goals = world.next_goals(1)
+        if goals.len() > 0 { world.draw_goal_line(goals[0], 540.0, 515.0, 440.0) }
+        return
+    }
+    world.drawing.panel(540.0, 517.0, 440.0, 42.0, PANEL_TOOLTIP, GOLD, 1.0)
+    world.drawing.heading("New", 334.0, 517.0, 17.0, ALIGN_LEFT, 40.0, GOLD, 1.0)
+    let shown = std.num.min(count, 9)
+    for index in 0..shown {
+        let area = Area { x: 396.0 + index.to_f32() * 39.0, y: 517.0, width: 38.0, height: 40.0 }
+        world.drawing.icon(unlock_icon(world.shift_unlocks[index]).to_u32(), area.x, area.y, 33.0, 1.0)
+        if world.points(area) { world.draw_tip(area, unlock_name(world.shift_unlocks[index]), "New ${UNLOCK_KIND_NAMES[UNLOCKS[world.shift_unlocks[index]].kind]}") }
+    }
+    if count > shown { world.drawing.heading("+${count - shown}", 752.0, 517.0, 15.0, ALIGN_RIGHT, 40.0, GOLD, 1.0) }
+}
+
+fn World.draw_goal_tabs(mut world: World) {
+    world.draw_tab(page_area(0), 124, "Unlocks", world.goal_tab == 0)
+    world.draw_tab(page_area(1), 144, "Case files", world.goal_tab == 1)
+}
+
+fn World.draw_goals(mut world: World) {
+    world.draw_backdrop(GOLD, 0.9)
+    world.draw_frame(GOLD)
+    world.draw_goal_tabs()
+    let sandbox = world.progress.sandbox
+    let total = UNLOCKS.len()
+    let open = if sandbox { total } else { world.progress.unlocked.len() }
+    world.drawing.bar(532.0, 43.0, 200.0, 14.0, open.to_f32() / total.to_f32(), 0xd9a531, 1.0)
+    world.drawing.heading("$open / $total", 642.0, 43.0, 19.0, ALIGN_LEFT, 92.0, GOLD, 1.0)
+    if sandbox { world.draw_sandbox_sign(852.0, 42.0) } else { world.draw_rank(836.0, 42.0, 188.0) }
+    for index in 0..total {
+        let area = goal_area(index)
+        let done = sandbox || world.progress.unlocked.contains(index)
+        let share = world.unlock_share(index)
+        let color = UNLOCK_KIND_COLORS[UNLOCKS[index].kind]
+        world.draw_plate(area, world.selected == index, if done { shaded(color, 0.85) } else { 0 })
+        world.drawing.icon_tinted(unlock_icon(index).to_u32(), area.x, area.y - (if done { 0.0 } else { 3.0 }), 35.0, 0.0, if done { 0 } else { 0x8a7a9a }, if done { 1.0 } else { 0.75 })
+        if done { continue }
+        if UNLOCKS[index].measure == MEASURE_FIND { world.drawing.icon(155, area.right() - 10.0, area.top() + 11.0, 17.0, 1.0) } else if share > 0.0 { world.drawing.bar(area.x, area.bottom() - 7.0, area.width - 14.0, 6.0, share, 0x6fae3f, 1.0) }
+    }
+    let number = std.num.min(world.selected, total - 1)
+    let goal = UNLOCKS[number]
+    let done = sandbox || world.progress.unlocked.contains(number)
+    let panel = Area { x: 480.0, y: 413.0, width: 892.0, height: 116.0 }
+    world.draw_parchment(panel, false, 0)
+    world.draw_medallion(unlock_icon(number), panel.left() + 68.0, panel.y, 41.0, shaded(UNLOCK_KIND_COLORS[goal.kind], 0.7), done)
+    world.drawing.heading(unlock_name(number), panel.left() + 130.0, panel.top() + 28.0, 25.0, ALIGN_LEFT, 380.0, INK, 1.0)
+    world.drawing.text(goal.task, panel.left() + 130.0, panel.top() + 57.0, 17.0, ALIGN_LEFT, INK, 1.0)
+    if goal.measure == MEASURE_FIND {
+        world.drawing.icon(155, panel.left() + 144.0, panel.top() + 88.0, 27.0, 1.0)
+        world.drawing.text("${PLACES[goal.place].name}, after ${clock(goal.minute * 60.0)}", panel.left() + 164.0, panel.top() + 88.0, 15.0, ALIGN_LEFT, INK_SOFT, 1.0)
+    } else {
+        world.drawing.bar(panel.left() + 270.0, panel.top() + 88.0, 280.0, 14.0, world.unlock_share(number), if done { 0xd9a531 } else { 0x6fae3f }, 1.0)
+        world.drawing.heading(if done { "done" } else { world.goal_text(number) }, panel.left() + 424.0, panel.top() + 88.0, 18.0, ALIGN_LEFT, 150.0, INK, 1.0)
+    }
+    world.drawing.rect(panel.left() + 660.0, panel.y, 1.5, 84.0, 0.0, INK_SOFT, 0.4)
+    world.drawing.icon(if done { 125 } else { 124 }, panel.left() + 714.0, panel.y, 48.0, 1.0)
+    world.drawing.heading(if done { "open" } else { "locked" }, panel.left() + 748.0, panel.y - 10.0, 21.0, ALIGN_LEFT, 120.0, if done { GOOD_ON_PAPER } else { INK }, 1.0)
+    world.drawing.text(UNLOCK_KIND_NAMES[goal.kind], panel.left() + 748.0, panel.y + 15.0, 15.0, ALIGN_LEFT, INK_SOFT, 1.0)
+    world.draw_back()
+    world.draw_hints(180.0, 519.0, [("Arrows", "choose"), ("Enter", "case files")])
+}
+
+fn World.draw_smithy(mut world: World) {
+    for slot in 0..SLOT_COUNT {
+        let area = card_area(BUILDING_SMITHY, slot)
+        let item = world.worn[slot]
+        let chosen = world.selected == slot
+        if !item.real {
+            world.draw_plate(area, chosen, 0)
+            world.drawing.icon_tinted(slot_icon(slot).to_u32(), area.x, area.y - 18.0, 58.0, 0.0, 0x6a5a78, 0.8)
+            world.drawing.text("Nothing worn", area.x, area.y + 36.0, 16.0, ALIGN_CENTER, QUIET, 1.0)
+            continue
+        }
+        let color = RARITY_COLORS[item.rarity]
+        world.draw_parchment(area, chosen, shaded(color, 0.75))
+        world.draw_medallion(slot_icon(slot), area.left() + 36.0, area.top() + 34.0, 23.0, color, chosen)
+        world.drawing.heading("${SETS[item.office].name} ${SLOT_NAMES[slot]}", area.left() + 68.0, area.top() + 25.0, 17.0, ALIGN_LEFT, 160.0, INK, 1.0)
+        world.drawing.text("merged ${item.merges}", area.left() + 68.0, area.top() + 45.0, 13.5, ALIGN_LEFT, INK_SOFT, 1.0)
+        world.draw_corner(area, slot + 1)
+        let shown: u64 = 0
+        for index in 0..4 {
+            if item.stats[index] == STAT_NONE { continue }
+            world.draw_value(item.stats[index], item.values[index], area.left() + 16.0 + (shown % 2).to_f32() * 132.0, area.top() + 74.0 + (shown / 2).to_f32() * 25.0, 17.0, 118.0, true)
+            shown += 1
+        }
+        let price = item.temper_price()
+        let payable = world.progress.fees >= price
+        let button = Area { x: area.x, y: area.bottom() - 24.0, width: area.width - 24.0, height: 31.0 }
+        world.drawing.panel(button.x, button.y, button.width, button.height, if payable { PANEL_BUTTON } else { PANEL_BUTTON_OFF }, 0, 1.0)
+        world.drawing.icon(156, button.left() + 24.0, button.y, 26.0, if payable { 1.0 } else { 0.5 })
+        world.drawing.heading("+${one_digit((item.merge_factor(item.rarity) - 1.0) * 100.0)}%", button.left() + 42.0, button.y, 18.0, ALIGN_LEFT, 74.0, GOOD_ON_DARK, 1.0)
+        world.drawing.icon(120, button.x + 18.0, button.y, 24.0, if payable { 1.0 } else { 0.5 })
+        world.drawing.heading(short_number(price.to_f32()), button.x + 36.0, button.y, 19.0, ALIGN_LEFT, 84.0, if payable { GOLD } else { BAD_ON_DARK }, 1.0)
+    }
+    let side = card_area(BUILDING_SMITHY, 5)
+    world.drawing.glow(side.x, side.y, 110.0, 0xff8a3c, 0.3 + 0.1 * world.pulse(2.2))
+    world.draw_shadow(side.x, side.bottom() - 12.0, 44.0, 11.0, 0x000000, 0.4)
+    world.drawing.model(56, side.x, side.bottom() - 10.0, 2.2, 0, (world.blink * 5.0).to_u32() % 8, MODEL_UNLIT, 1.0)
+    world.drawing.icon(139, 306.0, 472.0, 22.0, 1.0)
+    world.drawing.text("Every good value of a worn piece grows. No maximum.", 324.0, 472.0, 15.0, ALIGN_LEFT, QUIET, 1.0)
+}

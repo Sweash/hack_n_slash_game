@@ -470,8 +470,9 @@ test "short texts stay short and have icons" {
     for kind in EVENTS { assert kind.about.len() <= limit }
     for kind in CASES { assert kind.about.len() <= limit }
     for kind in HINTS { assert kind.text.len() <= limit + 4 }
+    for row in UNLOCKS { assert row.task.len() <= limit + 4 }
     for line in 0..LINES.len() { assert Form { line, tier: 1 }.icon() < 17 }
-    for tab in 0..GUIDE_TABS.len() { for index in 0..guide_count(tab) { assert guide_icon(tab, index) < 156 } }
+    for tab in 0..GUIDE_TABS.len() { for index in 0..guide_count(tab) { assert guide_icon(tab, index) < 158 } }
 }
 
 test "damaged and huge saves load and play" {

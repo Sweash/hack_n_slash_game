@@ -48,13 +48,14 @@ fn World.choose_goal(mut world: World) {
     let goal_y: f32 = 0.0
     for index in 0..world.sites.len() {
         let site = world.sites[index]
-        let need: f32 = if site.kind == SITE_ALTAR { 0.8 } else if site.kind == SITE_PYLON { 0.4 } else { 0.55 }
+        let need: f32 = if site.kind == SITE_ALTAR { 0.8 } else if site.kind == SITE_FIND { 0.35 } else if site.kind == SITE_PYLON { 0.4 } else { 0.55 }
         if share < need { continue }
         let distance = std.f32.hypot(site.x - world.hero_x, site.y - world.hero_y)
         if distance > 1000.0 { continue }
         let score = 1.7 * 420.0 / (distance + 300.0) * world.rng.range_f32(1.0 - doubt, 1.0 + doubt)
         // Something half finished is finished first.
         if site.charge > 0.0 { score += 1.0 }
+        if site.kind == SITE_FIND { score += 0.6 }
         if score > best {
             best = score
             goal = GOAL_SITE

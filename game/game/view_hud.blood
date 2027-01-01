@@ -50,6 +50,7 @@ fn World.draw_site_signs(mut world: World) {
             SITE_PYLON => (108.0, 121, "${short_number(left)}s", pylon_icon(world.progress.pylon).to_u32())
             SITE_RITUAL => (158.0, 121, "${short_number(left)}s", 136)
             SITE_CHEST => (66.0, if guarded { 145 } else { 150 }, if guarded { "guards" } else { "open" }, 120)
+            SITE_FIND => (92.0, if world.guards_near(site.x, site.y) { 145 } else { 150 }, if world.guards_near(site.x, site.y) { "guards" } else if UNLOCKS[site.unlock].figure < 999 { "free" } else { "take" }, find_icon(site.unlock).to_u32())
             _ => (174.0, 122, short_number(left), 100)
         }
         // Below the foot when the bars at the top would cover it.
@@ -62,7 +63,7 @@ fn World.draw_site_signs(mut world: World) {
         for side in 0..2 { world.drawing.rect(spot_x + 20.0, spot_y + (side.to_f32() * 2.0 - 1.0) * 2.8, 9.0, 2.8, (side.to_f32() * 2.0 - 1.0) * -0.75, color, 1.0) }
         world.drawing.icon(gives, spot_x + 44.0, spot_y, 26.0, 1.0)
         if site.charge > 0.0 { world.drawing.bar(spot_x, spot_y + 20.0, 122.0, 8.0, site.share(), color, 1.0) }
-        if std.f32.hypot(site.x - world.hero_x, site.y - world.hero_y) < SITES[site.kind].radius + 110.0 { world.drawing.text(SITES[site.kind].about, spot_x, spot_y - 25.0, 13.0, ALIGN_CENTER, HUD_TEXT, 0.95) }
+        if std.f32.hypot(site.x - world.hero_x, site.y - world.hero_y) < SITES[site.kind].radius + 110.0 { world.drawing.text(if site.kind == SITE_FIND && UNLOCKS[site.unlock].figure == 999 { "This may open something" } else { SITES[site.kind].about.clone() }, spot_x, spot_y - 25.0, 13.0, ALIGN_CENTER, HUD_TEXT, 0.95) }
     }
 }
 
@@ -208,6 +209,7 @@ fn World.draw_messages(mut world: World) {
         world.drawing.icon(144, 722.0, 112.0, 32.0, alpha)
         world.drawing.heading(CASES[world.case_news].name, 742.0, 112.5, 16.0, ALIGN_LEFT, 200.0, 0xffe2a0, alpha)
     }
+    world.draw_unlock_news()
     if world.hint_left > 0.0 && world.hint_open < HINTS.len() {
         let alpha = std.f32.min(world.hint_left, 1.0)
         world.drawing.panel(480.0, 498.0, 380.0, 36.0, PANEL_TOOLTIP, 0, alpha)
@@ -220,7 +222,7 @@ fn World.draw_messages(mut world: World) {
 fn World.draw_arrows(mut world: World) {
     for index in 0..world.sites.len() {
         let site = world.sites[index]
-        world.draw_arrow(site.x - world.hero_x, site.y - world.hero_y, site_icon(site.kind).to_u32(), world.site_color(site.kind), 17.0)
+        world.draw_arrow(site.x - world.hero_x, site.y - world.hero_y, (if site.kind == SITE_FIND { find_icon(site.unlock) } else { site_icon(site.kind) }).to_u32(), world.site_color(site.kind), if site.kind == SITE_FIND { 20.0 } else { 17.0 })
     }
     for index in world.stage.bosses {
         let boss = world.enemies[index]
@@ -230,7 +232,7 @@ fn World.draw_arrows(mut world: World) {
 
 fn World.draw_arrow(mut world: World, away_x: f32, away_y: f32, icon: u32, color: u32, radius: f32) {
     // A boss behind the bars at the top counts as out of view.
-    if std.f32.abs(away_x) < 460.0 && away_y < 250.0 && away_y > (if radius > 20.0 { -200.0 } else { -250.0 }) { return }
+    if std.f32.abs(away_x) < 460.0 && away_y < 250.0 && away_y > (if radius > 21.0 { -200.0 } else { -250.0 }) { return }
     let scale = std.f32.min(430.0 / std.f32.max(std.f32.abs(away_x), 1.0), 156.0 / std.f32.max(std.f32.abs(away_y), 1.0))
     let spot_x = 480.0 + away_x * scale
     let spot_y = 300.0 + away_y * scale

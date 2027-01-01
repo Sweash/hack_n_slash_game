@@ -169,6 +169,8 @@ pub fn World.open_chest(mut world: World, x: f32, y: f32) {
         return
     }
     world.hear(SOUND_CHEST)
+    let wanted: u64 = if roll < 48 { 4 } else if roll < 72 { 3 } else { 1 }
+    if roll < 88 && !world.progress.prize_open(wanted) { roll = 99 }
     if roll < 48 { world.drops.push(Drop { x: x + 14.0, y, value: 0.0, prize: 4 }) }
     else if roll < 72 { world.drops.push(Drop { x: x + 14.0, y, value: 0.0, prize: 3 }) }
     else if roll < 88 { for number in 0..2 { world.drops.push(Drop { x: x + 14.0 - number.to_f32() * 28.0, y, value: 0.0, stamp: true, prize: 1 }) } }

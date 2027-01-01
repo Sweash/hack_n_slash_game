@@ -11,7 +11,10 @@ const VIEW = { width: 960, height: 540 }
 const PHASE_PLAYING = 1
 const PHASE_QUIT = 14
 const STEP_MS = 1000 / 60
-const SAVE_KEY = 'overdue-progress'
+// The sandbox keeps the key from before the career existed, so old saves live on there.
+const SANDBOX_KEY = 'overdue-progress'
+const CAREER_KEY = 'overdue-career'
+const CAREER_MARK = '"sandbox":false'
 const SOUND_KEY = 'overdue-sound'
 // auto, high, medium or low. Only for tests, players use the settings of the game.
 const QUALITY_KEY = 'overdue-quality'
@@ -308,7 +311,10 @@ export async function start(wasmBytes, assets) {
     return
   }
   game = await loadGame(wasmBytes, Date.now())
-  game.restore(readStored(SAVE_KEY))
+  game.restore(readStored(SANDBOX_KEY))
+  // A damaged career must not end up in the sandbox.
+  const career = readStored(CAREER_KEY)
+  if (career?.includes(CAREER_MARK)) game.restore(career)
   let quality = game.stat(STAT_QUALITY)
   const renderer = await openRenderer(assets, QUALITY_ORDER[quality])
   if (!renderer) {
@@ -360,7 +366,7 @@ export async function start(wasmBytes, assets) {
       renderer.draw(shapes, texts, now)
       effects.enter(readPlace(shapes))
       const progress = game.progress()
-      if (progress) writeStored(SAVE_KEY, progress)
+      if (progress) writeStored(progress.includes(CAREER_MARK) ? CAREER_KEY : SANDBOX_KEY, progress)
       requestAnimationFrame(loop)
     } catch (error) {
       showError(error)

@@ -4,6 +4,9 @@ namespace game
 
 @derive(Copy, Eq, Show) pub enum Phase { Title, Playing, Forms, Writs, Gear, Seals, Wardrobe, Paused, Over, Won, Lobby, Building, Character, Guide, Quit, Runes, Cases, Settings }
 
+/// Seconds that the banner of an unlock stays.
+pub const NEWS_SECONDS: f32 = 3.2
+
 pub const KEY_LEFT: u32 = 1
 pub const KEY_RIGHT: u32 = 2
 pub const KEY_UP: u32 = 4
@@ -202,6 +205,14 @@ pub const MARK_REVEAL: u64 = 17
 /// What stays after a run. The host stores it as JSON. New fields need a default so that old
 /// saves stay readable.
 @derive(std.Json, Eq, Show) pub struct Progress {
+    /// Everything is open. Saves from before the career have no such field and are sandboxes.
+    pub sandbox: bool = true
+    /// Rows of `UNLOCKS` that were earned.
+    pub unlocked: Vec<u64> = []
+    /// Service of all shifts, it decides the rank.
+    pub service: u64 = 0
+    /// Deeds, see the `FEAT` numbers.
+    pub feats: Vec<u64> = []
     pub best_seconds: u64 = 0
     pub best_level: u64 = 0
     pub runs: u64 = 0
@@ -265,6 +276,10 @@ pub fn Progress.parse(saved: str) -> Progress {
     for level in mut progress.office { level = std.num.min(level, LEVEL_LIMIT) }
     for level in mut progress.pylons { level = std.num.min(level, LEVEL_LIMIT) }
     for sum in mut progress.counts { sum = std.num.min(sum, SAVE_LIMIT) }
+    for deed in mut progress.feats { deed = std.num.min(deed, SAVE_LIMIT) }
+    progress.feats.truncate(FEAT_COUNT)
+    progress.service = std.num.min(progress.service, 1000000000)
+    keep_known(mut progress.unlocked, UNLOCKS.len())
     progress.case_level = std.num.min(progress.case_level, progress.case_best)
     if progress.place >= PLACE_COUNT { progress.place = 0 }
     if progress.pylon >= PYLONS.len() { progress.pylon = 0 }
@@ -274,6 +289,7 @@ pub fn Progress.parse(saved: str) -> Progress {
     keep_known(mut progress.clauses, CLAUSES.len())
     if progress.quality >= QUALITY_NAMES.len() { progress.quality = 0 }
     progress.repair_locker()
+    progress.repair_choices()
     progress
 }
 
@@ -298,6 +314,19 @@ pub struct World {
     pub progress: Progress = Progress {}
     /// Set when the host should store `progress`.
     pub save_pending: bool = false
+    /// The other save: the career while the sandbox is played, and the other way round.
+    pub parked: Progress = Progress { sandbox: false }
+    pub parked_pending: bool = false
+    /// Rows of `UNLOCKS` that wait for their banner, and all of this shift.
+    pub unlock_news: Vec<u64> = []
+    pub unlock_news_left: f32 = 0.0
+    pub shift_unlocks: Vec<u64> = []
+    /// Seconds until the next lost person or thing may appear.
+    pub find_left: f32 = 0.0
+    /// Service booked for the last shift.
+    pub served: u64 = 0
+    /// Goals are shown first, 1 shows the case files.
+    pub goal_tab: u64 = 0
     pub auto_sign: bool = false
     pub auto_walk: bool = false
     pub notice: str = ""
@@ -494,9 +523,14 @@ fn World.reset_run(mut world: World) {
     world.bonus = Vec.filled(OWNER_COUNT * STAT_WIDTH, 0.0)
     world.writs = Vec.filled(WRIT_COUNT, 0)
     world.stamps = []
-    for amount in STAMP_START { world.stamps.push(amount) }
-    let supplies = world.progress.office_level(5)
-    for index in 0..supplies { world.stamps[index % 4] += 1 }
+    let kinds: Vec<u64> = []
+    for stamp in 0..4 {
+        let open = world.progress.open(UNLOCK_STAMP, stamp)
+        world.stamps.push(if open { STAMP_START[stamp] } else { 0 })
+        if open { kinds.push(stamp) }
+    }
+    let supplies = if kinds.len() > 0 { world.progress.office_level(5) } else { 0 }
+    for index in 0..supplies { world.stamps[kinds[index % kinds.len()]] += 1 }
     world.shredded.clear()
     world.offers.clear()
     world.shelf.clear()
@@ -524,6 +558,10 @@ fn World.reset_run(mut world: World) {
     world.clips.clear()
     world.sites.clear()
     world.site_left = 18.0
+    world.find_left = 10.0
+    world.unlock_news.clear()
+    world.unlock_news_left = 0.0
+    world.shift_unlocks.clear()
     world.site_count = world.rng.below(3)
     world.sites_done = 0
     world.event_kind = 99
@@ -634,6 +672,7 @@ pub fn World.step(mut world: World, input: Input) {
     world.notice_left = std.f32.max(world.notice_left - STEP_SECONDS, 0.0)
     if world.phase == .Playing || world.phase == .Forms { world.hint_left = std.f32.max(world.hint_left - STEP_SECONDS, 0.0) }
     world.case_news_left = std.f32.max(world.case_news_left - STEP_SECONDS, 0.0)
+    if world.phase == .Playing { world.age_news() }
     world.shake = std.f32.max(world.shake - STEP_SECONDS * 2.4, 0.0)
     world.level_glow = std.f32.max(world.level_glow - STEP_SECONDS, 0.0)
     if world.phase == .Playing && pressed & KEY_POINTER != 0 { pressed |= world.pressed_switch(input) }
@@ -691,16 +730,49 @@ pub fn World.step(mut world: World, input: Input) {
     world.hear_menu(phase_before, place_before, page_before)
 }
 
-fn World.to_title(mut world: World) {
+/// The banner of an unlock stays for a moment, then the next one follows.
+fn World.age_news(mut world: World) {
+    if world.unlock_news.len() == 0 { return }
+    if world.unlock_news_left <= 0.0 { world.unlock_news_left = NEWS_SECONDS }
+    world.unlock_news_left -= STEP_SECONDS
+    if world.unlock_news_left > 0.0 { return }
+    for index in 1..world.unlock_news.len() { world.unlock_news[index - 1] = world.unlock_news[index] }
+    world.unlock_news.truncate(world.unlock_news.len() - 1)
+}
+
+/// Changes between career and sandbox. Each has its own save, only the settings are shared.
+pub fn World.enter_sandbox(mut world: World, sandbox: bool) {
+    if world.progress.sandbox == sandbox { return }
+    let left = world.progress.clone()
+    let left_pending = world.save_pending
+    world.parked.copy_settings(left)
+    world.progress = world.parked.clone()
+    world.save_pending = world.parked_pending
+    world.parked = left
+    world.parked_pending = left_pending
+}
+
+/// Puts a loaded save where it belongs.
+pub fn World.restore(mut world: World, progress: Progress) {
+    if progress.sandbox == world.progress.sandbox { world.progress = progress.clone() } else { world.parked = progress.clone() }
+    // Somebody who played before the career existed keeps the settings.
+    if progress.sandbox && !world.progress.sandbox && world.progress.runs == 0 { world.progress.copy_settings(progress) }
+}
+
+pub fn Progress.copy_settings(mut progress: Progress, other: Progress) {
+    progress.quality = other.quality
+    progress.steady = other.steady
+    progress.silent_hits = other.silent_hits
+}
+
+pub fn World.to_title(mut world: World) {
+    world.enter_sandbox(false)
     world.to_lobby()
     world.phase = .Title
     world.selected = 0
 }
 
-/// Heroes unlock through the best level or the longest shift.
-pub fn Progress.hero_open(progress: Progress, hero: u64) -> bool {
-    progress.best_level >= HEROES[hero].need_level && progress.best_seconds >= HEROES[hero].need_minutes * 60
-}
+pub fn Progress.hero_open(progress: Progress, hero: u64) -> bool { progress.open(UNLOCK_HERO, hero) }
 
 pub fn World.buy_office(mut world: World, index: u64) {
     let price = world.progress.office_price(index)
@@ -728,7 +800,7 @@ pub fn World.finish(mut world: World, won: bool) {
     if won && world.mode == MODE_BOSS { world.progress.boss_best = std.num.max(world.progress.boss_best, world.boss_tier) }
     if won && world.mode == MODE_DUNGEON {
         world.progress.wins += 1
-        if world.progress.case_level == world.progress.case_best { world.progress.case_best += 1 }
+        if world.progress.case_level >= world.progress.case_best { world.progress.case_best = world.progress.case_level + 1 }
     }
     world.keep_merges()
     if won { world.mail_finds() }
@@ -736,8 +808,12 @@ pub fn World.finish(mut world: World, won: bool) {
     world.progress.fees += world.booked
     world.fees = 0.0
     world.count(COUNT_FEES, world.booked)
+    world.served = world.service_earned(won)
+    world.progress.service += world.served
+    world.note_feats()
     world.book_tally()
     world.check_cases()
+    world.check_unlocks()
     world.save_pending = true
     world.sounds.push(if won { SOUND_WIN } else { SOUND_OVER })
 }
@@ -758,6 +834,7 @@ fn World.play(mut world: World, input: Input) {
     let broken_before = world.broken.len()
     world.break_props()
     if world.broken.len() > broken_before { world.hear(SOUND_BREAK) }
+    world.run_finds()
     world.run_sites()
     world.run_gifts()
     let warning_before = world.event_warning
@@ -791,7 +868,9 @@ fn World.play(mut world: World, input: Input) {
     if world.check_left <= 0.0 {
         world.check_left = 1.0
         world.count(COUNT_SECONDS, 1)
+        world.note_feats()
         world.check_cases()
+        world.check_unlocks()
     }
     world.most_enemies = std.num.max(world.most_enemies, world.enemies.len())
     if world.health <= 0.0 {
@@ -800,6 +879,10 @@ fn World.play(mut world: World, input: Input) {
         return
     }
     if world.phase != .Playing { return }
+    // What the career has not earned yet stays closed, wherever it came from.
+    if !world.progress.runes_open() { world.runes_open = 0 }
+    if !world.progress.seals_open() { world.seals_open = 0 }
+    if !world.progress.gear_open() { world.found.clear() }
     if world.writs_open > 0 { world.open_writs() }
     else if world.found.len() > 0 { world.open_gear() }
     else if world.runes_open > 0 { world.open_runes() }

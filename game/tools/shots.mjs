@@ -13,8 +13,8 @@ const { chromium } = createRequire(join(globals, 'index.js'))('playwright')
 
 const wishes = {
   title: { steps: 200 },
-  lobby: { keys: ['confirm'], steps: 150 },
-  'lobby-near': { keys: ['confirm'], steps: 130, path: [[1, 70], [4, 26]] },
+  lobby: { keys: ['choice2'], steps: 150 },
+  'lobby-near': { keys: ['choice2'], steps: 130, path: [[1, 70], [4, 26]] },
   pause: { minute: 6, steps: 60, keys: [] },
   arena: { minute: 4, mode: 1, steps: 400, search: 60 },
 }
