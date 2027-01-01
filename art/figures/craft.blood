@@ -1,0 +1,252 @@
+/// People who wait in the dungeons to be found, and the forge that the smith opens in the lobby.
+namespace art
+
+/// Broad smith with a leather apron, a braided beard and a hammer on the shoulder.
+fn smith(mut scene: Scene, root: Joint, pose: Pose) {
+    let skin = scene.paint(skin_paint(0xd98a5c))
+    let shirt = scene.paint(cloth_paint(0x8c3a2c))
+    let apron = scene.paint(Paint { color: 0x7a4a28, other: 0x40230f, relief: 0.35, gloss: 0.35 })
+    let trousers = scene.paint(cloth_paint(0x453a52))
+    let boots = scene.paint(leather_paint(0x33221c))
+    let beard = scene.paint(Paint { color: 0xe0701c, other: 0x8a3208, pattern: .Fur, size: 3.6, relief: 0.5 })
+    let steel = scene.paint(iron_paint(0xa4aec4))
+    let gold = scene.paint(gold_paint())
+    let wood = scene.paint(Paint { color: 0x9a6234, other: 0x52300f, pattern: .Wood, size: 4.0, gloss: 0.3 })
+    let dark = scene.paint(Paint { color: DARK, gloss: 0.6 })
+    let white = scene.paint(Paint { color: 0xfffaf0, gloss: 0.5 })
+    let hot = scene.paint(Paint { color: 0xffb040, other: 0xff5a18, pattern: .Flame, relief: 0.0, glow: 0.9 })
+    let soot = scene.paint(Paint { color: 0x8c5238 })
+
+    hero_legs(mut scene, root, pose, trousers, boots, dark, false, skin)
+    let hip = root.go(0.0, 29.0, 0.0)
+    let chest = hip.pitch(0.05).go(0.0, 23.0, 0.0)
+    scene.body(3.5)
+    scene.egg(hip.go(0.0, 6.0, 1.0), 20.0, 17.0, 17.0, shirt)
+    scene.limb(chest, vec(-15.0, 0.0, 0.0), vec(15.0, 0.0, 0.0), 10.0, 10.0, shirt)
+    // Apron with burn marks, held by a wide belt.
+    scene.body(1.5)
+    scene.egg(hip.go(0.0, 9.0, 5.4), 15.6, 17.0, 14.0, apron)
+    scene.cone(hip.go(0.0, -8.0, 3.0), 10.0, 18.0, 16.6, apron, .{ round: 2.0, squash: 0.88, waves: 6.0, depth: 1.2 })
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] { scene.bent(chest, vec(side * 9.0, -6.0, 16.0), vec(side * 11.0, 8.0, 12.0), vec(side * 9.0, 10.0, -4.0), 1.9, 1.9, apron) }
+    scene.cone(hip.go(0.0, 2.0, 1.4), 2.8, 20.6, 20.4, boots, .{ round: 1.0, squash: 0.94 })
+    scene.crate(hip.go(0.0, 2.0, 20.6), 5.0, 4.2, 1.4, 0.9, gold)
+    // Tongs and a glowing piece of iron in the belt.
+    scene.limb(hip, vec(-15.0, 4.0, 15.0), vec(-18.0, -14.0, 16.0), 1.3, 1.3, steel)
+    scene.limb(hip, vec(-12.0, 4.0, 17.0), vec(-18.0, -14.0, 16.0), 1.3, 1.3, steel)
+    scene.crate(hip.go(-18.4, -18.0, 16.0).roll(0.2), 2.4, 5.0, 2.0, 0.6, hot)
+    // Left fist on the hip, right hand holds the hammer on the shoulder.
+    scene.body(2.0)
+    scene.limb(chest, vec(21.0, 0.0, 0.0), vec(33.0, -12.0, 3.0), 8.6, 7.0, shirt)
+    scene.limb(chest, vec(33.0, -12.0, 3.0), vec(22.0, -22.0, 12.0), 6.6, 5.6, skin)
+    scene.limb(chest, vec(-21.0, 0.0, 0.0), vec(-31.0, -13.0, 6.0), 8.6, 7.0, shirt)
+    scene.limb(chest, vec(-31.0, -13.0, 6.0), vec(-24.0, 0.0, 20.0), 6.6, 5.8, skin)
+    scene.hand(chest.go(21.0, -23.0, 14.0), 1.0, 6.8, skin)
+    scene.hand(chest.go(-23.0, 3.0, 22.0), -1.0, 7.2, skin)
+    for spot in [vec(33.0, -12.0, 3.0), vec(-31.0, -13.0, 6.0)] { scene.ball(chest.go(spot.x, spot.y, spot.z), 7.4, shirt) }
+    let haft = chest.go(-23.0, 2.0, 21.0).pitch(-0.72).roll(-0.34)
+    scene.body(0.0)
+    scene.limb(haft, vec(0.0, -12.0, 0.0), vec(0.0, 46.0, 0.0), 2.3, 2.1, wood)
+    scene.crate(haft.go(0.0, 46.0, 0.0), 14.0, 8.4, 8.4, 1.8, steel)
+    for side in [-1.0f32, 1.0] { scene.crate(haft.go(side * 12.4, 46.0, 0.0), 2.6, 9.4, 9.4, 1.2, steel) }
+    scene.crate(haft.go(0.0, 46.0, 0.0), 2.6, 9.2, 9.2, 0.8, gold)
+
+    let head = chest.go(0.0, 21.0, 2.0).pitch(-0.2)
+    scene.body(3.0)
+    scene.egg(head, 16.5, 15.5, 15.0, skin)
+    scene.egg(head.go(0.0, -2.6, 15.6), 5.0, 4.2, 4.6, skin)
+    for side in [-1.0f32, 1.0] { scene.egg(head.go(side * 16.2, -1.0, 0.0), 3.2, 4.8, 3.4, skin) }
+    scene.body(0.0)
+    scene.egg(head.go(9.0, -3.6, 12.6), 3.4, 2.0, 2.0, soot)
+    // Beard in two braids with golden rings.
+    scene.body(3.0)
+    scene.egg(head.go(0.0, -11.0, 7.0), 15.0, 9.6, 10.0, beard)
+    for side in [-1.0f32, 1.0] {
+        scene.limb(head, vec(side * 15.0, 3.0, 3.0), vec(side * 13.0, -9.0, 7.0), 3.0, 5.0, beard)
+        scene.bent(head, vec(side * 1.0, -6.6, 17.0), vec(side * 9.0, -10.0, 18.4), vec(side * 16.0, -3.0, 13.0), 3.6, 1.0, beard)
+        scene.limb(head, vec(side * 5.6, -16.0, 13.0), vec(side * 7.0, -31.0, 17.0), 5.6, 2.6, beard)
+    }
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] { scene.ring(head.go(side * 6.8, -28.0, 16.4).pitch(-0.25), 3.0, 1.6, gold, .{}) }
+    scene.eyes(head, 6.2, 1.8, 12.8, 3.5, white, dark)
+    scene.brows(head, 6.2, 7.0, 14.0, 2.6, -0.3, beard)
+    // Bald with a strap and welding goggles pushed up.
+    scene.cone(head.go(0.0, 8.6, -0.6).pitch(-0.18), 1.8, 16.2, 15.6, boots, .{ round: 0.8 })
+    for side in [-1.0f32, 1.0] {
+        scene.cone(head.go(side * 6.6, 11.6, 12.4).pitch(0.95), 2.6, 5.6, 5.2, steel, .{ round: 0.9 })
+        scene.egg(head.go(side * 6.6, 13.0, 14.2).pitch(-0.6), 4.0, 4.0, 1.8, hot)
+    }
+}
+
+/// Thin sexton in violet, with a tall hat, a hand bell and a heavy bunch of seals.
+fn sexton(mut scene: Scene, root: Joint, pose: Pose) {
+    let skin = scene.paint(skin_paint(0xb8b0d0))
+    let robe = scene.paint(Paint { color: 0x3c2f78, other: 0x1c1442, pattern: .Folds, size: 10.0, relief: 0.5 })
+    let stole = scene.paint(Paint { color: 0xe8b43c, other: 0xa8641c, pattern: .Bands, size: 5.0, relief: 0.25, gloss: 0.3 })
+    let gold = scene.paint(gold_paint())
+    let wax = scene.paint(Paint { color: 0xd8283c, other: 0x8a1024, relief: 0.1, gloss: 0.7 })
+    let hair = scene.paint(Paint { color: 0xd8d4e4, other: 0x8c86a8, pattern: .Fur, size: 3.2, relief: 0.5 })
+    let dark = scene.paint(Paint { color: DARK, gloss: 0.6 })
+    let white = scene.paint(Paint { color: 0xfff4c8, gloss: 0.5, glow: 0.4 })
+    let flame = scene.paint(glow_paint(0xb070ff))
+    let core = scene.paint(glow_paint(0xf4e4ff))
+    let hip = root.go(0.0, 30.0, 0.0)
+    let chest = hip.pitch(0.1).go(0.0, 24.0, 0.0)
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.egg(root.go(side * 7.0, 3.0, 12.0), 5.2, 3.4, 8.0, dark)
+    }
+    scene.body(3.0)
+    scene.cone(hip.go(0.0, -4.0, 0.0), 24.0, 20.0, 10.0, robe, .{ round: 2.0, squash: 0.88, waves: 9.0, depth: 2.2 })
+    scene.egg(hip.go(0.0, 18.0, 0.0), 12.0, 15.0, 10.0, robe)
+    scene.limb(chest, vec(-9.0, 0.0, 0.0), vec(9.0, 0.0, 0.0), 6.6, 6.6, robe)
+    scene.body(0.0)
+    for side in [-1.0f32, 1.0] {
+        scene.limb(chest, vec(side * 7.0, 5.6, 3.0), vec(side * 5.6, -14.0, 10.0), 3.0, 3.2, stole)
+        scene.limb(chest, vec(side * 5.6, -14.0, 10.0), vec(side * 8.0, -41.0, 12.6), 3.2, 3.8, stole)
+        scene.ball(chest.go(side * 8.0, -45.0, 12.6), 2.6, gold)
+    }
+    // Right hand rings a bell, left hand holds a seal press with a violet candle.
+    scene.body(1.5)
+    scene.limb(chest, vec(-13.0, 0.0, 0.0), vec(-24.0, -8.0, 6.0), 5.0, 6.0, robe)
+    scene.limb(chest, vec(-24.0, -8.0, 6.0), vec(-28.0, 8.0, 14.0), 6.0, 8.0, robe)
+    scene.limb(chest, vec(13.0, 0.0, 0.0), vec(21.0, -13.0, 4.0), 5.0, 6.0, robe)
+    scene.limb(chest, vec(21.0, -13.0, 4.0), vec(20.0, -12.0, 18.0), 6.0, 8.0, robe)
+    scene.hand(chest.go(-29.0, 13.0, 16.0), -1.0, 5.0, skin)
+    scene.hand(chest.go(20.0, -11.0, 23.0), 1.0, 5.0, skin)
+    let bell = chest.go(-30.0, 19.0, 17.0).roll(-0.35)
+    scene.body(0.4)
+    scene.limb(bell, vec(0.0, -4.0, 0.0), vec(0.0, 5.0, 0.0), 1.6, 1.6, dark)
+    scene.cone(bell.go(0.0, -11.0, 0.0), 6.0, 9.4, 4.6, gold, .{ round: 1.2 })
+    scene.ring(bell.go(0.0, -16.4, 0.0), 9.0, 1.4, gold, .{})
+    scene.ball(bell.go(0.0, -19.0, 0.0), 2.6, dark)
+    let candle = chest.go(20.0, -6.0, 25.0)
+    scene.body(0.0)
+    scene.cone(candle, 1.4, 5.0, 7.6, gold, .{ round: 0.6 })
+    scene.limb(candle, vec(0.0, 1.0, 0.0), vec(0.0, 12.0, 0.0), 3.4, 3.0, wax)
+    flame_at(mut scene, candle.go(0.0, 16.0, 0.0), 3.8, pose, 0.0, flame, core)
+    // Seals of wax on the belt.
+    scene.cone(hip.go(0.0, 6.0, 0.0), 1.9, 14.4, 14.0, dark, .{ round: 0.8, squash: 0.88 })
+    for step in 0..4u64 {
+        let side = -13.0 + step.to_f32() * 3.2
+        scene.cone(hip.go(side, -2.0 - (step % 2).to_f32() * 5.0, 14.0 + step.to_f32() * 0.8).pitch(1.4), 1.3, 4.2, 4.2, if step % 2 == 0 { wax } else { stole }, .{ round: 0.8 })
+    }
+    let head = chest.go(0.0, 21.0, 2.0).pitch(-0.2)
+    scene.body(3.0)
+    scene.egg(head, 14.0, 16.0, 13.6, skin)
+    scene.egg(head.go(0.0, -9.0, 3.0), 9.6, 8.0, 9.6, skin)
+    scene.bent(head, vec(0.0, 0.0, 12.0), vec(0.0, -1.0, 21.0), vec(0.0, -7.0, 19.0), 2.6, 1.9, skin)
+    scene.body(2.0)
+    for side in [-1.0f32, 1.0] {
+        scene.limb(head, vec(side * 13.4, 6.0, -1.0), vec(side * 16.0, -14.0, 0.0), 4.0, 2.0, hair)
+        scene.limb(head, vec(side * 2.0, -8.6, 14.0), vec(side * 9.0, -12.0, 12.0), 1.8, 0.8, hair)
+    }
+    scene.limb(head, vec(0.0, -14.0, 8.0), vec(0.0, -27.0, 13.0), 4.4, 0.8, hair)
+    scene.eyes(head, 5.4, 2.4, 11.6, 3.7, white, dark)
+    scene.brows(head, 5.6, 8.0, 12.4, 1.9, -0.5, hair)
+    // Tall pointed hat with a band and a seal of wax.
+    let hat = head.go(0.0, 11.0, -1.6).pitch(-0.14).roll(0.06)
+    scene.body(1.0)
+    scene.cone(hat.go(0.0, 9.0, 0.0), 10.0, 15.0, 13.0, robe, .{ round: 1.6, squash: 0.84 })
+    scene.cone(hat.go(0.0, 25.0, 0.0), 7.0, 13.0, 1.4, robe, .{ round: 1.0, squash: 0.7 })
+    scene.body(0.0)
+    scene.cone(hat.go(0.0, 1.6, 0.0), 2.6, 15.8, 15.4, stole, .{ round: 0.8, squash: 0.86 })
+    scene.crate(hat.go(0.0, 17.0, 11.2).pitch(-0.12), 2.4, 12.0, 1.2, 0.8, stole)
+    scene.cone(hat.go(0.0, 14.0, 12.0).pitch(1.5), 1.6, 5.4, 5.4, wax, .{ round: 1.0 })
+    scene.ball(hat.go(0.0, 33.0, 0.0), 2.6, gold)
+}
+
+/// Open forge: stone walls, a glowing hearth, a chimney with embers, an anvil and a giant hammer on the roof.
+fn smithy(mut scene: Scene, ground: Joint, pose: Pose) {
+    let root = ground.yaw(0.12)
+    let stone = scene.paint(brick_paint(0x6a6480, 0x3c364e, 9.0))
+    let light = scene.paint(stone_paint(0x8c84a0, 0x564e6c, 10.0))
+    let tile = scene.paint(tile_paint(0x4c5874, 0x262e46, 7.0))
+    let beam = scene.paint(wood_paint(0x8a5630, 0x452814))
+    let iron = scene.paint(iron_paint(0x5c6078))
+    let steel = scene.paint(Paint { color: 0xc2cce0, other: 0x7c88a4, gloss: 0.9, metal: 0.6 })
+    let gold = scene.paint(gold_paint())
+    let dark = scene.paint(Paint { color: 0x1a1016 })
+    let hell = scene.paint(halo_paint(0xffc458, 0xd03a10))
+    let flame = scene.paint(flame_paint(0xffd060, 0xf04a14))
+    let core = scene.paint(glow_paint(0xfff0b0))
+    let hot = scene.paint(glow_paint(0xff8a2c))
+    let glass = scene.paint(halo_paint(0xffd878, 0xe8701c))
+    let water = scene.paint(Paint { color: 0x4f9fd0, other: 0x24587c, gloss: 0.9 })
+    let paving = scene.paint(paving_paint(0x605870, 0x3c364c))
+    let moss = scene.paint(Paint { color: 0x5c7058, other: 0x34483c, pattern: .Coins, size: 1.8, relief: 0.8 })
+    scene.body(0.0)
+    scene.crate(root.go(0.0, 1.4, 8.0), 66.0, 2.0, 44.0, 1.4, paving)
+    let hall = root.go(0.0, 2.0, -10.0)
+    // Back wall and side walls, the front stays open.
+    scene.crate(hall.go(0.0, 26.0, -22.0), 56.0, 26.0, 5.0, 1.0, stone)
+    for side in [-1.0f32, 1.0] { scene.crate(hall.go(side * 53.0, 26.0, 0.0), 5.0, 26.0, 26.0, 1.0, stone) }
+    for side in [-1.0f32, 1.0] {
+        scene.body(0.0)
+        scene.crate(hall.go(side * 52.0, 26.0, 28.0).roll(side * 0.03), 4.0, 27.0, 4.0, 1.0, beam)
+        scene.limb(hall, vec(side * 51.0, 34.0, 28.0), vec(side * 34.0, 52.0, 28.0), 2.6, 2.6, beam)
+        scene.crate(hall.go(side * 52.0, 2.6, 28.0), 6.6, 3.0, 6.6, 1.0, light)
+    }
+    scene.crate(hall.go(0.0, 54.0, 28.0), 60.0, 3.4, 4.0, 1.0, beam)
+    // Hearth with a hood.
+    let hearth = hall.go(-22.0, 0.0, -8.0)
+    scene.body(0.0)
+    scene.crate(hearth.go(0.0, 11.0, 0.0), 21.0, 11.0, 15.0, 1.4, light)
+    scene.crate(hearth.go(0.0, 23.0, 0.0), 23.0, 2.0, 17.0, 1.0, iron)
+    scene.carve(0.6)
+    scene.pointed(hearth.go(0.0, 2.0, 14.0), 9.0, 8.0, 5.0, dark)
+    scene.body(0.0)
+    scene.crate(hearth.go(0.0, 9.0, 10.6), 9.0, 8.0, 0.6, 0.2, hell)
+    for step in 0..7u64 { scene.ball(hearth.go(-15.0 + step.to_f32() * 5.0, 26.0, 3.0 + jitter(step, 311) * 5.0), 4.4, if step % 2 == 0 { hot } else { dark }) }
+    scene.fire_bowl(hearth.go(0.0, 24.0, 0.0), 9.0, iron, flame, core, pose)
+    scene.body(0.0)
+    scene.crate(hall.go(-22.0, 42.0, -16.0), 25.0, 24.0, 0.8, 0.2, hell)
+    // Anvil on a block with a glowing blade.
+    let block = root.go(21.0, 3.0, 24.0)
+    scene.body(0.0)
+    scene.cone(block.go(0.0, 7.0, 0.0), 7.0, 10.0, 9.0, beam, .{ round: 0.8 })
+    scene.ring(block.go(0.0, 10.0, 0.0), 9.8, 1.2, iron, .{})
+    scene.body(1.2)
+    scene.crate(block.go(0.0, 17.0, 0.0), 6.0, 3.0, 5.0, 1.0, iron)
+    scene.crate(block.go(0.0, 24.0, 0.0), 12.0, 4.0, 6.4, 1.2, steel)
+    scene.limb(block, vec(-11.0, 25.0, 0.0), vec(-24.0, 26.4, 0.0), 4.0, 0.8, steel)
+    scene.body(0.0)
+    scene.crate(block.go(3.0, 29.0, 0.0).yaw(0.35), 15.0, 1.1, 2.2, 0.5, hot)
+    scene.crate(block.go(18.0, 29.0, -5.4).yaw(0.35), 4.0, 1.5, 1.6, 0.5, beam)
+    // Barrel of water and finished swords.
+    let tub = root.go(-44.0, 3.0, 36.0)
+    scene.body(0.0)
+    scene.cone(tub.go(0.0, 9.0, 0.0), 9.0, 9.6, 11.0, beam, .{ round: 0.8 })
+    for high in [4.0f32, 14.0] { scene.ring(tub.go(0.0, high, 0.0), 10.6, 1.1, iron, .{}) }
+    scene.cone(tub.go(0.0, 17.6, 0.0), 0.8, 9.6, 9.6, water, .{ round: 0.3 })
+    for step in 0..3u64 {
+        let blade = tub.go(-4.0 + step.to_f32() * 4.0, 16.0, -1.0).roll(-0.25 + step.to_f32() * 0.24)
+        scene.body(0.0)
+        scene.crate(blade.go(0.0, 9.0, 0.0), 1.7, 12.0, 0.7, 0.4, steel)
+        scene.crate(blade.go(0.0, 21.0, 0.0), 5.0, 1.1, 1.4, 0.5, gold)
+        scene.limb(blade, vec(0.0, 21.0, 0.0), vec(0.0, 28.0, 0.0), 1.2, 1.4, dark)
+    }
+    // Shield and horse shoe on the right wall.
+    let shield = hall.go(22.0, 32.0, -15.0)
+    scene.body(0.6)
+    scene.egg(shield, 11.0, 13.0, 2.4, iron)
+    scene.ring(shield.pitch(1.5708), 11.4, 1.5, gold, .{})
+    scene.ball(shield.go(0.0, 0.0, 2.4), 3.4, gold)
+    // Roof, slightly crooked, with the hammer of the house.
+    scene.roof(hall.go(0.0, 57.0, 2.0).yaw(1.5708).roll(0.04), 36.0, 30.0, 62.0, 5, tile, beam)
+    let sign = hall.go(10.0, 92.0, 10.0).roll(-0.62)
+    scene.body(0.0)
+    scene.limb(sign, vec(0.0, -20.0, 0.0), vec(0.0, 30.0, 0.0), 2.8, 2.6, beam)
+    scene.crate(sign.go(0.0, 32.0, 0.0), 17.0, 9.0, 9.0, 1.8, steel)
+    for side in [-1.0f32, 1.0] { scene.crate(sign.go(side * 15.0, 32.0, 0.0), 2.6, 10.4, 10.4, 1.2, iron) }
+    scene.crate(sign.go(0.0, 32.0, 0.0), 3.0, 9.8, 9.8, 0.8, gold)
+    // Chimney with embers.
+    let stack = hall.go(-34.0, 62.0, -14.0).roll(0.05)
+    scene.body(0.0)
+    scene.crate(stack.go(0.0, 20.0, 0.0), 10.0, 26.0, 9.0, 1.0, stone)
+    scene.crate(stack.go(0.0, 46.0, 0.0), 12.6, 3.0, 11.6, 1.0, light)
+    scene.crate(stack.go(0.0, 48.6, 0.0), 7.6, 1.0, 6.8, 0.4, hot)
+    for step in 0..3u64 { scene.ball(stack.go(jitter(step, 320) * 6.0, 54.0 + step.to_f32() * 7.0, jitter(step, 321) * 4.0), 2.2 - step.to_f32() * 0.5, hot) }
+    for side in [-44.0f32, 44.0] { scene.lantern(hall.go(side, 51.0, 33.0), 5.0, iron, glass) }
+    scene.rubble(root.go(0.0, 0.0, 8.0), 75.0, 48.0, 14, 331, light, moss)
+}

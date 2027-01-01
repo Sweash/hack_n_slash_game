@@ -308,3 +308,25 @@ icon(155, 'map', () => {
     line('M86 34L106 54M106 34L86 54', INK, 14)
     line('M86 34L106 54M106 34L86 54', '#e8303c', 8)
 })
+icon(156, 'smithy', () => {
+    shape('M8 62L40 62L40 54L104 54L120 62C118 78 104 84 90 86L90 98L104 112L30 112L44 98L44 86C26 84 12 78 8 62Z', '#8a94b0', { edge: 7 })
+    spot('M44 58L102 58L102 64L44 64Z', '#dfe8fa', 0.8)
+    place(76, 32, 32, 1, () => {
+        shape(rounded(-5, -4, 10, 38, 4), '#9a6234', { edge: 3 })
+        shape(rounded(-25, -24, 50, 24, 5), '#aab4cc', { edge: 5 })
+        shape(rounded(-5, -24, 10, 24, 1), GOLD, { edge: 2, line: 3 })
+    })
+    shape(star(30, 40, 15, 6, 6), '#ffb040', { edge: 2, line: 3 })
+})
+icon(157, 'rank', () => {
+    shape('M30 8L98 8L86 58L42 58Z', '#c42a46', { edge: 5 })
+    spot('M52 10L76 10L70 56L58 56Z', '#fff0cc', 0.9)
+    shape(circle(64, 82, 36), GOLD, { edge: 7 })
+    shape(star(64, 82, 24, 11, 5), '#fff6c4', { edge: 2, line: 4 })
+})
+icon(158, 'valve', () => {
+    shape(rounded(54, 56, 20, 64, 5), '#8a94b0', { edge: 5 })
+    for (const turn of [0, 60, 120]) place(64, 54, turn, 1, () => shape(rounded(-44, -6, 88, 12, 4), '#d63a46', { edge: 3, line: 4 }))
+    shape(ring(64, 54, 50, 36), '#e8484f', { edge: 6, rule: 'evenodd' })
+    shape(circle(64, 54, 13), GOLD, { edge: 4 })
+})
