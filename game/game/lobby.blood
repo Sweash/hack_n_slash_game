@@ -197,7 +197,7 @@ fn blocked(x: f32, y: f32) -> bool {
         if std.f32.abs(x - building.x) < 78.0 && y > building.y - 66.0 && y < building.y + 104.0 { return true }
     }
     // The fountain in the middle.
-    std.f32.abs(x - 480.0) < 46.0 && y > 270.0 && y < 302.0
+    std.f32.abs(x - 480.0) < 46.0 && y > 284.0 && y < 304.0
 }
 
 fn World.step_lobby(mut world: World, input: Input, pressed: u32) {

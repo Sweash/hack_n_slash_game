@@ -612,7 +612,12 @@ async function walkTo(page, index) {
       await settle(page, 2)
     }
   }
-  await steer(29, 266, ['KeyW', 'KeyS'], 16)
+  await steer(29, 269, ['KeyW', 'KeyS'], 11)
+  // The smithy lies behind the fountain.
+  if (index === 9) {
+    await steer(28, 570, ['ArrowLeft', 'ArrowRight'], 12)
+    await steer(29, 326, ['KeyW', 'KeyS'], 14)
+  }
   await steer(28, x, ['ArrowLeft', 'ArrowRight'], 40)
   await steer(29, y < 260 ? y + 104 : y - 68, ['ArrowUp', 'ArrowDown'], 7)
   await press(page, 'Enter')
